@@ -34,11 +34,13 @@
       "Article navigation and breadcrumb match selected reading");
       assert(card.querySelector('p[lang="en"]')?.textContent.trim()
         === article.querySelector(".article-source")?.textContent.trim()
+        && article.querySelector(".article-source")?.textContent.trim()
+          === 'Nall, D. H., 2018, "Data Centers, Cooling Towers & Thermal Storage," ASHRAE Journal, 60(6), pp. 64–70.'
         && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
       "Card and article show matching source citation");
-      assert(article.querySelector(".source-block").textContent.includes("Copyright 2018 ASHRAE")
+      assert(!article.querySelector(".source-block").textContent.includes("Copyright 2018 ASHRAE")
         && article.querySelector(".article-byline").textContent.includes("Daniel H. Nall"),
-      "Copyright and author are visible");
+      "Removed copyright notice is absent and author remains visible");
       assert(article.querySelectorAll("main figure").length === 4
         && article.querySelectorAll('main img[src^="data:image/png;base64,"]').length === 5,
       "Original figures and author portrait are present");

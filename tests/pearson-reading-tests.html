@@ -36,11 +36,15 @@
       "Navigation and breadcrumb return to selected reading");
       assert(card.querySelector('p[lang="en"]')?.textContent.trim()
         === article.querySelector(".article-source")?.textContent.trim()
+        && article.querySelector(".article-source")?.textContent.trim()
+          === 'Pearson, A., 2026, "The Coming of Age of the Domestic Refrigerator," ASHRAE Journal, 68(1), pp. 30–40.'
+        && card.querySelector("strong")?.textContent === "68"
+        && article.querySelector(".article-source strong")?.textContent === "68"
         && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
       "Card and article have the same journal citation");
-      assert(article.querySelector(".source-block").textContent.includes("Copyright 2026 ASHRAE")
+      assert(!article.querySelector(".source-block").textContent.includes("Copyright 2026 ASHRAE")
         && article.querySelector(".article-byline").textContent.includes("Andy Pearson"),
-      "Copyright and author are visible");
+      "Removed copyright notice is absent and author remains visible");
       assert(article.querySelectorAll("main figure").length === 5
         && article.querySelectorAll('main img[src^="data:image/png;base64,"]').length === 5
         && article.querySelectorAll(".article-references[lang='en'] li").length === 6,

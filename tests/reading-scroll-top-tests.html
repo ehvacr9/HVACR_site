@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>文章選讀回到頂端測試</title>
+</head>
+<body>
+  <h1>文章選讀回到頂端測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, label) => {
+      checks += 1;
+      if (!condition) throw new Error(label);
+    };
+    const waitFor = async (condition, label) => {
+      const deadline = performance.now() + 5000;
+      while (!condition()) {
+        if (performance.now() > deadline) throw new Error(label);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+
+    try {
+      for (const path of [
+        "vrf-data-center-heat-recovery.html",
+        "data-center-cooling-towers-thermal-storage.html",
+        "domestic-refrigerator-history.html",
+      ]) {
+        const frame = document.createElement("iframe");
+        frame.title = path;
+        frame.style.cssText = "width:375px;height:500px;border:0";
+        frame.src = `../${path}?scroll-test=${Date.now()}`;
+        const loaded = new Promise((resolve, reject) => {
+          frame.addEventListener("load", resolve, { once: true });
+          frame.addEventListener("error", reject, { once: true });
+        });
+        document.body.append(frame);
+        await loaded;
+        const win = frame.contentWindow;
+        const button = frame.contentDocument.querySelector(".scroll-top-button");
+        assert(button?.hidden && button.getAttribute("aria-label") === "捲動到最上方",
+          `${path}: button starts hidden with accessible label`);
+        win.scrollTo(0, 1000);
+        win.dispatchEvent(new Event("scroll"));
+        await waitFor(() => win.scrollY > 0 && !button.hidden, `${path}: button did not appear`);
+        assert(win.getComputedStyle(button).position === "fixed", `${path}: button is fixed`);
+        win.matchMedia = () => ({ matches: true });
+        button.click();
+        win.dispatchEvent(new Event("scroll"));
+        await waitFor(() => win.scrollY === 0 && button.hidden, `${path}: did not return to top`);
+        assert(true, `${path}: button returns to top and hides`);
+        frame.remove();
+      }
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
