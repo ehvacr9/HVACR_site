@@ -56,6 +56,15 @@
         "Author names appear without an author label");
       assert(!article.body.textContent.includes("原版此處為廣告版位。"),
         "Article does not display advertising placeholders");
+      const references = article.querySelector("#references + .article-references[lang='en']");
+      assert(references?.querySelectorAll("p").length === 4
+        && references.textContent.includes("2011 Thermal Guidelines for Data Processing Environments")
+        && references.textContent.includes("Small Server Rooms, Big Energy Savings")
+        && references.textContent.includes("Data Center Efficiency Assessment")
+        && references.textContent.includes("LBNL-1005775"),
+      "References retain all four original English entries");
+      assert(references.querySelector("p:last-child em")?.textContent === "United States Data Center Energy Usage Report",
+        "Report title is italicized");
       assert(article.querySelectorAll("main figure img").length === 3
         && article.querySelectorAll("main table").length === 4,
       "All three original figures and four tables are present");
@@ -81,6 +90,8 @@
       document.body.append(frame);
       await loaded;
       const doc = frame.contentDocument;
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".article-references")).fontFamily.includes("Georgia"),
+        "References use the shared serif font");
       const breadcrumbStyle = frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb"));
       const breadcrumbLinkStyle = frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb a"));
       assert(breadcrumbStyle.fontSize === "13px" && breadcrumbStyle.color === "rgb(91, 108, 104)"

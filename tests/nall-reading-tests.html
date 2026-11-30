@@ -42,6 +42,11 @@
       assert(article.querySelectorAll("main figure").length === 4
         && article.querySelectorAll('main img[src^="data:image/png;base64,"]').length === 5,
       "Original figures and author portrait are present");
+      const references = article.querySelector(".article-references[lang='en']");
+      assert(references?.querySelectorAll("li").length === 4
+        && references.querySelectorAll("em").length === 3
+        && references.querySelector("li:last-child em")?.textContent === "ASHRAE Journal",
+      "References retain four entries with book, proceedings and journal titles italicized");
 
       const frame = document.createElement("iframe");
       frame.title = "Mobile article";
@@ -54,6 +59,8 @@
       document.body.append(frame);
       await loaded;
       const doc = frame.contentDocument;
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".article-references")).fontFamily.includes("Georgia"),
+        "References use the shared serif font");
       await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => image.decode()));
       assert(Array.from(doc.querySelectorAll("main img")).every((image) => image.naturalWidth > 0),
         "All original images decode");
