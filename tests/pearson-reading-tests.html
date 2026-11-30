@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>家用冰箱歷史文章回歸測試</title>
+</head>
+<body>
+  <h1>家用冰箱歷史文章回歸測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, label) => {
+      checks += 1;
+      if (!condition) throw new Error(label);
+    };
+
+    try {
+      const [indexResponse, articleResponse] = await Promise.all([
+        fetch("../selected-reading.html", { cache: "no-store" }),
+        fetch("../domestic-refrigerator-history.html", { cache: "no-store" }),
+      ]);
+      assert(indexResponse.ok && articleResponse.ok, "Both pages respond");
+      const parser = new DOMParser();
+      const index = parser.parseFromString(await indexResponse.text(), "text/html");
+      const article = parser.parseFromString(await articleResponse.text(), "text/html");
+      const card = index.querySelector('a[href="domestic-refrigerator-history.html"]');
+      assert(card?.querySelector("h2")?.textContent.trim() === article.querySelector("h1")?.textContent.trim(),
+        "Reading card links to the matching article");
+      assert(index.querySelector('a[href="vrf-data-center-heat-recovery.html"]')
+        && index.querySelector('a[href="data-center-cooling-towers-thermal-storage.html"]'),
+      "Existing reading articles remain listed");
+      assert(article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+        && article.querySelector('.breadcrumb [aria-current="page"]')?.textContent.trim() === article.querySelector("h1")?.textContent.trim(),
+      "Navigation and breadcrumb return to selected reading");
+      assert(card.querySelector('p[lang="en"]')?.textContent.trim()
+        === article.querySelector(".article-source")?.textContent.trim()
+        && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
+      "Card and article have the same journal citation");
+      assert(article.querySelector(".source-block").textContent.includes("Copyright 2026 ASHRAE")
+        && article.querySelector(".article-byline").textContent.includes("Andy Pearson"),
+      "Copyright and author are visible");
+      assert(article.querySelectorAll("main figure").length === 5
+        && article.querySelectorAll('main img[src^="data:image/png;base64,"]').length === 5
+        && article.querySelectorAll(".article-references[lang='en'] li").length === 6,
+      "Original images and English references are present");
+      const frame = document.createElement("iframe");
+      frame.title = "Mobile article";
+      frame.style.cssText = "width:375px;height:700px;border:0";
+      frame.src = `../domestic-refrigerator-history.html?test=${Date.now()}`;
+      const loaded = new Promise((resolve, reject) => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.addEventListener("error", reject, { once: true });
+      });
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument;
+      await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => image.decode()));
+      assert(Array.from(doc.querySelectorAll("main img")).every((image) => image.naturalWidth > 0),
+        "All original images decode");
+      for (const width of [320, 375]) {
+        frame.style.width = `${width}px`;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
+          `Article has no horizontal document overflow at ${width}px`);
+      }
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb")).fontSize === "13px"
+        && frame.contentWindow.getComputedStyle(doc.querySelector(".article-references")).fontFamily.includes("Georgia"),
+      "Breadcrumb and reference typography match other reading articles");
+      frame.remove();
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
