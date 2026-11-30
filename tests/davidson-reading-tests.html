@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>資料中心熱環境指引文章回歸測試</title>
+</head>
+<body>
+  <h1>資料中心熱環境指引文章回歸測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, label) => {
+      checks += 1;
+      if (!condition) throw new Error(label);
+    };
+
+    try {
+      const [indexResponse, articleResponse] = await Promise.all([
+        fetch("../selected-reading.html", { cache: "no-store" }),
+        fetch("../data-center-thermal-guidelines-air-cooled.html", { cache: "no-store" }),
+      ]);
+      assert(indexResponse.ok && articleResponse.ok, "Both pages respond");
+      const parser = new DOMParser();
+      const index = parser.parseFromString(await indexResponse.text(), "text/html");
+      const article = parser.parseFromString(await articleResponse.text(), "text/html");
+      const card = index.querySelector('a[href="data-center-thermal-guidelines-air-cooled.html"]');
+      assert(card?.querySelector("h2")?.textContent.trim() === article.querySelector("h1")?.textContent.trim(),
+        "Reading card links to the matching article");
+      assert(["data-center-external-airflow-cfd.html", "domestic-refrigerator-history.html",
+        "vrf-data-center-heat-recovery.html", "data-center-cooling-towers-thermal-storage.html"]
+        .every((path) => index.querySelector(`a[href="${path}"]`)),
+      "Existing reading articles remain listed");
+      assert(article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+        && article.querySelector('.breadcrumb [aria-current="page"]')?.textContent.trim() === article.querySelector("h1")?.textContent.trim(),
+      "Navigation and breadcrumb return to selected reading");
+      assert(card.querySelector('p[lang="en"]')?.textContent.trim()
+        === article.querySelector(".article-source")?.textContent.trim()
+        && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
+      "Card and article have the same journal citation");
+      assert(["David Quirk", "Tom Davidson", "Roger Schmidt"]
+        .every((name) => article.querySelector(".article-byline").textContent.includes(name)),
+      "All three authors are visible");
+      assert(article.querySelectorAll("main figure").length === 2
+        && article.querySelectorAll('main img[src^="data:image/png;base64,"]').length === 2
+        && article.querySelectorAll(".article-references[lang='en'] li").length === 8
+        && article.querySelectorAll(".table-scroll table").length === 3,
+      "Original figures, English references and tables are present");
+      assert(!article.querySelector("#table-2").textContent.includes("**")
+        && Array.from(article.querySelectorAll("#table-2 strong"))
+          .some((node) => node.textContent.includes("70% 相對濕度上限")),
+      "Table formatting artifacts render as bold without literal asterisks");
+      const frame = document.createElement("iframe");
+      frame.title = "Mobile article";
+      frame.style.cssText = "width:375px;height:700px;border:0";
+      frame.src = `../data-center-thermal-guidelines-air-cooled.html?test=${Date.now()}`;
+      const loaded = new Promise((resolve, reject) => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.addEventListener("error", reject, { once: true });
+      });
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument;
+      await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => image.decode()));
+      assert(Array.from(doc.querySelectorAll("main img")).every((image) => image.naturalWidth > 0),
+        "Both original images decode");
+      for (const width of [320, 375]) {
+        frame.style.width = `${width}px`;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
+          `Article has no horizontal document overflow at ${width}px`);
+      }
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb")).fontSize === "13px"
+        && frame.contentWindow.getComputedStyle(doc.querySelector(".article-references")).fontFamily.includes("Georgia")
+        && doc.querySelector(".scroll-top-button"),
+      "Breadcrumb, references and back-to-top button match other reading articles");
+      assert(doc.querySelector("#table-2").parentElement.scrollWidth > doc.querySelector("#table-2").parentElement.clientWidth
+        && doc.querySelector("#table-2").parentElement.tabIndex === 0,
+      "Wide tables remain keyboard-scrollable on mobile");
+      frame.remove();
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
