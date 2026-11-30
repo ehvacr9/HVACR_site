@@ -37,6 +37,8 @@
       "Navigation and breadcrumb return to selected reading");
       assert(card.querySelector('p[lang="en"]')?.textContent.trim()
         === article.querySelector(".article-source")?.textContent.trim()
+        && article.querySelector(".article-source")?.textContent.trim()
+          === 'Quirk, D., Davidson, T., and Schmidt, R., 2022, "ASHRAE’s Data Center Thermal Guidelines—Air-Cooled Evolution," ASHRAE Journal, May.'
         && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
       "Card and article have the same journal citation");
       assert(["David Quirk", "Tom Davidson", "Roger Schmidt"]

@@ -36,7 +36,9 @@
         === article.querySelector(".article-source")?.textContent.trim()
         && article.querySelector(".article-source")?.textContent.trim()
           === 'Nall, D. H., 2018, "Data Centers, Cooling Towers & Thermal Storage," ASHRAE Journal, 60(6), pp. 64–70.'
-        && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
+        && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal"
+        && article.querySelector(".article-source strong")?.textContent === "60"
+        && card.querySelector("strong")?.textContent === "60",
       "Card and article show matching source citation");
       assert(!article.querySelector(".source-block").textContent.includes("Copyright 2018 ASHRAE")
         && article.querySelector(".article-byline").textContent.includes("Daniel H. Nall"),

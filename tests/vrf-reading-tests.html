@@ -50,6 +50,9 @@
       assert(citation?.closest(".source-block")?.nextElementSibling?.tagName === "H1"
         && article.querySelector(".source-label")?.textContent.trim() === "原文出處"
         && citation.querySelector("em")?.textContent === "ASHRAE Journal"
+        && citation.querySelector("strong")?.textContent === "61"
+        && index.querySelector('a[href="vrf-data-center-heat-recovery.html"] p[lang="en"] em')?.textContent === "ASHRAE Journal"
+        && index.querySelector('a[href="vrf-data-center-heat-recovery.html"] p[lang="en"] strong')?.textContent === "61"
         && !article.querySelector("details.source-details"),
       "Citation appears above the title with the journal name italicized");
       assert(article.querySelector("h1 + p.article-byline")?.textContent.startsWith("Micah Sweeney"),
