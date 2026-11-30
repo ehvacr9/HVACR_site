@@ -17,8 +17,8 @@
 
     try {
       const [indexResponse, articleResponse] = await Promise.all([
-        fetch("../selected-reading.html"),
-        fetch("../vrf-data-center-heat-recovery.html"),
+        fetch("../selected-reading.html", { cache: "no-store" }),
+        fetch("../vrf-data-center-heat-recovery.html", { cache: "no-store" }),
       ]);
       assert(indexResponse.ok && articleResponse.ok, "Both pages respond");
       const parser = new DOMParser();
@@ -27,23 +27,70 @@
       const title = article.querySelector("h1").textContent.trim();
       assert(index.querySelector('section[aria-label="文章選讀"] a[href="vrf-data-center-heat-recovery.html"] h2')?.textContent.trim() === title,
         "Reading index links to the article with the matching title");
-      assert(index.querySelector('a[href="quantum-computing-hvac.html"]'), "Existing article remains available");
+      assert(!index.querySelector('a[href="vrf-data-center-heat-recovery.html"]').textContent
+        .includes("閱讀 Micah Sweeney 等人探討小型資料中心冷卻與 VRF 熱回收應用的繁體中文文章。"),
+      "Reading card omits the removed subtitle");
+      assert(index.querySelector('a[href="vrf-data-center-heat-recovery.html"] .card-copy p[lang="en"]')?.textContent.trim()
+        === article.querySelector(".article-source")?.textContent.trim(),
+      "Reading card subtitle matches the article citation");
+      assert(!index.querySelector('a[href="quantum-computing-hvac.html"]'), "Removed quantum article is not listed");
+      const notice = index.querySelector(".educational-notice");
+      assert(notice?.textContent.includes("教育、學習與技術交流")
+        && notice.textContent.includes("著作權")
+        && notice.textContent.includes("專業審查")
+        && !notice.textContent.includes("英文技術閱讀")
+        && !notice.textContent.includes("外部字典連結"),
+      "Educational notice retains its core guidance without emphasizing English reading");
       assert(article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
         && article.querySelector('.breadcrumb a[href="selected-reading.html"]'), "Article links back to selected reading");
+      assert(article.querySelector(".article-source")?.textContent.trim()
+        === 'Sweeney, M., Khattar, M., and Domitrovic, R., 2019, "Efficient Cooling and Heat Recovery with VRF Systems in Embedded Data Centers," ASHRAE Journal, 61(2), pp. 42–51.',
+      "Article displays the complete source citation");
+      const citation = article.querySelector(".article-source");
+      assert(citation?.closest(".source-block")?.nextElementSibling?.tagName === "H1"
+        && article.querySelector(".source-label")?.textContent.trim() === "原文出處"
+        && citation.querySelector("em")?.textContent === "ASHRAE Journal"
+        && !article.querySelector("details.source-details"),
+      "Citation appears above the title with the journal name italicized");
+      assert(article.querySelector("h1 + p.article-byline")?.textContent.startsWith("Micah Sweeney"),
+        "Author names appear without an author label");
+      assert(!article.body.textContent.includes("原版此處為廣告版位。"),
+        "Article does not display advertising placeholders");
       assert(article.querySelectorAll("main figure img").length === 3
         && article.querySelectorAll("main table").length === 4,
-      "All three figures and four tables are present");
+      "All three original figures and four tables are present");
+      const temperatureTable = Array.from(article.querySelectorAll("table"))
+        .find((table) => table.querySelector("caption")?.textContent.startsWith("表 3"));
+      assert(JSON.stringify(Array.from(temperatureTable.querySelectorAll("tbody tr"),
+        (row) => Array.from(row.querySelectorAll("td")).slice(1).map((cell) => cell.textContent.trim())))
+        === JSON.stringify([
+          ["74°F（23.3°C）", "70°F（21.1°C）"],
+          ["74°F（23.3°C）", "70°F（21.1°C）"],
+          ["74°F（23.3°C）", "74°F（23.3°C）"],
+        ]) && temperatureTable.querySelector("caption").textContent.includes("小數點後一位"),
+      "Table 3 retains Fahrenheit and displays correctly rounded Celsius values");
 
       const frame = document.createElement("iframe");
       frame.title = "Mobile article";
       frame.style.cssText = "width:375px;height:700px;border:0";
-      frame.src = "../vrf-data-center-heat-recovery.html";
-      document.body.append(frame);
-      await new Promise((resolve, reject) => {
+      frame.src = `../vrf-data-center-heat-recovery.html?test=${Date.now()}`;
+      const loaded = new Promise((resolve, reject) => {
         frame.addEventListener("load", resolve, { once: true });
         frame.addEventListener("error", reject, { once: true });
       });
+      document.body.append(frame);
+      await loaded;
       const doc = frame.contentDocument;
+      const breadcrumbStyle = frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb"));
+      const breadcrumbLinkStyle = frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb a"));
+      assert(breadcrumbStyle.fontSize === "13px" && breadcrumbStyle.color === "rgb(91, 108, 104)"
+        && breadcrumbStyle.fontFamily.includes("Microsoft JhengHei")
+        && breadcrumbLinkStyle.color === breadcrumbStyle.color,
+      "Breadcrumb typography and link color match the selected reading page");
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".article-source")).color === "rgb(95, 101, 94)",
+        "Citation is displayed in muted gray");
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".article-byline")).fontFamily.includes("Georgia"),
+        "Author byline uses the selected serif font stack");
       await Promise.all(Array.from(doc.querySelectorAll("main figure img"), (image) => image.decode()));
       assert(Array.from(doc.querySelectorAll("main figure img")).every((image) => image.naturalWidth > 0),
         "Embedded images decode successfully");

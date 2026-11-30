@@ -44,7 +44,16 @@ h1 { letter-spacing: 0; }
 .site-nav { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }
 .site-nav a { color: #5b6c68; text-decoration: none; }
 .site-nav a[aria-current] { color: #1d6252; }
-.breadcrumb { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.breadcrumb { margin: 0 0 30px; color: #5b6c68; font: 13px/1.7 "Noto Sans TC", "Microsoft JhengHei", sans-serif; overflow-wrap: anywhere; }
+.breadcrumb a { color: inherit; }
+.article-header { margin: 2rem 0 2.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.article-header .category { margin: 0 0 1rem; }
+.source-block { max-width: 46rem; margin-bottom: 1.75rem; padding-left: 1rem; border-left: 2px solid #c7cdbc; }
+.source-label { display: block; margin-bottom: .3rem; color: var(--muted); font: 600 .75rem/1.4 "Noto Sans TC", "Microsoft JhengHei", sans-serif; letter-spacing: .08em; }
+.article-source { margin: 0; color: var(--muted); font: .9rem/1.65 Georgia, serif; overflow-wrap: anywhere; }
+.article-header h1 { margin: 0 0 1.25rem; }
+.article-byline { margin: 0; color: #4a534b; font-family: Georgia, "Noto Serif TC", "PMingLiU", serif; font-size: 1rem; line-height: 1.8; }
+@media (max-width: 40rem) { .article-header { margin-top: 1.5rem; } .source-block { margin-bottom: 1.4rem; } }
 @media print { .site-header, .breadcrumb { display: none; } }
 </style>
 </head>
@@ -64,9 +73,15 @@ h1 { letter-spacing: 0; }
 </header>
 <main>
 <p class="breadcrumb"><a href="index.html">首頁</a> ／ <a href="selected-reading.html">文章選讀</a> ／ <span aria-current="page">建築物內設資料中心的高效率冷卻與熱回收：變冷媒流量（VRF）系統的應用</span></p>
+<header class="article-header">
 <p class="category">技術專題</p>
+<div class="source-block">
+<span class="source-label">原文出處</span>
+<p class="article-source" lang="en">Sweeney, M., Khattar, M., and Domitrovic, R., 2019, "Efficient Cooling and Heat Recovery with VRF Systems in Embedded Data Centers," <em>ASHRAE Journal</em>, 61(2), pp. 42–51.</p>
+</div>
 <h1>建築物內設資料中心的高效率冷卻與熱回收：變冷媒流量（VRF）系統的應用</h1>
-<p>作者　Micah Sweeney（ASHRAE 會員）、Mukesh Khattar 博士（ASHRAE 會士兼終身會員）、Ron Domitrovic 博士（ASHRAE 會員）</p>
+<p class="article-byline">Micah Sweeney（ASHRAE 會員）、Mukesh Khattar 博士（ASHRAE 會士兼終身會員）、Ron Domitrovic 博士（ASHRAE 會員）</p>
+</header>
 <p>資料中心容納支撐現代社會運作的資訊科技（IT）設備，規模小至網路設備間，大至大型網路公司營運的倉儲型設施。談到資料中心時，人們通常聚焦於後者，但業界專家估計，美國有 40% 的伺服器位於中小型資料中心（NRDC，2014）。這些資料中心設於辦公大樓、學校、銀行、醫院和各類商業設施內。估計小型資料中心占全體資料中心用電量的 49%，而 2014 年全美資料中心用電量估計為 700 億 kWh（LBNL，2016）。全美約有 250 萬個小型資料中心，超過所有速食店總數的十倍，蘊藏可觀、卻常被忽略的節能潛力。</p>
 <h3>伺服器機房與建築物內設資料中心的冷卻</h3>
 <p>小型資料中心通常指 IT 負載低於 30 kW 的設施，其運轉效率往往較大型設施低。原因之一是許多高效率冷卻的最佳實務和先進技術難以應用在小型設施，例如冷、熱通道配置、通道封閉隔離及自然冷卻。這類資料中心也通常缺乏資源聘用專責人員改善運轉效率。許多小型資料中心所在的建築物，最初並未按資料中心用途設計，</p>
@@ -163,7 +178,7 @@ h1 { letter-spacing: 0; }
 <h4 id="test-method">測試方法</h4>
 <p>資料中心的負載來自六座搭載較新款伺服器的機櫃。伺服器保持通電並處於閒置狀態，使測試期間的負載維持在約 13 kW，相當於 3.7 冷凍噸（13.2 kW），約為該區基準熱泵額定容量的 75%。伺服器閒置時負載波動很小，但照明的人員感測控制和少數硬體故障（多半為伺服器電源供應器）使實測負載變動 300 至 500 W。為使空調設備承受的負載可比較，各次測試採用一致的室內溫控設定，詳見表 3。</p>
 <p>受測 VRF 的分區控制器只支援固定風速，無法自動週期啟停，因此風機每天 24 小時連續運轉。其他 VRF 控制器可讓室內機風機變速運轉。基準系統方面，有人使用區域的屋頂機組風機由溫控器設定於上午 6 時 30 分至下午 6 時 30 分連續運轉，其餘時段自動啟停。資料中心的基準屋頂機組風機則持續運轉。研究團隊依各機組的額定風量設定 VRF 風速，使各區的總送風量與基準系統相近，並未實測風量。表 4 列出兩套系統的風速設定和各區額定風量。</p>
-<div class="table-scroll" tabindex="0"><table><caption>表 3　測試使用的室內溫度設定</caption>
+<div class="table-scroll" tabindex="0"><table><caption>表 3　測試使用的室內溫度設定（攝氏溫度換算至小數點後一位）</caption>
 <thead>
 <tr>
 <th>分區</th>
@@ -174,18 +189,18 @@ h1 { letter-spacing: 0; }
 <tbody>
 <tr>
 <td>1: 有人使用區</td>
-<td>74°F</td>
-<td>70°F</td>
+<td>74°F（23.3°C）</td>
+<td>70°F（21.1°C）</td>
 </tr>
 <tr>
 <td>2: 有人使用區</td>
-<td>74°F</td>
-<td>70°F</td>
+<td>74°F（23.3°C）</td>
+<td>70°F（21.1°C）</td>
 </tr>
 <tr>
 <td>3: 資料中心</td>
-<td>74°F</td>
-<td>74°F</td>
+<td>74°F（23.3°C）</td>
+<td>74°F（23.3°C）</td>
 </tr>
 </tbody>
 </table></div>
@@ -235,7 +250,6 @@ h1 { letter-spacing: 0; }
 <hr/>
 <h3 id="conclusions">結論</h3>
 <p>本研究在一棟設有小型資料中心的建築內評估 VRF，並將其與原有基準暖通空調系統（以屋頂型熱泵為主）比較。冬季熱回收測試顯示，在本應用中採用 VRF 可節能約 10% 至 12%。實務經驗顯示，設備容量選定、室內機配置、溫控器位置與設定值，以及室外低溫時的冷卻措施，都會影響導入效果。這些結果可供考慮在資料中心採用 VRF 的系統設計與規格制定人員，以及希望推廣高效率空調技術的電力公司參考。後續可研究資料中心與有人使用空間的相對大小，如何影響 VRF 的熱回收表現。</p>
-<p>原版此處為廣告版位。</p>
 <h3 id="acknowledgments">致謝</h3>
 <p>本研究為美國電力研究院（EPRI）向其會員電力公司提供的第 170 號「終端用電效率與需量反應」計畫之一部分。作者感謝大金（Daikin）協助制定受測 VRF 系統的設備規格並進行試運轉。</p>
 <h3 id="references">參考文獻</h3>
@@ -243,7 +257,6 @@ h1 { letter-spacing: 0; }
 <p>D. Bennett、P. Delforge（2012）。《小型伺服器機房的顯著節能潛力：小型機房市場的能源效率機會與障礙》。美國自然資源保護委員會（NRDC），紐約州紐約市。</p>
 <p>美國自然資源保護委員會（NRDC）（2014）。《資料中心效率評估：擴大全產業節能成效，評估主要驅動因素與障礙》。紐約州紐約市。</p>
 <p>A. Shehabi、S. J. Smith、N. Horner、I. Azevedo、R. Brown、J. Koomey、E. Masanet、D. Sartor、M. Herrlin、W. Lintner（2016）。《美國資料中心能源使用報告》。勞倫斯柏克萊國家實驗室（LBNL），加州柏克萊。報告編號 LBNL-1005775。</p>
-<p>原版此處為廣告版位。</p>
 </main>
 </body>
 </html>

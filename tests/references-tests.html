@@ -21,7 +21,7 @@
       "exam-year-112.html", "exam-year-113.html", "exam-year-114.html", "exam-year-archive.html",
       "exam-paper.html", "humid-air.html", "refrigeration-cycle.html", "tools.html",
       "unit-converter.html", "fan-laws.html", "pump-power.html", "duct-pressure.html", "moody-chart.html", "fin-efficiency.html", "water-refrigerant.html", "columns.html", "selected-reading.html", "references.html", "glycol.html", "chiller.html", "mau.html", "ahu.html",
-      "ahu-project-case.html", "vrf.html", "low-flow-chiller.html", "quantum-computing-hvac.html", "direct-to-chip-liquid-cooling.html", "magnetic-bearing-chiller.html", "pipe-loss.html",
+      "ahu-project-case.html", "vrf.html", "low-flow-chiller.html", "direct-to-chip-liquid-cooling.html", "magnetic-bearing-chiller.html", "pipe-loss.html",
     ];
 
     try {
@@ -46,7 +46,8 @@
         if (path === "selected-reading.html") {
           assert(page.querySelector("h1")?.textContent.trim() === "文章選讀"
             && page.querySelector('nav a[href="selected-reading.html"][aria-current="page"]')
-            && page.querySelector('a.column-card[href="quantum-computing-hvac.html"]')
+            && page.querySelector('a.column-card[href="vrf-data-center-heat-recovery.html"]')
+            && !page.querySelector('a[href="quantum-computing-hvac.html"]')
             && !page.querySelector('a.column-card[href="direct-to-chip-liquid-cooling.html"]'),
           "Selected reading has its own page and article");
         }
@@ -55,23 +56,16 @@
             === "Copyright © 2026 能源與冷凍空調學習網. All rights reserved.",
           `${path} displays the requested copyright`);
         }
-        if (path === "quantum-computing-hvac.html") {
-          assert(page.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
-            && page.querySelector('.breadcrumb a[href="selected-reading.html"]')?.textContent.trim() === "文章選讀"
-            && page.querySelector('.breadcrumb [aria-current="page"]')?.textContent.trim() === page.querySelector("h1")?.textContent.trim()
-            && page.querySelector('.back-link[href="selected-reading.html"]'),
-          "Quantum article navigation returns to selected reading");
-        }
         assert(!page.querySelector('nav a[href="references.html"]'),
           `${path} does not expose the bibliography in the site navigation`);
         if (["columns.html", "selected-reading.html", "glycol.html", "chiller.html", "mau.html", "ahu.html", "duct-pressure.html", "moody-chart.html", "fin-efficiency.html",
-          "ahu-project-case.html", "vrf.html", "low-flow-chiller.html", "quantum-computing-hvac.html", "direct-to-chip-liquid-cooling.html", "magnetic-bearing-chiller.html"].includes(path)) {
+          "ahu-project-case.html", "vrf.html", "low-flow-chiller.html", "direct-to-chip-liquid-cooling.html", "magnetic-bearing-chiller.html"].includes(path)) {
           assert(page.querySelector(".scroll-top-button[aria-label='捲動到最上方']"),
             `${path} includes the scroll-to-top button`);
         }
       }
 
-      for (const path of ["index.html", "columns.html", "selected-reading.html", "quantum-computing-hvac.html"]) {
+      for (const path of ["index.html", "columns.html", "selected-reading.html"]) {
         const frame = document.createElement("iframe");
         frame.title = `Navigation layout: ${path}`;
         frame.style.cssText = "position:fixed;left:-10000px;top:0;width:320px;height:900px;border:0";
@@ -88,14 +82,6 @@
           const nav = frame.contentDocument.querySelector('nav[aria-label="主選單"]');
           const box = nav.getBoundingClientRect();
           const links = [...nav.querySelectorAll("a, summary")];
-          if (path === "quantum-computing-hvac.html") {
-            const readingLink = nav.querySelector('a[href="selected-reading.html"]');
-            const style = frame.contentWindow.getComputedStyle(readingLink);
-            const rect = readingLink.getBoundingClientRect();
-            assert(style.display !== "none" && style.visibility === "visible" && Number(style.opacity) > 0
-              && rect.width > 0 && rect.height > 0 && rect.left >= 0 && rect.right <= width,
-            `Selected reading navigation is visible at ${width}px`);
-          }
           assert(links.every((link) => {
             const rect = link.getBoundingClientRect();
             return rect.left >= 0 && rect.right <= width && rect.bottom <= box.bottom + 1;
