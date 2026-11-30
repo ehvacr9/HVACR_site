@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>VRF 文章選讀回歸測試</title>
+</head>
+<body>
+  <h1>VRF 文章選讀回歸測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, label) => {
+      checks += 1;
+      if (!condition) throw new Error(label);
+    };
+
+    try {
+      const [indexResponse, articleResponse] = await Promise.all([
+        fetch("../selected-reading.html"),
+        fetch("../vrf-data-center-heat-recovery.html"),
+      ]);
+      assert(indexResponse.ok && articleResponse.ok, "Both pages respond");
+      const parser = new DOMParser();
+      const index = parser.parseFromString(await indexResponse.text(), "text/html");
+      const article = parser.parseFromString(await articleResponse.text(), "text/html");
+      const title = article.querySelector("h1").textContent.trim();
+      assert(index.querySelector('section[aria-label="文章選讀"] a[href="vrf-data-center-heat-recovery.html"] h2')?.textContent.trim() === title,
+        "Reading index links to the article with the matching title");
+      assert(index.querySelector('a[href="quantum-computing-hvac.html"]'), "Existing article remains available");
+      assert(article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && article.querySelector('.breadcrumb a[href="selected-reading.html"]'), "Article links back to selected reading");
+      assert(article.querySelectorAll("main figure img").length === 3
+        && article.querySelectorAll("main table").length === 4,
+      "All three figures and four tables are present");
+
+      const frame = document.createElement("iframe");
+      frame.title = "Mobile article";
+      frame.style.cssText = "width:375px;height:700px;border:0";
+      frame.src = "../vrf-data-center-heat-recovery.html";
+      document.body.append(frame);
+      await new Promise((resolve, reject) => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.addEventListener("error", reject, { once: true });
+      });
+      const doc = frame.contentDocument;
+      await Promise.all(Array.from(doc.querySelectorAll("main figure img"), (image) => image.decode()));
+      assert(Array.from(doc.querySelectorAll("main figure img")).every((image) => image.naturalWidth > 0),
+        "Embedded images decode successfully");
+      assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
+        "Mobile page has no horizontal document overflow");
+      frame.remove();
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
