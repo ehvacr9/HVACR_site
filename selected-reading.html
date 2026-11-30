@@ -56,12 +56,8 @@
     .column-card { display: grid; max-width: 1000px; grid-template-columns: minmax(180px, .7fr) 1.3fr; gap: 26px; padding: 28px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); text-decoration: none; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
     .column-card + .column-card { margin-top: 20px; }
     .column-card:hover { transform: translateY(-2px); border-color: #a9beb0; box-shadow: 0 12px 30px rgba(23, 43, 43, .08); }
-    .card-art { display: grid; min-height: 196px; place-items: center; overflow: hidden; border-radius: 7px; background: linear-gradient(145deg, #e5eee4, #cbded2); }
-    .glycol-mark { display: grid; width: 112px; height: 112px; place-items: center; border: 1px solid rgba(29, 98, 82, .25); border-radius: 50%; background: rgba(255, 254, 250, .8); color: var(--green); font-family: var(--serif); font-size: 31px; letter-spacing: -.06em; }
-    .chiller-mark { display: grid; width: 112px; height: 112px; place-items: center; border: 1px solid rgba(29, 98, 82, .25); border-radius: 50%; background: rgba(255, 254, 250, .8); color: var(--green); font-family: var(--serif); font-size: 24px; font-weight: 700; letter-spacing: -.04em; }
-    .mau-mark { display: grid; width: 112px; height: 112px; place-items: center; border: 1px solid rgba(29, 98, 82, .25); border-radius: 50%; background: rgba(255, 254, 250, .8); color: var(--green); font-family: var(--serif); font-size: 30px; font-weight: 700; letter-spacing: -.04em; }
-    .ahu-mark { display: grid; width: 112px; height: 112px; place-items: center; border: 1px solid rgba(29, 98, 82, .25); border-radius: 50%; background: rgba(255, 254, 250, .8); color: var(--green); font-family: var(--serif); font-size: 30px; font-weight: 700; letter-spacing: -.04em; }
-    .column-cover { display: block; width: 100%; height: auto; }
+    .card-art { display: grid; height: 220px; place-items: center; overflow: hidden; border-radius: 7px; background: #fff; }
+    .card-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
     .card-copy { align-self: center; }
     .card-kicker { margin-bottom: 10px; color: var(--green); font-size: 12px; font-weight: 750; letter-spacing: .1em; }
     .card-copy h2, .card-copy h3 { margin-bottom: 12px; font-size: clamp(25px, 3vw, 34px); }
@@ -93,11 +89,7 @@
       nav { width: 100%; justify-content: space-between; gap: 6px; font-size: 12px; }
       .page { padding-block: 42px 60px; }
       .column-card { grid-template-columns: 1fr; gap: 19px; padding: 18px; }
-      .card-art { min-height: 145px; }
-      .glycol-mark { width: 88px; height: 88px; font-size: 26px; }
-      .chiller-mark { width: 88px; height: 88px; font-size: 21px; }
-      .mau-mark { width: 88px; height: 88px; font-size: 26px; }
-      .ahu-mark { width: 88px; height: 88px; font-size: 26px; }
+      .card-art { height: 190px; }
       .scroll-top-button { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
@@ -126,7 +118,7 @@
     <p class="intro">選讀冷凍空調與相關新興科技文章。</p>
     <section aria-label="文章選讀">
       <a class="column-card" href="data-center-thermal-guidelines-air-cooled.html">
-        <div class="card-art" aria-hidden="true"><span class="ahu-mark">TC 9.9</span></div>
+        <div class="card-art"><img src="assets/reading-thumbnails/thermal-guidelines.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <p class="card-kicker">DATA CENTER · THERMAL GUIDELINES</p>
           <h2>ASHRAE 資料中心熱環境指引：氣冷設備規範的演進</h2>
@@ -135,7 +127,7 @@
         </div>
       </a>
       <a class="column-card" href="data-center-external-airflow-cfd.html">
-        <div class="card-art" aria-hidden="true"><span class="ahu-mark">CFD</span></div>
+        <div class="card-art"><img src="assets/reading-thumbnails/external-airflow.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <p class="card-kicker">DATA CENTER · AIRFLOW CFD</p>
           <h2>以外部氣流 CFD 分析改善資料中心效能</h2>
@@ -144,7 +136,7 @@
         </div>
       </a>
       <a class="column-card" href="domestic-refrigerator-history.html">
-        <div class="card-art" aria-hidden="true"><span class="ahu-mark">1925</span></div>
+        <div class="card-art"><img src="assets/reading-thumbnails/refrigerator-history.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <p class="card-kicker">REFRIGERATION · HISTORY</p>
           <h2>家用冰箱的成熟之路</h2>
@@ -153,7 +145,7 @@
         </div>
       </a>
       <a class="column-card" href="data-center-cooling-towers-thermal-storage.html">
-        <div class="card-art" aria-hidden="true"><span class="ahu-mark">TES</span></div>
+        <div class="card-art"><img src="assets/reading-thumbnails/thermal-storage.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <p class="card-kicker">DATA CENTER · THERMAL STORAGE</p>
           <h2>資料中心、冷卻塔與蓄冷</h2>
@@ -162,7 +154,7 @@
         </div>
       </a>
       <a class="column-card" href="vrf-data-center-heat-recovery.html">
-        <div class="card-art" aria-hidden="true"><span class="ahu-mark">VRF</span></div>
+        <div class="card-art"><img src="assets/reading-thumbnails/vrf-heat-recovery.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <p class="card-kicker">DATA CENTER · HEAT RECOVERY</p>
           <h2>建築物內設資料中心的高效率冷卻與熱回收：變冷媒流量（VRF）系統的應用</h2>

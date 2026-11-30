@@ -71,6 +71,7 @@ h1 { letter-spacing: 0; }
 .article-header h1 { color: var(--ink); }
 .article-references ol { margin: 0; padding-left: 1.5rem; }
 .article-references li { margin-bottom: .85rem; padding-left: .25rem; }
+.article-references li::marker { content: "[" counter(list-item) "] "; }
 figure { max-width: 38rem; margin: 1.5rem auto; }
 #table-2, #table-3 { min-width: 43rem; }
 .table-scroll { max-width: 100%; }
@@ -361,14 +362,14 @@ figure { max-width: 38rem; margin: 1.5rem auto; }
 <p>本文是《資料處理環境熱管理指引》系列專欄的第一篇。下一篇將著重 2021 年出版的第 5 版。在需要更完整的操作說明、設計指引及背景時，作者建議查閱 ASHRAE 書店提供的第 5 版全文。</p>
 <h4>參考文獻</h4>
 <div class="article-references" lang="en"><ol>
-<li>ASHRAE. 2004. <em>Thermal Guidelines for Data Processing Environments (First Edition).</em> Atlanta: ASHRAE.</li>
-<li>Schmidt, R.R., C. Belady, A. Classen, T. Davidson, et al. 2004. “Evolution of data center environmental guidelines.” <em>ASHRAE Transactions</em> 110(1).</li>
-<li>ASHRAE. 2021. <em>Thermal Guidelines for Data Processing Environments (Fifth Edition).</em> Peachtree Corners: ASHRAE.</li>
-<li>ASHRAE. 2008. <em>Thermal Guidelines for Data Processing Environments (Second Edition</em> ). Atlanta: ASHRAE.</li>
-<li>ASHRAE. 2012. <em>Thermal Guidelines for Data Processing Environments (Third Edition).</em> Atlanta: ASHRAE.</li>
-<li>ASHRAE. 2015. <em>Thermal Guidelines for Data Processing Environments (Fourth Edition).</em> Atlanta: ASHRAE.</li>
-<li>Wan, F., D. Swenson, M. Hillstrom, D. Pommerenke, C. Stayer. 2014. “The effect of humidity on static electricity induced reliability issues of ICT equipment in data center—motivation and setup of the study.” <em>ASHRAE Transactions</em> 119(2).</li>
-<li>Zhang, J., R. Zhang, R. Schmidt, J. Gilbert, B. Guo. 2019. “Impact of Gaseous Contamination and High Humidity on the Reliable Operation of Information Technology Equipment in Data Centers.” ASHRAE Research Project RP-1755, Final Report.</li>
+<li>ASHRAE, 2004, <em>Thermal Guidelines for Data Processing Environments</em>, 1st ed., ASHRAE, Atlanta.</li>
+<li>Schmidt, R. R., Belady, C., Classen, A., Davidson, T., et al., 2004, “Evolution of Data Center Environmental Guidelines,” <em>ASHRAE Transactions</em>, <strong>110</strong>(1).</li>
+<li>ASHRAE, 2021, <em>Thermal Guidelines for Data Processing Environments</em>, 5th ed., ASHRAE, Peachtree Corners.</li>
+<li>ASHRAE, 2008, <em>Thermal Guidelines for Data Processing Environments</em>, 2nd ed., ASHRAE, Atlanta.</li>
+<li>ASHRAE, 2012, <em>Thermal Guidelines for Data Processing Environments</em>, 3rd ed., ASHRAE, Atlanta.</li>
+<li>ASHRAE, 2015, <em>Thermal Guidelines for Data Processing Environments</em>, 4th ed., ASHRAE, Atlanta.</li>
+<li>Wan, F., Swenson, D., Hillstrom, M., Pommerenke, D., and Stayer, C., 2014, “The Effect of Humidity on Static Electricity Induced Reliability Issues of ICT Equipment in Data Center—Motivation and Setup of the Study,” <em>ASHRAE Transactions</em>, <strong>119</strong>(2).</li>
+<li>Zhang, J., Zhang, R., Schmidt, R., Gilbert, J., and Guo, B., 2019, “Impact of Gaseous Contamination and High Humidity on the Reliable Operation of Information Technology Equipment in Data Centers,” ASHRAE Research Project RP-1755, Final Report.</li>
 </ol></div>
 <p>David Quirk（P.E.）是 DLB Associates 的管理合夥人，Tom Davidson（P.E.）是該公司的資深機械工程師。Roger Schmidt 博士（P.E.）是 IBM 榮譽院士，也是雪城大學教授。</p>
 </main>

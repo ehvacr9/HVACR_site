@@ -47,6 +47,22 @@
         && article.querySelectorAll(".article-references[lang='en'] li").length === 8
         && article.querySelectorAll(".table-scroll table").length === 3,
       "Original figures, English references and tables are present");
+      const references = Array.from(article.querySelectorAll(".article-references li"));
+      assert(references.map((item) => item.textContent.trim()).join("\n") === [
+        "ASHRAE, 2004, Thermal Guidelines for Data Processing Environments, 1st ed., ASHRAE, Atlanta.",
+        "Schmidt, R. R., Belady, C., Classen, A., Davidson, T., et al., 2004, “Evolution of Data Center Environmental Guidelines,” ASHRAE Transactions, 110(1).",
+        "ASHRAE, 2021, Thermal Guidelines for Data Processing Environments, 5th ed., ASHRAE, Peachtree Corners.",
+        "ASHRAE, 2008, Thermal Guidelines for Data Processing Environments, 2nd ed., ASHRAE, Atlanta.",
+        "ASHRAE, 2012, Thermal Guidelines for Data Processing Environments, 3rd ed., ASHRAE, Atlanta.",
+        "ASHRAE, 2015, Thermal Guidelines for Data Processing Environments, 4th ed., ASHRAE, Atlanta.",
+        "Wan, F., Swenson, D., Hillstrom, M., Pommerenke, D., and Stayer, C., 2014, “The Effect of Humidity on Static Electricity Induced Reliability Issues of ICT Equipment in Data Center—Motivation and Setup of the Study,” ASHRAE Transactions, 119(2).",
+        "Zhang, J., Zhang, R., Schmidt, R., Gilbert, J., and Guo, B., 2019, “Impact of Gaseous Contamination and High Humidity on the Reliable Operation of Information Technology Equipment in Data Centers,” ASHRAE Research Project RP-1755, Final Report.",
+      ].join("\n")
+        && references[0].querySelector("em")
+        && references[1].querySelector("em")?.textContent === "ASHRAE Transactions"
+        && references[1].querySelector("strong")?.textContent === "110"
+        && references[6].querySelector("strong")?.textContent === "119",
+      "All eight references retain their source details in ASME format");
       assert(!article.querySelector("#table-2").textContent.includes("**")
         && Array.from(article.querySelectorAll("#table-2 strong"))
           .some((node) => node.textContent.includes("70% 相對濕度上限")),
@@ -75,6 +91,8 @@
         && frame.contentWindow.getComputedStyle(doc.querySelector(".article-references")).fontFamily.includes("Georgia")
         && doc.querySelector(".scroll-top-button"),
       "Breadcrumb, references and back-to-top button match other reading articles");
+      assert(frame.contentWindow.getComputedStyle(doc.querySelector(".article-references li"), "::marker").content.includes("counter(list-item)"),
+        "References use bracketed ASME numbering");
       assert(doc.querySelector("#table-2").parentElement.scrollWidth > doc.querySelector("#table-2").parentElement.clientWidth
         && doc.querySelector("#table-2").parentElement.tabIndex === 0,
       "Wide tables remain keyboard-scrollable on mobile");
