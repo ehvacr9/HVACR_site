@@ -29,9 +29,12 @@
           && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
           && article.querySelector('.source-block a[href="https://www.eurovent.eu/wp-content/uploads/publications-files/eurovent_it-cooling-guidebook.pdf"]'),
           "文章導覽與官方來源正確");
-        assert(article.querySelectorAll("main figure img").length === 36
+        assert(article.querySelectorAll("main figure img").length === 32
           && article.querySelectorAll("main .table-scroll table").length === 2,
-          "保留所有圖像與表格");
+          "移除四張裝飾照片，保留其餘圖像與表格");
+        assert(![...article.querySelectorAll("main figure img")].some((image) =>
+          ["冷卻設備照片", "冷卻風機組件", "資料中心設備間"].includes(image.alt)),
+          "文章不再包含純背景設備照片");
         assert([...article.querySelectorAll('main a[href^="#"]')].every((link) =>
           article.getElementById(link.getAttribute("href").slice(1))), "所有目錄連結均有對應章節");
         assert(!article.querySelector("#asme-citation") && !article.querySelector(".article-header .category")

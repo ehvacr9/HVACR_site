@@ -83,17 +83,18 @@
         && segmentCounts[1] > 0 && segmentCounts[6] > 0
         && segmentCounts.reduce((sum, count) => sum + count, 0) === Number($("#viewport").dataset.flowParticleCount),
       "冷凝器與蒸發器內皆有粒子，並遵循深度遮擋");
-      assert(Number($("#viewport").dataset.flowParticleSpacing) >= .38 && Number($("#viewport").dataset.flowParticleSpacing) < .39
-        && $("#viewport").dataset.airArrowCount === "9" && $("#viewport").dataset.airPathCount === "2",
-        "冷媒粒子等距排列，空氣流動保留箭頭及虛線");
+      assert(Number($("#viewport").dataset.flowParticleCount) === 100
+        && Number($("#viewport").dataset.flowTimeSpacing) > 0
+        && $("#viewport").dataset.airParticleCount === "80" && $("#viewport").dataset.airPathCount === "3",
+        "冷媒球鍊依流動時間等距排列，空氣使用短拖尾粒子");
       assert(doc.querySelector(".stage-hint").textContent.includes("半透明"), "冷媒管路顯示方式有清楚註明");
       $("#flow").click();
       assert($("#flow").getAttribute("aria-checked") === "false" && $("#flow").textContent.includes("關")
-        && $("#viewport").dataset.flowVisible === "false", "冷媒流動可關閉");
+        && $("#viewport").dataset.flowVisible === "false" && $("#flow-legend").hidden, "冷媒流動與圖例可關閉");
       await waitFor(() => $("#viewport").dataset.flowParticleVisible === "false", "關閉冷媒流動後粒子未隱藏");
       $("#flow").click();
       assert($("#flow").getAttribute("aria-checked") === "true" && $("#flow").textContent.includes("開")
-        && $("#viewport").dataset.flowVisible === "true", "冷媒流動可重新開啟");
+        && $("#viewport").dataset.flowVisible === "true" && !$("#flow-legend").hidden, "冷媒流動與圖例可重新開啟");
       await waitFor(() => $("#viewport").dataset.flowParticleVisible === "true", "開啟冷媒流動後粒子未顯示");
       assert(Number($("#viewport").dataset.flowMaxGap) < 1e-6, "背部冷凝器各段冷媒管路端點連續");
       assert(Number($("#viewport").dataset.flowPortInset) > .02, "吸排氣接管端點位於壓縮機外殼內");
@@ -101,20 +102,29 @@
         && Number($("#viewport").dataset.condenserPipeBackClearance) > .04
         && Number($("#viewport").dataset.outletSuctionClearance) > .02,
         "壓縮機排出管與乾燥過濾器入口管路在空間及背面視角均留有間隙");
-      assert(Number($("#viewport").dataset.airDividerSamples) > 0 && Number($("#viewport").dataset.airDividerClearance) > .1,
-        "風流曲線穿越隔板高度時位於後方風道，並保留箭頭間隙");
-      assert(Number($("#viewport").dataset.airShelfIntersections) === 0, "風流曲線未穿越冷藏室層架");
+      assert(Number($("#viewport").dataset.airIntersections) === 0, "採樣的空氣粒子路徑未穿越隔板或層架");
+      assert(Number($("#viewport").dataset.airTipRadius) < Number($("#viewport").dataset.airTailRadius),
+        "空氣流線沿移動方向的前端較尖");
       assert($("#show-labels").getAttribute("aria-checked") === "true" && !$("#model-labels").hidden && doc.querySelectorAll("#model-labels button").length === 15,
         "預設顯示模型元件標籤");
       assert(!$("#ambient") && !$("#load") && !doc.querySelector(".panel").textContent.includes("運轉情境"), "移除不參與運算的情境控制");
-      assert($("#air").getAttribute("aria-checked") === "true" && $("#viewport").dataset.airVisible === "true" && !$("#air-key"),
-        "預設顯示空氣循環，模型視窗不顯示空氣圖例");
+      assert($("#air").getAttribute("aria-checked") === "true" && $("#viewport").dataset.airVisible === "true"
+        && !$("#air-legend").hidden && !$("#flow-legend").hidden,
+        "預設顯示空氣循環及控制面板圖例");
+      const airSwatches = $("#air-legend").querySelectorAll("span");
+      assert(frame.contentWindow.getComputedStyle(airSwatches[0], "::before").backgroundColor === "rgb(0, 119, 255)"
+        && frame.contentWindow.getComputedStyle(airSwatches[1], "::before").backgroundColor === "rgb(255, 123, 0)",
+        "空氣圖例符合藍色送風與橘色回流");
+      const refrigerantSwatches = $("#flow-legend").querySelectorAll("span");
+      assert(refrigerantSwatches.length === 4 && refrigerantSwatches[3].textContent.includes("蒸發")
+        && frame.contentWindow.getComputedStyle(refrigerantSwatches[3], "::before").backgroundColor === "rgb(61, 90, 254)",
+        "冷媒圖例包含蒸發吸熱與藍紫色回氣");
       $("#air").click();
       assert($("#air").getAttribute("aria-checked") === "false" && $("#air").textContent.includes("關")
-        && $("#viewport").dataset.airVisible === "false", "空氣循環可關閉");
+        && $("#viewport").dataset.airVisible === "false" && $("#air-legend").hidden, "空氣循環與圖例可關閉");
       $("#air").click();
       assert($("#air").getAttribute("aria-checked") === "true" && $("#air").textContent.includes("開")
-        && $("#viewport").dataset.airVisible === "true", "空氣循環可重新開啟");
+        && $("#viewport").dataset.airVisible === "true" && !$("#air-legend").hidden, "空氣循環與圖例可重新開啟");
       assert([...doc.querySelectorAll("[data-cycle]")].map((button) => button.textContent).join(" → ")
         === "冰箱整機 → 壓縮機 → 吐出管 → 冷凝器 → 液管 → 乾燥過濾器 → 毛細管 → 蒸發器 → 蒸發器風扇 → 除霜加熱器 → 吸氣管"
         && $("#compressor-tree").closest("li").querySelector('[data-cycle="compressor"]')
@@ -377,8 +387,10 @@
         && $("#pause-icon").getBoundingClientRect().width > 0,
         "播放中顯示暫停圖示");
       const startAngle = Number($("#viewport").dataset.angle);
+      const startFlowTime = Number($("#viewport").dataset.flowTime);
       await waitFor(() => Math.abs(Number($("#viewport").dataset.angle) - startAngle) > 1, "壓縮機連續播放未更新");
-      assert(Math.abs(Number($("#viewport").dataset.angle) - startAngle) > 1, "壓縮機連續播放");
+      assert(Math.abs(Number($("#viewport").dataset.angle) - startAngle) > 1
+        && Number($("#viewport").dataset.flowTime) > startFlowTime, "壓縮機與冷媒球鍊連續播放");
       for (let sample = 0; sample < 10; sample++) {
         await wait(100);
         const angle = Number($("#viewport").dataset.angle);
@@ -396,8 +408,10 @@
         "暫停後顯示播放圖示");
       await wait(100);
       const pausedAngle = $("#viewport").dataset.angle;
+      const pausedFlowTime = $("#viewport").dataset.flowTime;
       await wait(150);
-      assert($("#viewport").dataset.angle === pausedAngle, "壓縮機與內部粒子暫停");
+      assert($("#viewport").dataset.angle === pausedAngle && $("#viewport").dataset.flowTime === pausedFlowTime,
+        "壓縮機與冷媒球鍊暫停");
       assert(!$("#explode") && !$("#compressor-cut"), "不使用拆解及剖面");
       $('[data-cycle="condenser"]').click();
       await waitFor(() => $("#viewport").dataset.chamberVisible === "false", "離開內部視圖後粒子未隱藏");

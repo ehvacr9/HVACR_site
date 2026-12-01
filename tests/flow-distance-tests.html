@@ -5,7 +5,7 @@
   <h1>冷媒粒子速度測試</h1>
   <pre id="results" role="status">Running...</pre>
   <script type="module">
-    import { createFlowDistanceMap } from "../assets/flow-distance.js";
+    import { createFlowDistanceMap, createFlowTimeMap, refrigerantFlowProfile } from "../assets/flow-distance.js?v=2";
 
     const output = document.querySelector("#results");
     try {
@@ -40,6 +40,29 @@
         let failed = false;
         try { createFlowDistanceMap(invalid); } catch { failed = true; }
         assert(failed, "拒絕無效路徑長度");
+      }
+      const timeMap = createFlowTimeMap([2, 4], [1, 2]);
+      assert(timeMap.total === 4, "分段速度計算總循環時間");
+      assert(timeMap.locate(1).segment === 0 && timeMap.locate(1).fraction === .5, "低速段位置");
+      assert(timeMap.locate(3).segment === 1 && timeMap.locate(3).fraction === .5, "高速段位置");
+      assert(timeMap.locate(2 - 1e-8).fraction > .999999 && timeMap.locate(2).fraction === 0,
+        "速度變化時路徑位置連續");
+      assert(timeMap.locate(4).segment === 0 && timeMap.locate(-.1).segment === 1, "時間循環");
+      const profile = refrigerantFlowProfile;
+      assert(profile.length === 9 && profile[0].startColor === 0xff2a00
+        && profile[1].endColor === 0xff9900 && profile[4].endColor === 0xff9900
+        && profile[5].startColor === 0x00e5ff && profile[6].endColor === 0x3d5afe,
+        "冷媒顏色節點及節流出口轉色");
+      assert(profile[5].speed > profile[0].speed && profile[6].speed > profile[1].speed
+        && profile[6].radius < profile[1].radius && profile[5].radius < profile[4].radius,
+        "節流後速度與粒子間距增大，粒子半徑縮小");
+      const spacing = .48;
+      assert(Math.abs((spacing * profile[6].speed) / (spacing * profile[1].speed)
+        - profile[6].speed / profile[1].speed) < 1e-12, "時間等距產生與速度成比例的空間間距");
+      for (const [invalidLengths, invalidSpeeds] of [[[1], []], [[1], [0]], [[1], [NaN]], [[-1], [1]]]) {
+        let failed = false;
+        try { createFlowTimeMap(invalidLengths, invalidSpeeds); } catch { failed = true; }
+        assert(failed, "拒絕無效分段速度");
       }
       output.textContent = `PASS: ${checks} checks`;
     } catch (error) {

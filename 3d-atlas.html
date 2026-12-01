@@ -58,12 +58,15 @@
     .stage-tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; z-index: 2; }
     .stage-tools button { display: grid; place-items: center; width: 42px; height: 42px; padding: 8px; }
     .stage-tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .stage-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: grid; gap: 5px; width: min(164px, 50%); padding: 8px; border: 1px solid #d7e1df; border-radius: 10px; background: #fffffff2; font-size: 12px; line-height: 1.4; }
+    .stage-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: grid; gap: 5px; width: min(164px, 50%); max-height: calc(100% - 76px); overflow-y: auto; padding: 8px; border: 1px solid #d7e1df; border-radius: 10px; background: #fffffff2; font-size: 12px; line-height: 1.4; }
     .stage-controls button { width: 100%; font-size: 12px; }
     .stage-controls .controls-toggle { display: none; }
     #playback { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; }
     .playback-icon { width: 18px; height: 18px; flex: 0 0 18px; fill: currentColor; }
     .stage-controls .toggle-switch { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 40px; padding: 5px 3px; border: 0; background: transparent; text-align: left; }
+    .flow-legend { margin: 0 2px 6px; padding: 6px; border-left: 2px solid #c9ddd5; color: #35534d; font-size: 11px; line-height: 1.45; }
+    .flow-legend strong, .flow-legend span { display: block; }
+    .flow-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--swatch); }
     .toggle-switch .switch-state { display: flex; align-items: center; gap: 4px; color: #506961; }
     .switch-track { position: relative; width: 32px; height: 18px; flex: 0 0 32px; border-radius: 9px; background: #85928e; transition: background-color .25s ease; }
     .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .18s ease; }
@@ -210,6 +213,8 @@
               <button type="button" class="toggle-switch" id="air" role="switch" aria-checked="true" aria-label="空氣流動"><span>空氣流動</span><span class="switch-state" aria-hidden="true"><span class="state-text">開</span><span class="switch-track"></span></span></button>
               <button type="button" class="toggle-switch" id="show-labels" role="switch" aria-checked="true" aria-label="元件標籤"><span>元件標籤</span><span class="switch-state" aria-hidden="true"><span class="state-text">開</span><span class="switch-track"></span></span></button>
               <button type="button" class="toggle-switch" id="cabinet-transparent" role="switch" aria-checked="true" aria-label="半透明透視"><span>半透明透視</span><span class="switch-state" aria-hidden="true"><span class="state-text">開</span><span class="switch-track"></span></span></button>
+              <div id="flow-legend" class="flow-legend"><strong>冷媒球鍊（示意）</strong><span style="--swatch:#ff2a00">吐出：高壓蒸氣</span><span style="--swatch:#ff9900">冷凝後：高壓液體</span><span style="--swatch:#00e5ff">節流後：低壓兩相</span><span style="--swatch:#3d5afe">蒸發吸熱、回氣：漸變為藍紫色</span></div>
+              <div id="air-legend" class="flow-legend"><strong>箱內空氣（示意）</strong><span style="--swatch:#0077ff">冷空氣：吹出</span><span style="--swatch:#ff7b00">較暖空氣：回流</span></div>
               </div>
             </div>
             <div class="stage-tools">
@@ -225,8 +230,8 @@
           <details class="stage-hint"><summary>操作說明</summary><p>滑鼠：拖曳旋轉、滾輪縮放、右鍵平移；觸控：單指旋轉、雙指縮放或平移。點選設備與元件清單或模型切換視圖，壓縮機內部零件可直接聚焦。手機上可收合資訊以觀察模型；重置視角會回到冰箱整機視角。</p></details>
           <details class="legend-box">
             <summary>圖例與模型限制（理想化、非實測）</summary>
-            <p><span class="swatch" style="background:#0088ff"></span>移動粒子：冷媒流動方向；粒子大小、數量、速度及顏色均為示意，不代表實際性質。</p>
-            <p><span class="swatch" style="background:#0085bb"></span>藍色：冷凍室空氣循環；<span class="swatch" style="background:#008d78"></span>青綠色：冷藏室空氣循環。箭頭僅表示流動方向，不代表實際流速或風量。</p>
+            <p><span class="swatch" style="background:#ff2a00"></span>紅橙色與<span class="swatch" style="background:#00e5ff"></span>藍紫色球鍊：示意冷媒流動及循環變化；顏色、粒徑、間距和速度不代表實際溫度、相態、霧化或流速。</p>
+            <p>箱內短拖尾粒子示意送回風與吸熱，並非計算所得的流場、溫度或風量；實際出回風口與流向依機型及擺放物品而異。</p>
             <p>選取元件保持半透明，其他模型淡化；綠色框線標示選取或滑鼠指向的元件。</p>
             <p>壓縮機殼內的吸、排氣通道未建模；閥片附近粒子與開閉為理想化示意，實際構造、流路與閥片動作依機型及工況而異。</p>
             <p>除霜加熱器僅展示位置與功能；目前沒有除霜模式或控制程序，實際運作依機型而異。</p>
@@ -238,7 +243,7 @@
     </section>
   </main>
   <script type="module">
-    import { createFlowDistanceMap } from "./assets/flow-distance.js";
+    import { createFlowTimeMap, refrigerantFlowProfile } from "./assets/flow-distance.js?v=2";
     const ATLAS_MODELS = [
       { id: "fridge", title: "家用無霜冰箱與冷凍循環系統", status: "可互動", detail: "完整系統 · 可深入元件", action: "viewer" },
       { id: "heatpump", title: "分離式變頻冷氣熱泵系統", status: "規劃中", detail: "預計解析：系統與主要元件" },
@@ -555,35 +560,57 @@
       for (let i = 0; i < 4; i++) { const blade = box(evapFan, .34, .065, .02, steel, 0, 0, 0); blade.rotation.z = i * Math.PI / 4; }
       mesh(fanAssembly, new THREE.TorusGeometry(.23, .025, 8, 24), dark, 0, 4.13, -.65);
       box(fanAssembly, .06, .16, .08, dark, 0, 3.98, -.65);
-      const arrows = group(scene);
+      const airflow = group(scene);
+      const airStyle = {
+        counts: [26, 27, 27],
+        colors: { cold: 0x0077ff, warm: 0xff7b00 },
+        opacity: .8,
+        trailLength: .12,
+        trailWidth: .012,
+        deceleration: .8,
+      };
       const airflowPaths = [
-        { curve: new THREE.CatmullRomCurve3(points([[0,4.13,-.65],[-.55,4.10,-.3],[-.85,3.85,.35],[-.8,3.35,.35],[-.5,3.25,-.35],[-.3,3.25,-.68],[0,3.35,-.68],[0,3.75,-.68]]), true, "centripetal"), color: 0x0085bb, count: 4 },
-        { curve: new THREE.CatmullRomCurve3(points([[0,4.13,-.65],[.55,4.15,-.68],[.92,3.6,-.68],[.92,3.05,-.68],[.92,2.75,-.68],[.98,2.7,-.35],[.98,2.2,.3],[.98,1.4,.3],[.8,1.25,.25],[0,1.25,.25],[-.8,1.25,.25],[-.98,1.35,-.3],[-.92,1.45,-.68],[-.92,2.4,-.68],[-.92,3.05,-.68],[-.8,3.25,-.68],[0,3.4,-.68],[0,3.75,-.68]]), true, "centripetal"), color: 0x008d78, count: 5 },
+        { curve: makeCurve([[0,4.13,-.4],[.18,4.12,-.15],[.45,4.03,.38],[.05,3.72,.45],[-.48,3.37,.25],[-.6,3.28,-.35]]), count: airStyle.counts[0] },
+        { curve: makeCurve([[.92,2.72,-.49],[.92,2.74,-.15],[.7,2.76,.35],[0,2.82,.4],[-.7,2.8,.15],[-.92,2.72,-.49]]), count: airStyle.counts[1] },
+        { curve: makeCurve([[.92,1.22,-.49],[.92,1.25,-.15],[.7,1.28,.35],[0,1.32,.4],[-.7,1.3,.15],[-.92,1.22,-.49]]), count: airStyle.counts[2] },
       ];
-      const airSamples = airflowPaths.flatMap(({ curve }) => curve.getPoints(2000));
-      const dividerCrossings = airSamples.filter((point) => point.y >= 2.93 && point.y <= 3.07);
-      viewport.dataset.airDividerSamples = String(dividerCrossings.length);
-      viewport.dataset.airDividerClearance = Math.min(...dividerCrossings.map((point) => -.5 - point.z)).toFixed(5);
-      viewport.dataset.airShelfIntersections = String(airSamples.filter((point) =>
-        [1.4, 2, 2.6].some((y) => Math.abs(point.y - y) < .04 && Math.abs(point.x) < .85 && point.z > -.7 && point.z < .8)
-      ).length);
-      const airHeadGeometry = new THREE.ConeGeometry(.075, .2, 12);
-      const airMarkers = [];
-      const airMaterials = [];
-      for (const { curve, color, count } of airflowPaths) {
-        const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(100)),
-          new THREE.LineDashedMaterial({ color, dashSize: .11, gapSize: .07, transparent: true, opacity: .8, depthWrite: false }));
-        airMaterials.push({ material: path.material, opacity: .8 });
-        path.computeLineDistances(); arrows.add(path);
-        const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
-        airMaterials.push({ material, opacity: 1 });
-        for (let i = 0; i < count; i++) {
-          const head = new THREE.Mesh(airHeadGeometry, material);
-          arrows.add(head); airMarkers.push({ head, curve, offset: i / count });
-        }
+      const airCount = airflowPaths.reduce((sum, path) => sum + path.count, 0);
+      const airGeometry = new THREE.CylinderGeometry(.05, 1, 1, 8, 1, false);
+      airGeometry.translate(0, -.5, 0);
+      const airAlpha = new THREE.InstancedBufferAttribute(new Float32Array(airCount), 1);
+      airGeometry.setAttribute("instanceAlpha", airAlpha);
+      const airMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: airStyle.opacity, depthWrite: false });
+      airMaterial.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float instanceAlpha;\nvarying float vAirAlpha;\nvarying float vTrailAlpha;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAirAlpha = instanceAlpha;\nvTrailAlpha = position.y + 1.0;");
+        shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vAirAlpha;\nvarying float vTrailAlpha;")
+          .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= vAirAlpha * smoothstep(0.0, 0.8, vTrailAlpha);");
+      };
+      const airParticles = new THREE.InstancedMesh(airGeometry, airMaterial, airCount);
+      airParticles.frustumCulled = false; airParticles.raycast = () => {}; airflow.add(airParticles);
+      const airDummy = new THREE.Object3D(), airPoint = new THREE.Vector3(), airNext = new THREE.Vector3(), airAxis = new THREE.Vector3(0, 1, 0);
+      const airCold = new THREE.Color(airStyle.colors.cold), airWarm = new THREE.Color(airStyle.colors.warm), airColor = new THREE.Color();
+      const airProgress = (age) => (1 - Math.exp(-airStyle.deceleration * age)) / (1 - Math.exp(-airStyle.deceleration));
+      const airVelocity = (age) => airStyle.deceleration * Math.exp(-airStyle.deceleration * age) / (1 - Math.exp(-airStyle.deceleration));
+      function airPosition(curve, progress, seed, result) {
+        curve.getPointAt(progress, result);
+        const envelope = Math.sin(Math.PI * progress);
+        result.x += .018 * envelope * Math.sin(progress * Math.PI * 4 + seed);
+        result.y += .012 * envelope * Math.sin(progress * Math.PI * 3 + seed * 1.7) + .012 * envelope * envelope;
+        result.z += .018 * envelope * Math.cos(progress * Math.PI * 4 + seed);
+        return result;
       }
-      viewport.dataset.airArrowCount = String(airMarkers.length);
-      viewport.dataset.airPathCount = String(arrows.children.filter((child) => child.isLine).length);
+      let airIntersections = 0;
+      for (const { curve, count } of airflowPaths) for (let i = 0; i < count; i++) for (let sample = 0; sample <= 200; sample++) {
+        const p = airPosition(curve, sample / 200, i * 2.399, airPoint);
+        if ((Math.abs(p.y - 3) < .08 || [1.4, 2, 2.6].some((y) => Math.abs(p.y - y) < .055))
+          && Math.abs(p.x) < .87 && p.z > -.72 && p.z < .82) airIntersections++;
+      }
+      viewport.dataset.airParticleCount = String(airCount);
+      viewport.dataset.airPathCount = String(airflowPaths.length);
+      viewport.dataset.airIntersections = String(airIntersections);
+      viewport.dataset.airTipRadius = String(airGeometry.parameters.radiusTop);
+      viewport.dataset.airTailRadius = String(airGeometry.parameters.radiusBottom);
       const connection = (list) => makeCurve(list);
       const capGlobal = capPoints.map(([x,y,z]) => [x + cap.position.x, y + cap.position.y, z + cap.position.z]);
       const dischargeStart = [-.78,.76,-.8];
@@ -614,11 +641,8 @@
       function currentFlowPaths() {
         const c = condenserPaths;
         return [
-          [c.inlet, 0xff2a2a, 0xff2a2a], [c.coil, 0xff2a2a, 0x0055cc],
-          [c.outlet, 0x0055cc, 0x0055cc], [filterPath, 0x0055cc, 0x0055cc],
-          [capillaryPath, 0x0055cc, 0xbaf6ff], [evapIn, 0xbaf6ff, 0x00d4ff],
-          [evapCurve, 0x00d4ff, 0x0088ff], [suctionPath, 0x0088ff, 0x0088ff],
-          [compressorFlow, 0x0088ff, 0xff2a2a],
+          [c.inlet], [c.coil], [c.outlet], [filterPath], [capillaryPath],
+          [evapIn], [evapCurve], [suctionPath], [compressorFlow],
         ];
       }
       const flowPaths = currentFlowPaths();
@@ -626,10 +650,14 @@
         curve.arcLengthDivisions = 2000;
         curve.updateArcLengths();
       }
-      const flowMap = createFlowDistanceMap(flowPaths.map(([curve]) => curve.getLength()));
-      const flowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
-      const flow = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), flowMat, Math.max(1, Math.floor(flowMap.total / .38)));
-      flow.frustumCulled = false; scene.add(flow);
+      const flowMap = createFlowTimeMap(flowPaths.map(([curve]) => curve.getLength()), refrigerantFlowProfile.map(({ speed }) => speed));
+      const flowMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, transparent: true, depthWrite: false });
+      flowMat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif");
+      };
+      const flow = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), flowMat, 100);
+      flow.frustumCulled = false; flow.renderOrder = 1; scene.add(flow);
       viewport.dataset.flowOverlay = String(!flowMat.depthTest);
       const chamberMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
       const chamberParticles = new THREE.InstancedMesh(new THREE.SphereGeometry(.009, 8, 6), chamberMat, 6);
@@ -637,7 +665,7 @@
       comp.add(chamberParticles);
       chamberParticles.raycast = () => {};
       viewport.dataset.flowParticleCount = String(flow.count);
-      viewport.dataset.flowParticleSpacing = (flowMap.total / flow.count).toFixed(5);
+      viewport.dataset.flowTimeSpacing = (flowMap.total / flow.count).toFixed(5);
       let flowOpacity = 1, airOpacity = 1, airVisible = true;
       const dummy = new THREE.Object3D(), color = new THREE.Color();
       const nextColor = new THREE.Color();
@@ -694,7 +722,7 @@
       };
       const modelMaterials = new Map();
       scene.traverse((object) => {
-        if (!object.isMesh || object === flow || object === chamberParticles || arrows.getObjectById(object.id)) return;
+        if (!object.isMesh || object === flow || object === chamberParticles || airflow.getObjectById(object.id)) return;
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           if (!modelMaterials.has(material)) modelMaterials.set(material, { opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite });
         }
@@ -919,12 +947,12 @@
       $("guide-next").addEventListener("click", () => { if (guideIndex < guideSteps.length - 1) { guideIndex++; showGuideStep(); } });
       $("guide-end").addEventListener("click", () => { $("guide").hidden = true; $("guide-invite").hidden = false; $("guide-start").hidden = false; focus("system"); $("guide-start").focus(); });
       $("cabinet-transparent").addEventListener("click", () => { toggleDisplay("cabinet-transparent"); setCabinet(); updateAirVisibility(); });
-      $("flow").addEventListener("click", () => { viewport.dataset.flowVisible = String(toggleDisplay("flow")); });
+      $("flow").addEventListener("click", () => { const enabled = toggleDisplay("flow"); $("flow-legend").hidden = !enabled; viewport.dataset.flowVisible = String(enabled); });
       function updateAirVisibility() {
         airVisible = isEnabled("air") && (selected === "evaporator" || selected === "evaporatorFan" || (!selected && isEnabled("cabinet-transparent")));
         viewport.dataset.airVisible = String(airVisible);
       }
-      $("air").addEventListener("click", () => { toggleDisplay("air"); updateAirVisibility(); });
+      $("air").addEventListener("click", () => { $("air-legend").hidden = !toggleDisplay("air"); updateAirVisibility(); });
       function hit(event) {
         const bounds = renderer.domElement.getBoundingClientRect();
         mouse.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
@@ -1023,31 +1051,47 @@
         chamberParticles.visible = flowOpacity > 0 && selected === "compressor" && level === 2;
         viewport.dataset.chamberVisible = String(chamberParticles.visible);
         viewport.dataset.flowParticleVisible = String(flow.visible);
-        arrows.visible = airOpacity > 0;
-        for (const { material, opacity } of airMaterials) material.opacity = opacity * airOpacity;
+        airflow.visible = airOpacity > 0;
+        airMaterial.opacity = airStyle.opacity * airOpacity;
         viewport.dataset.flowOpacity = flowOpacity.toFixed(3);
         viewport.dataset.airOpacity = airOpacity.toFixed(3);
         const speed = playing ? .35 : 0;
         theta += dt * speed * 5; time += dt * speed;
+        viewport.dataset.flowTime = time.toFixed(5);
         updateMechanism();
         if (selectionHighlight.visible) selectionHighlight.update();
         const segmentCounts = Array(flowPaths.length).fill(0);
         for (let i = 0; i < flow.count; i++) {
-          const { segment, fraction } = flowMap.locate((i / flow.count + time * .02) * flowMap.total);
+          const { segment, fraction } = flowMap.locate(i * flowMap.total / flow.count + time);
           segmentCounts[segment]++;
-          const [curve, startColor, endColor] = flowPaths[segment];
-          const radii = [.012, .022, .012, .012, .0025, .0025, .022, .016, 0];
-          dummy.position.copy(curve.getPointAt(fraction)); dummy.scale.setScalar(radii[segment]); dummy.updateMatrix(); flow.setMatrixAt(i, dummy.matrix);
+          const [curve] = flowPaths[segment];
+          const { radius, startColor, endColor } = refrigerantFlowProfile[segment];
+          dummy.position.copy(curve.getPointAt(fraction)); dummy.scale.setScalar(radius); dummy.updateMatrix(); flow.setMatrixAt(i, dummy.matrix);
           flow.setColorAt(i, color.setHex(startColor).lerp(nextColor.setHex(endColor), fraction));
         }
         viewport.dataset.flowSegmentCounts = segmentCounts.join(",");
         flow.instanceMatrix.needsUpdate = true; if (flow.instanceColor) flow.instanceColor.needsUpdate = true;
         evapFan.rotation.z += dt * speed * 3;
-        for (const { head, curve, offset } of airMarkers) {
-          const t = (offset + time * .08) % 1;
-          head.position.copy(curve.getPointAt(t));
-          head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(t).normalize());
+        let airIndex = 0;
+        for (const { curve, count } of airflowPaths) for (let i = 0; i < count; i++) {
+          const age = (i / count + time * .08) % 1, progress = airProgress(age), seed = i * 2.399;
+          airPosition(curve, progress, seed, airPoint);
+          if (progress > .999) {
+            airPosition(curve, progress - .001, seed, airNext);
+            airNext.sub(airPoint).negate();
+          } else {
+            airPosition(curve, progress + .001, seed, airNext);
+            airNext.sub(airPoint);
+          }
+          airDummy.position.copy(airPoint);
+          airDummy.quaternion.setFromUnitVectors(airAxis, airNext.normalize());
+          airDummy.scale.set(airStyle.trailWidth, airStyle.trailLength * airVelocity(age), airStyle.trailWidth); airDummy.updateMatrix();
+          airParticles.setMatrixAt(airIndex, airDummy.matrix);
+          airColor.copy(airCold).lerp(airWarm, THREE.MathUtils.clamp((age - .3) / .5, 0, 1));
+          airParticles.setColorAt(airIndex, airColor);
+          airAlpha.setX(airIndex++, Math.min(1, age / .08, (1 - age) / .2));
         }
+        airAlpha.needsUpdate = true; airParticles.instanceMatrix.needsUpdate = true; airParticles.instanceColor.needsUpdate = true;
         if (goal) {
           const progress = Math.min(1, Math.max(0, (now - goal.startTime) / goal.duration));
           const eased = .5 - .5 * Math.cos(Math.PI * progress);
