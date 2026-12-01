@@ -83,7 +83,10 @@
       document.body.append(frame);
       await loaded;
       const doc = frame.contentDocument;
-      await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => image.decode()));
+      await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => {
+        image.loading = "eager";
+        return image.decode();
+      }));
       assert(Array.from(doc.querySelectorAll("main img")).every((image) => image.naturalWidth > 0),
         "Both original images decode");
       for (const width of [320, 375]) {

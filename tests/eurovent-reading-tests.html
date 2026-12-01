@@ -34,8 +34,19 @@
           "保留所有圖像與表格");
         assert([...article.querySelectorAll('main a[href^="#"]')].every((link) =>
           article.getElementById(link.getAttribute("href").slice(1))), "所有目錄連結均有對應章節");
-        assert(article.querySelector("#asme-citation")?.textContent.includes("eurovent-data-centre-cooling-guidebook.html"),
-          "引用資訊指向本站文章");
+        assert(!article.querySelector("#asme-citation") && !article.querySelector(".article-header .category")
+          && card.querySelector('p[lang="en"]')?.textContent.trim() === article.querySelector(".article-source")?.textContent.trim(),
+          "移除分類與文末範例，清單及文章引用一致");
+        const entries = index.querySelectorAll('section[aria-label="文章選讀"] .column-card');
+        assert(entries.length === 7, "清單保留七篇文章");
+        for (const entry of entries) {
+          const response = await fetch(`../${entry.getAttribute("href")}`, { cache: "no-store" });
+          assert(response.ok, "文章頁面可載入");
+          const reading = parser.parseFromString(await response.text(), "text/html");
+          assert(!entry.querySelector(".card-kicker") && !reading.querySelector(".article-header .category")
+            && entry.querySelector('p[lang="en"]')?.textContent.trim() === reading.querySelector(".article-source")?.textContent.trim(),
+            `${entry.getAttribute("href")} 移除分類並與清單引用一致`);
+        }
         frame = document.createElement("iframe");
         frame.title = "Eurovent article";
         frame.style.cssText = "width:375px;height:700px;border:0";

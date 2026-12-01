@@ -65,7 +65,10 @@
       const doc = frame.contentDocument;
       assert(frame.contentWindow.getComputedStyle(doc.querySelector(".article-references")).fontFamily.includes("Georgia"),
         "References use the shared serif font");
-      await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => image.decode()));
+      await Promise.all(Array.from(doc.querySelectorAll("main img"), (image) => {
+        image.loading = "eager";
+        return image.decode();
+      }));
       assert(Array.from(doc.querySelectorAll("main img")).every((image) => image.naturalWidth > 0),
         "All original images decode");
       assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
