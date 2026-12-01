@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>熱泵校準文章測試</title></head>
+<body>
+  <h1>熱泵校準文章測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, message) => {
+      checks++;
+      if (!condition) throw new Error(message);
+    };
+    let frame;
+    try {
+      const path = "heat-pump-manufacturer-data-calibration.html";
+      const [indexResponse, articleResponse] = await Promise.all([
+        fetch("../selected-reading.html", { cache: "no-store" }),
+        fetch(`../${path}`, { cache: "no-store" }),
+      ]);
+      assert(indexResponse.ok && articleResponse.ok, "文章與清單可載入");
+      const parser = new DOMParser();
+      const index = parser.parseFromString(await indexResponse.text(), "text/html");
+      const article = parser.parseFromString(await articleResponse.text(), "text/html");
+      const card = index.querySelector(`a[href="${path}"]`);
+      const source = article.querySelector(".article-source");
+      const citation = 'Cimmino, Massimo, and Wetter, Michael, 2017, "Modelling of Heat Pumps with Calibrated Parameters Based on Manufacturer Data," Proceedings of the 12th International Modelica Conference, Prague, Czech Republic, May 15–17, 2017, pp. 219–226. https://doi.org/10.3384/ecp17132219.';
+      assert(card?.querySelector("h2")?.textContent === article.querySelector("h1")?.textContent
+        && article.querySelectorAll("h1").length === 1, "清單與文章標題一致且不重複");
+      assert(source?.textContent.trim() === citation
+        && card.querySelector('p[lang="en"]')?.textContent.trim() === citation
+        && source.querySelector("em")?.textContent === "Proceedings of the 12th International Modelica Conference"
+        && source.querySelector('a[href="https://doi.org/10.3384/ecp17132219"]'),
+        "清單與頁首採相同 ASME 會議論文格式及完整 DOI");
+      assert(article.querySelector(".source-block")?.nextElementSibling?.tagName === "H1"
+        && !article.querySelector(".category, #asme-citation") && !card.querySelector(".card-kicker"),
+        "只保留頁首來源，不新增分類或文末引用範例");
+      assert(article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+        && article.querySelector('.breadcrumb [aria-current="page"]')?.textContent === article.querySelector("h1").textContent,
+        "主導覽與麵包屑正確返回文章選讀");
+      assert(article.querySelector(".article-byline")?.textContent.includes("Massimo Cimmino")
+        && article.querySelector(".article-byline")?.textContent.includes("Michael Wetter"),
+        "保留兩位作者與隸屬機構註記");
+      assert(article.querySelectorAll("main figure").length === 5
+        && article.querySelectorAll("main img.equation").length === 18
+        && article.querySelectorAll("main img").length === 23
+        && article.querySelectorAll("main table").length === 3
+        && article.querySelectorAll(".article-references[lang='en'] li").length === 13,
+        "完整保留五張技術圖、18 張公式圖、三個表格與13項原始文獻");
+      assert([...article.querySelectorAll('main a[href^="#"]')].every((link) =>
+        article.getElementById(link.getAttribute("href").slice(1))), "內文錨點連結均有效");
+      frame = document.createElement("iframe");
+      frame.title = "Heat pump calibration article";
+      frame.style.cssText = "width:375px;height:800px;border:0";
+      frame.src = `../${path}`;
+      await new Promise((resolve, reject) => {
+        frame.onload = resolve;
+        frame.onerror = reject;
+        document.body.append(frame);
+      });
+      const doc = frame.contentDocument;
+      const images = [...doc.querySelectorAll("main img")];
+      await Promise.all(images.map((image) => {
+        image.loading = "eager";
+        return image.decode();
+      }));
+      assert(images.every((image) => image.naturalWidth > 0), "全部技術圖與公式圖正常解碼");
+      for (const width of [320, 375, 768, 1440]) {
+        frame.style.width = `${width}px`;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
+          && images.every((image) => image.getBoundingClientRect().width <= doc.querySelector("main").clientWidth),
+          `${width}px 文章及圖片不水平溢出`);
+      }
+      assert([...doc.querySelectorAll(".table-scroll")].every((table) =>
+        table.tabIndex === 0 && table.getAttribute("aria-label"))
+        && doc.querySelector(".scroll-top-button")?.getAttribute("aria-label") === "捲動到最上方",
+        "表格支援鍵盤操作並提供具名稱的回頂端按鈕");
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    } finally {
+      frame?.remove();
+    }
+  </script>
+</body>
+</html>
