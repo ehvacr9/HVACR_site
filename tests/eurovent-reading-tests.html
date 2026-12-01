@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>Eurovent 文章測試</title></head>
+<body>
+  <h1>Eurovent 文章測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script>
+    (async () => {
+      const output = document.querySelector("#results");
+      let checks = 0;
+      const assert = (condition, message) => {
+        checks++;
+        if (!condition) throw new Error(message);
+      };
+      let frame;
+      try {
+        const [indexResponse, articleResponse] = await Promise.all([
+          fetch("../selected-reading.html", { cache: "no-store" }),
+          fetch("../eurovent-data-centre-cooling-guidebook.html", { cache: "no-store" }),
+        ]);
+        assert(indexResponse.ok && articleResponse.ok, "文章與清單可載入");
+        const parser = new DOMParser();
+        const index = parser.parseFromString(await indexResponse.text(), "text/html");
+        const article = parser.parseFromString(await articleResponse.text(), "text/html");
+        const card = index.querySelector('a[href="eurovent-data-centre-cooling-guidebook.html"]');
+        assert(card?.querySelector("h2")?.textContent === article.querySelector("h1")?.textContent,
+          "清單與文章標題一致");
+        assert(article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+          && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+          && article.querySelector('.source-block a[href="https://www.eurovent.eu/wp-content/uploads/publications-files/eurovent_it-cooling-guidebook.pdf"]'),
+          "文章導覽與官方來源正確");
+        assert(article.querySelectorAll("main figure img").length === 36
+          && article.querySelectorAll("main .table-scroll table").length === 2,
+          "保留所有圖像與表格");
+        assert([...article.querySelectorAll('main a[href^="#"]')].every((link) =>
+          article.getElementById(link.getAttribute("href").slice(1))), "所有目錄連結均有對應章節");
+        assert(article.querySelector("#asme-citation")?.textContent.includes("eurovent-data-centre-cooling-guidebook.html"),
+          "引用資訊指向本站文章");
+        frame = document.createElement("iframe");
+        frame.title = "Eurovent article";
+        frame.style.cssText = "width:375px;height:700px;border:0";
+        frame.src = `../eurovent-data-centre-cooling-guidebook.html?test=${Date.now()}`;
+        await new Promise((resolve, reject) => {
+          frame.onload = resolve;
+          frame.onerror = reject;
+          document.body.append(frame);
+        });
+        const doc = frame.contentDocument;
+        const cover = doc.querySelector("main figure img");
+        cover.loading = "eager";
+        await cover.decode();
+        assert(cover.naturalWidth > 0 && cover.naturalHeight > 0, "封面載入");
+        for (const width of [320, 375, 768, 1440]) {
+          frame.style.width = `${width}px`;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
+            `${width}px 頁面不水平溢出`);
+        }
+        assert([...doc.querySelectorAll(".table-scroll")].every((table) => table.tabIndex === 0)
+          && doc.querySelector(".scroll-top-button"), "表格支援鍵盤捲動，並提供回頂端");
+        output.textContent = `PASS: ${checks} checks`;
+      } catch (error) {
+        output.textContent = `FAIL: ${error.message}`;
+        throw error;
+      } finally {
+        if (frame) frame.remove();
+      }
+    })();
+  </script>
+</body>
+</html>
