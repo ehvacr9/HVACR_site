@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>網站寬度測試</title></head>
+<body>
+  <h1>網站寬度測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script>
+    (async () => {
+      const output = document.querySelector("#results");
+      const pages = ["index.html", "ahu.html", "domestic-refrigerator-history.html",
+        "exam-year-114.html", "pipe-loss.html", "3d-atlas.html"];
+      let checks = 0;
+      const assert = (condition, message) => {
+        checks++;
+        if (!condition) throw new Error(message);
+      };
+      try {
+        for (const width of [375, 1024, 1440, 1920]) {
+          for (const path of pages) {
+            const frame = document.createElement("iframe");
+            frame.style.cssText = `position:fixed;left:-5000px;top:0;width:${width}px;height:800px;border:0`;
+            frame.src = `../${path}?layout-test=1`;
+            await new Promise((resolve, reject) => {
+              frame.onload = resolve;
+              frame.onerror = reject;
+              document.body.append(frame);
+            });
+            try {
+              const doc = frame.contentDocument;
+              const win = frame.contentWindow;
+              const root = doc.documentElement;
+              const container = doc.querySelector("#atlas-main, main.wrap, main .wrap, .site-header + main");
+              const header = doc.querySelector(".topbar, .site-header");
+              assert(container && header, `${path}: missing container or header`);
+              assert(root.scrollWidth <= root.clientWidth + 1, `${path} at ${width}: horizontal overflow`);
+              if (width >= 1000) {
+                const rect = container.getBoundingClientRect();
+                const article = container.matches(".site-header + main");
+                const contentWidth = rect.width - (article ? 48 : 0);
+                const contentLeft = rect.left + (article ? 24 : 0);
+                const expected = Math.min(1360, root.clientWidth - 48);
+                assert(Math.abs(contentWidth - expected) < 2, `${path} at ${width}: incorrect width`);
+                assert(Math.abs(contentLeft - parseFloat(win.getComputedStyle(header).paddingLeft)) < 2,
+                  `${path} at ${width}: header and content misaligned`);
+                const paragraph = doc.querySelector(".article-body p, .site-header + main p");
+                if (paragraph) assert(paragraph.getBoundingClientRect().width <= 802,
+                  `${path} at ${width}: article line too wide`);
+              }
+            } finally {
+              frame.remove();
+            }
+          }
+        }
+        for (const width of [320, 375, 520, 560, 600, 760, 768, 999, 1024, 1440, 1920]) {
+          const frames = [];
+          try {
+            for (const path of ["about.html", "tools.html", "3d-atlas.html"]) {
+              const frame = document.createElement("iframe");
+              frame.style.cssText = `position:fixed;left:-5000px;top:0;width:${width}px;height:800px;border:0`;
+              frame.src = `../${path}?layout-comparison=3`;
+              frames.push(frame);
+              await new Promise((resolve, reject) => {
+                frame.onload = resolve;
+                frame.onerror = reject;
+                document.body.append(frame);
+              });
+              frame.contentDocument.documentElement.style.overflowY = "scroll";
+            }
+            const gutters = frames.map((frame) => {
+              const doc = frame.contentDocument;
+              const rect = doc.querySelector("main").getBoundingClientRect();
+              return [rect.left, doc.documentElement.clientWidth - rect.right];
+            });
+            assert(gutters.slice(1).every((gutter) =>
+              Math.abs(gutters[0][0] - gutter[0]) < 2
+              && Math.abs(gutters[0][1] - gutter[1]) < 2),
+              `About, tools and atlas margins differ at ${width}px: ${JSON.stringify(gutters)}`);
+          } finally {
+            frames.forEach((frame) => frame.remove());
+          }
+        }
+        for (const width of [375, 768, 1440, 1920]) {
+          const frames = [];
+          try {
+            for (const path of ["exam-years.html", "tools.html"]) {
+              const frame = document.createElement("iframe");
+              frame.style.cssText = `position:fixed;left:-5000px;top:0;width:${width}px;height:800px;border:0`;
+              frame.src = `../${path}?typography-test=1`;
+              frames.push(frame);
+              await new Promise((resolve, reject) => {
+                frame.onload = resolve;
+                frame.onerror = reject;
+                document.body.append(frame);
+              });
+            }
+            for (const selector of [".brand", "main h1"]) {
+              const styles = frames.map((frame) =>
+                frame.contentWindow.getComputedStyle(frame.contentDocument.querySelector(selector)));
+              for (const property of ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight"]) {
+                assert(styles[0][property] === styles[1][property],
+                  `${selector} ${property} differs at ${width}px`);
+              }
+            }
+          } finally {
+            frames.forEach((frame) => frame.remove());
+          }
+        }
+        for (const width of [320, 375, 520, 600, 760, 768, 1024, 1440, 1920]) {
+          const frames = [];
+          try {
+            for (const path of ["about.html", "tools.html"]) {
+              const frame = document.createElement("iframe");
+              frame.style.cssText = `position:fixed;left:-5000px;top:0;width:${width}px;height:800px;border:0`;
+              frame.src = `../${path}?header-comparison=4`;
+              frames.push(frame);
+              await new Promise((resolve, reject) => {
+                frame.onload = resolve;
+                frame.onerror = reject;
+                document.body.append(frame);
+              });
+              frame.contentDocument.documentElement.style.overflowY = "scroll";
+            }
+            for (const selector of [".topbar", ".brand", ".brand img", "nav"]) {
+              const rects = frames.map((frame) =>
+                frame.contentDocument.querySelector(selector).getBoundingClientRect());
+              assert(["left", "top", "width", "height"].every((key) =>
+                Math.abs(rects[0][key] - rects[1][key]) < 1),
+                `${selector} geometry differs at ${width}px`);
+            }
+          } finally {
+            frames.forEach((frame) => frame.remove());
+          }
+        }
+        output.textContent = `PASS: ${checks} checks`;
+      } catch (error) {
+        output.textContent = `FAIL: ${error.message}`;
+        throw error;
+      }
+    })();
+  </script>
+</body>
+</html>

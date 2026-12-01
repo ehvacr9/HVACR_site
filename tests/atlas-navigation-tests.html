@@ -39,7 +39,7 @@
     try {
       const parser = new DOMParser();
       for (const path of paths) {
-        const response = await fetch(`../${path}`);
+        const response = await fetch(`../${path}`, { cache: "no-store" });
         if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
         const doc = parser.parseFromString(await response.text(), "text/html");
         const nav = doc.querySelector("nav[aria-label='主選單']");
@@ -69,6 +69,13 @@
         if (path === "index.html"
           && (doc.querySelector('main a[href="columns.html"]') || doc.querySelector("#columns-link-title"))) {
           throw new Error("Homepage still contains the technical columns entry");
+        }
+        if (path === "3d-atlas.html") {
+          const breadcrumb = doc.querySelector("main .breadcrumb");
+          if (breadcrumb?.querySelector('a[href="index.html"]')?.textContent.trim() !== "首頁"
+            || breadcrumb?.querySelector('[aria-current="page"]')?.textContent.trim() !== "3D互動圖鑑") {
+            throw new Error("Atlas page breadcrumb is missing or incorrect");
+          }
         }
         const base = doc.createElement("base");
         base.href = new URL("../", location.href);
@@ -112,7 +119,7 @@
       const frames = [];
       try {
         for (const path of ["index.html", "3d-atlas.html"]) {
-          const doc = parser.parseFromString(await (await fetch(`../${path}`)).text(), "text/html");
+          const doc = parser.parseFromString(await (await fetch(`../${path}`, { cache: "no-store" })).text(), "text/html");
           const base = doc.createElement("base");
           base.href = new URL("../", location.href);
           doc.head.prepend(base);

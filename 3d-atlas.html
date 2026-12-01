@@ -22,6 +22,8 @@
     main { width: min(1120px, calc(100% - 48px)); margin: auto; padding: 38px 0 70px; }
     h1, h2, h3, p { margin-top: 0; }
     h1 { font-family: Georgia, "Noto Serif TC", serif; font-size: clamp(32px, 5vw, 48px); line-height: 1.3; margin-bottom: 12px; }
+    .breadcrumb { color: #5b6c68; font-size: 13px; margin: 0 0 26px; }
+    .breadcrumb a { color: inherit; text-underline-offset: 3px; }
     .eyebrow { color: #1d6252; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
     .intro, .note { color: #506961; }
     .note { font-size: 12px; }
@@ -41,20 +43,34 @@
     .card h3 { font-size: 18px; margin: 8px 0; }
     .card p { color: #506961; font-size: 13px; margin-bottom: 0; }
     .tag { color: #1d6252; font-size: 12px; font-weight: 700; }
-    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+    .workspace { display: grid; grid-template-columns: 138px minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
     .visual { min-width: 0; }
-    .stage { position: relative; height: clamp(480px, 64vh, 700px); overflow: hidden; border: 1px solid #d7e1e3; border-radius: 16px; background: linear-gradient(145deg, #f0f4f8, #d9e2ec); }
+    .stage { position: relative; height: clamp(480px, 64vh, 700px); overflow: hidden; border: 1px solid #d7e1e3; border-radius: 16px; background: #fff; }
     .stage.enlarged { position: fixed; inset: 12px; z-index: 300; width: auto; height: auto; }
     .stage:fullscreen { width: 100%; height: 100%; border-radius: 0; }
     #viewport { position: absolute; inset: 0; touch-action: none; }
     #viewport canvas { display: block; width: 100%; height: 100%; }
     .stage-tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; z-index: 2; }
     .stage-tools button { font-size: 12px; }
-    .model-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .stage-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: grid; gap: 5px; width: min(164px, 50%); padding: 8px; border: 1px solid #d7e1df; border-radius: 10px; background: #fffffff2; font-size: 12px; line-height: 1.4; }
+    .stage-controls button { width: 100%; font-size: 12px; }
+    #playback { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; }
+    .playback-icon { width: 18px; height: 18px; flex: 0 0 18px; fill: currentColor; }
+    .stage-controls .toggle-switch { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 40px; padding: 5px 3px; border: 0; background: transparent; text-align: left; }
+    .toggle-switch .switch-state { display: flex; align-items: center; gap: 4px; color: #506961; }
+    .switch-track { position: relative; width: 32px; height: 18px; flex: 0 0 32px; border-radius: 9px; background: #85928e; transition: background-color .25s ease; }
+    .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .18s ease; }
+    .toggle-switch[aria-checked="true"] .switch-track { background: #1d6252; }
+    .toggle-switch[aria-checked="true"] .switch-track::after { transform: translateX(14px); }
+    .model-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+    .model-labels.is-hidden { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+    .model-labels.is-hidden .model-label { pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { .switch-track, .switch-track::after, .model-labels, .model-labels.is-hidden { transition: none; } }
     .model-label { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; padding: 3px 6px; font-size: 12px; background: #fffef2; box-shadow: 0 2px 6px #0002; white-space: nowrap; }
-    .cycle { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 12px 0; }
+    .cycle { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px; border: 1px solid #d7e1df; border-radius: 14px; background: rgba(255,255,255,.86); }
     .cycle button { font-size: 13px; }
-    .cycle span { color: #647d76; }
+    .cycle span { color: #647d76; line-height: 1; text-align: center; }
+    .cycle span.arrow { align-self: center; transform: rotate(90deg); pointer-events: none; }
     .cycle button[aria-pressed="true"] { background: #1d6252; color: white; }
     .guide, .legend-box { margin: 12px 0; padding: 12px 14px; border: 1px solid #c9ddd5; border-radius: 10px; background: #f4faf6; font-size: 13px; }
     .guide p { margin: 4px 0 8px; }
@@ -62,10 +78,10 @@
     .legend-box p { margin: 4px 0; }
     .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; }
     summary { cursor: pointer; color: #1d6252; }
-    #hover-label, .stage-key { position: absolute; left: 12px; padding: 5px 9px; border-radius: 8px; background: #ffffffdf; color: #35534d; font-size: 12px; pointer-events: none; }
+    #hover-label { position: absolute; left: 12px; padding: 5px 9px; border-radius: 8px; background: #ffffffdf; color: #35534d; font-size: 12px; pointer-events: none; }
     .stage-hint { margin: 8px 0; color: #506961; font-size: 12px; }
     #hover-label { bottom: 12px; }
-    .stage-key { right: 12px; left: auto; top: 12px; text-align: right; }
+    .stage-key { margin: 8px 0 0; color: #506961; font-size: 12px; }
     .air-key { position: absolute; left: 12px; top: 12px; max-width: 48%; padding: 5px 9px; border-radius: 8px; background: #ffffffed; color: #35534d; font-size: 12px; line-height: 1.5; pointer-events: none; }
     #load-status { position: absolute; inset: 45% 10% auto; text-align: center; }
     .panel { backdrop-filter: blur(16px); }
@@ -86,15 +102,16 @@
     .panel details { margin-top: 12px; }
     .panel-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
     .panel .telemetry { grid-template-columns: 1fr; padding: 12px; }
-    @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) { .workspace { grid-template-columns: 138px minmax(0, 1fr); } .panel { grid-column: 1 / -1; } }
     @media (max-width: 760px) { .topbar { min-height: 70px; padding-inline: 18px; } nav { gap: 16px; font-size: 12px; } }
-    @media (max-width: 600px) { main { width: calc(100% - 32px); padding-top: 24px; } .stage { height: 440px; } .model-label { font-size: 11px; } }
+    @media (max-width: 600px) { main { width: calc(100% - 32px); padding-top: 24px; } .workspace { grid-template-columns: minmax(0, 1fr); } .panel { grid-column: auto; } .cycle { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } .cycle span.arrow { transform: none; } .stage { height: 440px; } .model-label { font-size: 11px; } }
     @media (max-width: 420px) { .topbar { gap: 8px; padding-block: 12px; } .brand { gap: 8px; font-size: 13px; } nav { width: 100%; justify-content: flex-end; gap: 16px; font-size: 12px; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
   </style>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
   </script>
+<link rel="stylesheet" href="assets/site-width.css?v=3">
 </head>
 <body>
   <header class="topbar">
@@ -104,7 +121,8 @@
       <a href="selected-reading.html">文章選讀</a><a href="3d-atlas.html" aria-current="page">3D互動圖鑑</a><a href="tools.html">計算工具</a>
     </nav>
   </header>
-  <main>
+  <main id="atlas-main">
+    <p class="breadcrumb" aria-label="麵包屑導覽"><a href="index.html">首頁</a> ／ <span aria-current="page">3D互動圖鑑</span></p>
     <p class="eyebrow">3D INTERACTIVE ATLAS</p>
     <h1>3D互動圖鑑</h1>
     <section id="catalog" aria-label="圖鑑目錄">
@@ -121,26 +139,32 @@
         <div class="guide-actions"><button type="button" id="guide-prev">上一步</button><button type="button" id="guide-next">下一步</button><button type="button" id="guide-end">結束導覽</button></div>
       </div>
       <div class="workspace">
+        <div class="cycle" role="group" aria-label="整機與冷媒循環元件">
+          <button type="button" data-cycle="system">整機</button><span aria-hidden="true">｜</span>
+          <button type="button" data-cycle="compressor">壓縮機</button><span class="arrow" aria-hidden="true">→</span>
+          <button type="button" data-cycle="condenser">冷凝器</button><span class="arrow" aria-hidden="true">→</span>
+          <button type="button" data-cycle="drier">乾燥過濾器</button><span class="arrow" aria-hidden="true">→</span>
+          <button type="button" data-cycle="capillary">毛細管</button><span class="arrow" aria-hidden="true">→</span>
+          <button type="button" data-cycle="evaporator">蒸發器</button><span class="arrow" aria-hidden="true">→</span><span>壓縮機</span>
+        </div>
         <div class="visual">
           <div class="stage">
             <div id="viewport" aria-label="家用冰箱冷凍循環 3D 模型"></div>
-            <div class="stage-key">冷凍室：−18 °C（設定例）<br>冷藏室：4 °C（設定例）<br><span id="boundary-labels" hidden>冷凝區邊界示意：x = 1 → x = 0</span></div>
             <div id="air-key" class="air-key">藍色：冷凍室循環<br>青綠色：冷藏室循環</div>
             <div id="hover-label" hidden></div>
             <div id="model-labels" class="model-labels" aria-label="模型元件標籤"></div>
+            <div class="stage-controls" aria-label="模型動畫與顯示控制">
+              <button type="button" id="playback" aria-label="暫停動畫"><svg id="pause-icon" class="playback-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3v12H3zm7 0h3v12h-3z"></path></svg><svg id="play-icon" class="playback-icon" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M4 2v12l10-6z"></path></svg><span id="playback-label">暫停動畫</span></button>
+              <button type="button" class="toggle-switch" id="flow" role="switch" aria-checked="true" aria-label="冷媒流動"><span>冷媒流動</span><span class="switch-state" aria-hidden="true"><span class="state-text">開</span><span class="switch-track"></span></span></button>
+              <button type="button" class="toggle-switch" id="air" role="switch" aria-checked="true" aria-label="空氣流動"><span>空氣流動</span><span class="switch-state" aria-hidden="true"><span class="state-text">開</span><span class="switch-track"></span></span></button>
+              <button type="button" class="toggle-switch" id="show-labels" role="switch" aria-checked="true" aria-label="元件標籤"><span>元件標籤</span><span class="switch-state" aria-hidden="true"><span class="state-text">開</span><span class="switch-track"></span></span></button>
+            </div>
             <div class="stage-tools"><button type="button" id="reset-camera">重置視角</button><button type="button" id="enlarge">放大檢視</button></div>
             <div id="load-status" role="status">正在載入 3D 模型…</div>
           </div>
+          <p class="stage-key">冷凍室：−18 °C、冷藏室：4 °C（設定例）<span id="boundary-labels" hidden>；冷凝區邊界示意：x = 1 → x = 0</span></p>
           <p class="stage-hint">拖曳旋轉，點選元件探索。</p>
-          <details class="stage-hint"><summary>操作說明</summary><p>滑鼠：拖曳旋轉、滾輪縮放、右鍵平移；觸控：單指旋轉、雙指縮放或平移。點選模型或下方按鈕切換元件；重置視角可回到目前視圖的預設位置。</p></details>
-          <div class="cycle" role="group" aria-label="整機與冷媒循環元件">
-            <button type="button" data-cycle="system">整機</button><span aria-hidden="true">｜</span>
-            <button type="button" data-cycle="compressor">壓縮機</button><span aria-hidden="true">→</span>
-            <button type="button" data-cycle="condenser">冷凝器</button><span aria-hidden="true">→</span>
-            <button type="button" data-cycle="drier">乾燥過濾器</button><span aria-hidden="true">→</span>
-            <button type="button" data-cycle="capillary">毛細管</button><span aria-hidden="true">→</span>
-            <button type="button" data-cycle="evaporator">蒸發器</button><span aria-hidden="true">→</span><span>壓縮機</span>
-          </div>
+          <details class="stage-hint"><summary>操作說明</summary><p>滑鼠：拖曳旋轉、滾輪縮放、右鍵平移；觸控：單指旋轉、雙指縮放或平移。點選模型或元件導覽列切換元件；重置視角可回到目前視圖的預設位置。</p></details>
           <details class="legend-box">
             <summary>圖例與模型限制（理想化、非實測）</summary>
             <p>箭頭表示冷媒流動順序，不代表管路尺寸或實際配置。</p>
@@ -169,14 +193,7 @@
           <details id="display-settings"><summary>顯示設定</summary>
           <fieldset><legend>觀察方式</legend>
             <label for="cabinet-mode">箱體狀態</label>
-            <select id="cabinet-mode"><option value="solid">外觀</option><option value="cutaway" selected>剖面</option></select>
-            <label><input id="flow" type="checkbox" checked> 顯示冷媒粒子流</label>
-            <label><input id="air" type="checkbox" checked> 顯示空氣對流</label>
-            <label><input id="show-labels" type="checkbox" checked> 顯示模型元件標籤</label>
-          </fieldset>
-          <fieldset><legend>動畫控制</legend>
-            <label for="speed">運轉速度</label>
-            <select id="speed"><option value="0">暫停</option><option value="0.35" selected>慢動作教學</option><option value="1">較快播放（示意，非實際轉速）</option></select>
+            <select id="cabinet-mode"><option value="solid">外觀</option><option value="transparent" selected>半透明透視</option><option value="cutaway">剖面</option></select>
           </fieldset>
           </details>
           <fieldset id="compressor-controls" hidden><legend>壓縮機</legend>
@@ -188,7 +205,7 @@
               <button type="button" data-phase="335">3. 排氣</button><button type="button" data-phase="20">4. 餘隙膨脹</button>
             </div>
             <p id="phase-description" class="note"></p>
-            <p class="note">階段與角度為理想化示意；閥片開閉及時序受壓差與設備設計影響。單步會暫停，可於「顯示設定」恢復播放。</p>
+            <p class="note">階段與角度為理想化示意；閥片開閉及時序受壓差與設備設計影響。單步會暫停，可於模型右上角恢復播放。</p>
             <p class="note">剖面構造與運動為簡化示意；爆炸拆解僅分離外殼上蓋，並在拆解時暫停。</p>
           </fieldset>
           <fieldset id="condenser-controls" hidden><legend>冷凝器</legend>
@@ -244,7 +261,7 @@
     }
     $("catalog-back").addEventListener("click", showCatalog);
     function setControlsEnabled(enabled) {
-      document.querySelectorAll(".panel button, .panel input, .panel select, .cycle button, .stage-tools button, #guide-start, .guide button")
+      document.querySelectorAll(".panel button, .panel input, .panel select, .cycle button, .stage-tools button, .stage-controls button, .stage-controls input, #guide-start, .guide button")
         .forEach((control) => { control.disabled = !enabled; });
     }
     async function openViewer() {
@@ -283,8 +300,22 @@
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.set(0, 2.2, 0); controls.enableDamping = true; controls.minDistance = .7; controls.maxDistance = 20;
       const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-      if (reduceMotion.matches) $("speed").value = "0";
-      reduceMotion.addEventListener("change", (event) => { if (event.matches) $("speed").value = "0"; });
+      let playing = !reduceMotion.matches;
+      function setPlaying(value) {
+        playing = value;
+        $("playback-label").textContent = playing ? "暫停動畫" : "播放動畫";
+        $("pause-icon").toggleAttribute("hidden", !playing);
+        $("play-icon").toggleAttribute("hidden", playing);
+        $("playback").setAttribute("aria-label", playing ? "暫停動畫" : "播放動畫");
+      }
+      setPlaying(playing);
+      $("playback").addEventListener("click", () => setPlaying(!playing));
+      reduceMotion.addEventListener("change", (event) => {
+        if (event.matches) {
+          setPlaying(false);
+          if (goal) { camera.position.copy(goal.position); controls.target.copy(goal.target); controls.update(); goal = null; }
+        }
+      });
       const panCenter = new THREE.Vector3(0, 2.2, 0);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x889dae, 2));
       const light = new THREE.DirectionalLight(0xffffff, 2.6);
@@ -417,11 +448,14 @@
       ).length);
       const airHeadGeometry = new THREE.ConeGeometry(.075, .2, 12);
       const airMarkers = [];
+      const airMaterials = [];
       for (const { parent, curve, color, count } of airflowPaths) {
         const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(100)),
-          new THREE.LineDashedMaterial({ color, dashSize: .11, gapSize: .07, transparent: true, opacity: .8 }));
+          new THREE.LineDashedMaterial({ color, dashSize: .11, gapSize: .07, transparent: true, opacity: .8, depthWrite: false }));
+        airMaterials.push({ material: path.material, opacity: .8 });
         path.computeLineDistances(); parent.add(path);
-        const material = new THREE.MeshBasicMaterial({ color });
+        const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+        airMaterials.push({ material, opacity: 1 });
         for (let i = 0; i < count; i++) {
           const head = new THREE.Mesh(airHeadGeometry, material);
           parent.add(head); airMarkers.push({ head, curve, offset: i / count });
@@ -462,9 +496,10 @@
           [evapCurve, 0x00d4ff, 0x0088ff], [suctionPath, 0x0088ff, 0x0088ff],
         ];
       }
-      const flowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const flowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
       const flow = new THREE.InstancedMesh(new THREE.SphereGeometry(.022, 8, 6), flowMat, 72);
       scene.add(flow);
+      let flowOpacity = 1, airOpacity = 1, airVisible = true;
       const dummy = new THREE.Object3D(), color = new THREE.Color();
       const nextColor = new THREE.Color();
       let flowPaths = currentFlowPaths();
@@ -505,12 +540,13 @@
       let level = 0, selected = null, visible = true, theta = Math.PI / 2, time = 0, defrosting = false, frostLevel = 1, goal = null;
       function setCabinet() {
         const mode = $("cabinet-mode").value;
-        shellMat.transparent = false; shellMat.opacity = 1;
-        shellMat.depthWrite = true; shellMat.clippingPlanes = [];
+        const transparent = mode === "transparent";
+        shellMat.transparent = transparent; shellMat.opacity = transparent ? .18 : 1;
+        shellMat.depthWrite = !transparent; shellMat.clippingPlanes = [];
         shellMat.needsUpdate = true;
-        doorMat.transparent = false; doorMat.opacity = 1;
-        doorMat.depthWrite = true; doorMat.needsUpdate = true;
-        interior.visible = mode === "cutaway";
+        doorMat.transparent = transparent; doorMat.opacity = transparent ? .18 : 1;
+        doorMat.depthWrite = !transparent; doorMat.needsUpdate = true;
+        interior.visible = mode !== "solid";
         panels[4].visible = mode !== "cutaway";
         [...doors, ...handles].forEach((door) => { door.visible = mode !== "cutaway"; });
         viewport.dataset.cabinetMode = mode;
@@ -532,8 +568,15 @@
         const target = new THREE.Vector3(...(data ? data.target : [0,2.2,0]));
         const offset = new THREE.Vector3(...(data ? data.offset : [3,2,10]));
         if (level === 2) offset.multiplyScalar(.65);
-        if (reduceMotion.matches) { camera.position.copy(target.clone().add(offset)); controls.target.copy(target); controls.update(); goal = null; }
-        else goal = { position: target.clone().add(offset), target };
+        const position = target.clone().add(offset);
+        if (reduceMotion.matches) { camera.position.copy(position); controls.target.copy(target); controls.update(); goal = null; }
+        else {
+          const startTarget = controls.target.clone();
+          const startOffset = camera.position.clone().sub(startTarget);
+          goal = { position, target, startTarget, startOffset, endOffset: offset,
+            rotation: new THREE.Quaternion().setFromUnitVectors(startOffset.clone().normalize(), offset.clone().normalize()),
+            startTime: performance.now(), duration: 900 };
+        }
       }
       function focus(key, deep = false) {
         if (!deep && level === 2 && selected === "compressor") {
@@ -547,7 +590,7 @@
         viewport.dataset.view = deep ? "interior" : selected ? "component" : "system";
         $("part-title").textContent = data ? data.title : "冰箱冷凍循環";
         const detail = data && data.detail;
-        $("part-description").textContent = data ? `${data.description} ${detail}` : "冰箱透過冷媒循環將箱內熱量移往周圍環境。點選元件或下方導覽列查看各部分。";
+        $("part-description").textContent = data ? `${data.description} ${detail}` : "冰箱透過冷媒循環將箱內熱量移往周圍環境。點選模型或元件導覽列查看各部分。";
         $("part-relation").textContent = data ? `與循環的關係：${data.relation}` : "";
         $("part-faq").hidden = !data; $("part-faq").open = false;
         $("part-question").textContent = data ? `常見問題：${data.question}` : "";
@@ -575,8 +618,8 @@
         }
         for (const name of ["compressor","condenser","evaporator"]) $(`${name}-controls`).hidden = selected !== name || (name === "compressor" && !deep);
         resetCamera();
-        if (selected) { shellMat.transparent = true; shellMat.opacity = .12; shellMat.depthWrite = false; shellMat.clippingPlanes = []; shellMat.needsUpdate = true; interior.visible = selected === "evaporator"; [...doors, ...handles].forEach(d => { d.visible = false; }); }
-        else setCabinet();
+        setCabinet();
+        if (selected) { shellMat.transparent = true; shellMat.opacity = .12; shellMat.depthWrite = false; shellMat.clippingPlanes = []; shellMat.needsUpdate = true; interior.visible = selected === "evaporator"; panels[4].visible = true; [...doors, ...handles].forEach(d => { d.visible = false; }); }
         updateAirVisibility();
         updateCrumbs();
       }
@@ -594,7 +637,19 @@
       });
       document.querySelectorAll("[data-cycle]").forEach(b => b.addEventListener("click", () => focus(b.dataset.cycle)));
       $("reset-camera").addEventListener("click", resetCamera);
-      $("show-labels").addEventListener("change", () => { $("model-labels").hidden = !$("show-labels").checked; });
+      function isEnabled(id) { return $(id).getAttribute("aria-checked") === "true"; }
+      function toggleDisplay(id) {
+        const enabled = !isEnabled(id);
+        $(id).setAttribute("aria-checked", String(enabled));
+        $(id).querySelector(".state-text").textContent = enabled ? "開" : "關";
+        return enabled;
+      }
+      $("show-labels").addEventListener("click", () => {
+        const enabled = toggleDisplay("show-labels");
+        $("model-labels").classList.toggle("is-hidden", !enabled);
+        $("model-labels").inert = !enabled;
+        $("model-labels").setAttribute("aria-hidden", String(!enabled));
+      });
       const stage = document.querySelector(".stage");
       $("enlarge").addEventListener("click", async () => {
         if (document.fullscreenElement === stage) {
@@ -629,13 +684,13 @@
       $("guide-next").addEventListener("click", () => { if (guideIndex < guideSteps.length - 1) { guideIndex++; showGuideStep(); } });
       $("guide-end").addEventListener("click", () => { $("guide").hidden = true; $("guide-start").hidden = false; focus("system"); $("guide-start").focus(); });
       $("cabinet-mode").addEventListener("change", () => { if (!selected) { setCabinet(); updateAirVisibility(); } });
-      $("flow").addEventListener("change", () => { flow.visible = $("flow").checked; });
+      $("flow").addEventListener("click", () => { viewport.dataset.flowVisible = String(toggleDisplay("flow")); });
       function updateAirVisibility() {
-        arrows.visible = $("air").checked && !defrosting && (selected === "evaporator" || (!selected && $("cabinet-mode").value === "cutaway"));
-        $("air-key").hidden = !arrows.visible;
-        viewport.dataset.airVisible = String(arrows.visible);
+        airVisible = isEnabled("air") && !defrosting && (selected === "evaporator" || (!selected && $("cabinet-mode").value !== "solid"));
+        $("air-key").hidden = !airVisible;
+        viewport.dataset.airVisible = String(airVisible);
       }
-      $("air").addEventListener("change", updateAirVisibility);
+      $("air").addEventListener("click", () => { toggleDisplay("air"); updateAirVisibility(); });
       $("compressor-cut").addEventListener("change", () => {
         compressorShell.clippingPlanes = $("compressor-cut").checked ? [new THREE.Plane(new THREE.Vector3(0,0,-1), comp.position.z)] : [];
         compressorShell.needsUpdate = true;
@@ -645,7 +700,7 @@
         $("explode-value").textContent = `${$("explode").value}%`;
         compTop.position.y = .27 + v * .6;
       });
-      document.querySelectorAll("[data-phase]").forEach(button => button.addEventListener("click", () => { theta = Number(button.dataset.phase) * Math.PI / 180; $("speed").value = "0"; updateMechanism(); }));
+      document.querySelectorAll("[data-phase]").forEach(button => button.addEventListener("click", () => { theta = Number(button.dataset.phase) * Math.PI / 180; setPlaying(false); updateMechanism(); }));
       $("boundaries").addEventListener("change", () => {
         const visible = selected === "condenser" && $("boundaries").checked;
         $("boundary-labels").hidden = !visible;
@@ -728,7 +783,15 @@
         requestAnimationFrame(animate);
         if (!visible) { last = 0; return; }
         const dt = last ? Math.min((now-last)/1000,.05) : 0; last = now;
-        const speed = Number($("speed").value);
+        const fadeStep = reduceMotion.matches ? 1 : dt / .3;
+        flowOpacity = THREE.MathUtils.clamp(flowOpacity + (isEnabled("flow") ? fadeStep : -fadeStep), 0, 1);
+        airOpacity = THREE.MathUtils.clamp(airOpacity + (airVisible ? fadeStep : -fadeStep), 0, 1);
+        flowMat.opacity = flowOpacity; flow.visible = flowOpacity > 0;
+        arrows.visible = airOpacity > 0;
+        for (const { material, opacity } of airMaterials) material.opacity = opacity * airOpacity;
+        viewport.dataset.flowOpacity = flowOpacity.toFixed(3);
+        viewport.dataset.airOpacity = airOpacity.toFixed(3);
+        const speed = playing ? .35 : 0;
         if (!defrosting && Number($("explode").value) === 0) { theta += dt * speed * 5; time += dt * speed; }
         updateMechanism();
         for (let i = 0; i < flow.count; i++) {
@@ -740,7 +803,7 @@
         }
         flow.instanceMatrix.needsUpdate = true; if (flow.instanceColor) flow.instanceColor.needsUpdate = true;
         if (!defrosting) { evapFan.rotation.z += dt * speed * 3; }
-        frostLevel = Math.max(0, Math.min(1, frostLevel + dt * (defrosting ? -.18 : .01 * speed)));
+        frostLevel = Math.max(0, Math.min(1, frostLevel + dt * (defrosting ? (speed ? -.18 : 0) : .01 * speed)));
         frostMat.opacity = .65 * frostLevel; frost.visible = frostLevel > .01;
         viewport.dataset.frost = frostLevel.toFixed(5);
         for (const { head, curve, offset } of airMarkers) {
@@ -749,18 +812,23 @@
           head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(t).normalize());
         }
         if (goal) {
-          camera.position.lerp(goal.position, .08); controls.target.lerp(goal.target, .08);
-          if (camera.position.distanceTo(goal.position) < .01 && controls.target.distanceTo(goal.target) < .01) goal = null;
+          const progress = Math.min(1, Math.max(0, (now - goal.startTime) / goal.duration));
+          const eased = .5 - .5 * Math.cos(Math.PI * progress);
+          controls.target.lerpVectors(goal.startTarget, goal.target, eased);
+          const rotation = new THREE.Quaternion().slerp(goal.rotation, eased);
+          const distance = THREE.MathUtils.lerp(goal.startOffset.length(), goal.endOffset.length(), eased);
+          camera.position.copy(goal.startOffset).normalize().applyQuaternion(rotation).multiplyScalar(distance).add(controls.target);
+          if (progress === 1) { camera.position.copy(goal.position); controls.target.copy(goal.target); goal = null; }
         }
         controls.target.sub(panCenter).clampLength(0, 5).add(panCenter);
         controls.update();
         viewport.dataset.cameraPosition = camera.position.toArray().map((n) => n.toFixed(5)).join(",");
         viewport.dataset.cameraTarget = controls.target.toArray().map((n) => n.toFixed(5)).join(",");
         if (selectedHighlight.visible && selected) selectedHighlight.setFromObject(selectedObjects[selected]);
-        if ($("show-labels").checked) {
+        if (isEnabled("show-labels")) {
           scene.updateMatrixWorld(true);
           const viewportRect = viewport.getBoundingClientRect();
-          const occupied = [$("air-key"), document.querySelector(".stage-key"), document.querySelector(".stage-tools")]
+          const occupied = [$("air-key"), document.querySelector(".stage-controls"), document.querySelector(".stage-tools")]
             .filter((element) => !element.hidden).map((element) => {
               const rect = element.getBoundingClientRect();
               return { left: rect.left - viewportRect.left, right: rect.right - viewportRect.left,
@@ -793,7 +861,7 @@
         }
         renderer.render(scene, camera);
       }
-      setCabinet(); updateAirVisibility(); focus("system"); resize(); updateMechanism(); requestAnimationFrame(animate);
+      setCabinet(); viewport.dataset.flowVisible = String(flow.visible); updateAirVisibility(); focus("system"); resize(); updateMechanism(); requestAnimationFrame(animate);
       return { setVisible(value) { visible = value; if (value) resize(); } };
     }
   </script>
