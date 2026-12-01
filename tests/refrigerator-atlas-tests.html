@@ -7,13 +7,13 @@
   <script type="module">
     const output = document.querySelector("#results");
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const waitFor = async (condition, message) => {
-      const deadline = Date.now() + 5000;
+    const waitFor = async (condition, message, timeout = 5000) => {
+      const deadline = Date.now() + timeout;
       while (Date.now() < deadline) {
         if (condition()) return;
         await wait(100);
       }
-      throw new Error(message);
+      throw new Error(typeof message === "function" ? message() : message);
     };
     let checks = 0;
     const assert = (condition, message) => {
@@ -23,7 +23,7 @@
     const frame = document.createElement("iframe");
     frame.title = "冰箱圖鑑";
     frame.style.cssText = "width:1024px;height:900px;border:0";
-    frame.src = "../3d-atlas.html";
+    frame.src = `../3d-atlas.html?test=${Date.now()}`;
     try {
       await new Promise((resolve, reject) => {
         frame.onload = resolve;
@@ -32,7 +32,10 @@
       });
       const doc = frame.contentDocument;
       const $ = (selector) => doc.querySelector(selector);
+      const breadcrumbItems = () => [...$("#breadcrumb").children].map((item) => item.textContent);
       assert(!$("#catalog").hidden && $("#viewer").hidden && !$("#viewport canvas"), "預設顯示目錄且不載入模型");
+      assert(breadcrumbItems().join(" / ") === "首頁 / 3D互動圖鑑"
+        && $("#breadcrumb [aria-current='page']").textContent === "3D互動圖鑑", "目錄麵包屑顯示目前位置");
       assert(!$("#categories") && !$("#catalog").textContent.includes("進入互動展品"), "不顯示分類與進入按鈕");
       assert(doc.querySelectorAll("#cards .card").length === 2
         && doc.querySelectorAll("#cards .card-art").length === 2
@@ -52,79 +55,195 @@
           }), `${width}px 目錄縮圖位於右側且不溢出`);
       }
       $("#cards button.card").click();
+      assert(frame.contentWindow.location.hash === "#fridge", "進入展品時網址記錄冰箱系統");
       const deadline = Date.now() + 30000;
       while (!$("#load-status").hidden && Date.now() < deadline) {
         if ($("#load-status").textContent.includes("無法載入")) throw new Error($("#load-status").textContent);
         await wait(100);
       }
       assert($("#load-status").hidden && $("#viewport canvas"), "3D 模型啟動");
+      assert(breadcrumbItems().join(" / ") === "首頁 / 3D互動圖鑑 / 家用無霜冰箱與冷凍循環系統"
+        && $("#breadcrumb a[href='3d-atlas.html']") && $("#breadcrumb [aria-current='page']").textContent.includes("家用無霜冰箱"),
+      "整機麵包屑提供圖鑑目錄連結");
       const stageControls = doc.querySelector(".stage-controls");
-      assert(["playback", "flow", "air", "show-labels"].every((id) => stageControls.contains($(`#${id}`)))
-        && !["playback", "flow", "air", "show-labels"].some((id) => $("#display-settings").contains($(`#${id}`))),
+      assert(["playback", "flow", "air", "show-labels", "cabinet-transparent"].every((id) => stageControls.contains($(`#${id}`)))
+        && !$("#display-settings") && !$("#cabinet-mode"),
       "動畫與顯示控制移至模型視窗，沒有重複入口");
       assert($("#playback").textContent === (frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches ? "播放動畫" : "暫停動畫"),
         "預設慢動作，減少動態效果時預設暫停");
       assert($("#pause-icon").hasAttribute("hidden") === frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches
         && $("#play-icon").hasAttribute("hidden") !== $("#pause-icon").hasAttribute("hidden"), "預設播放圖示符合狀態");
-      assert(["flow", "air", "show-labels"].every((id) => $(`#${id}`).getAttribute("role") === "switch"),
+      assert(["flow", "air", "show-labels", "cabinet-transparent"].every((id) => $(`#${id}`).getAttribute("role") === "switch"),
         "流動與標籤使用切換開關");
       assert($("#flow").getAttribute("aria-checked") === "true" && $("#viewport").dataset.flowVisible === "true", "預設顯示冷媒流動");
+      await waitFor(() => $("#viewport").dataset.flowSegmentCounts, "冷媒粒子尚未更新");
+      const segmentCounts = $("#viewport").dataset.flowSegmentCounts.split(",").map(Number);
+      assert($("#viewport").dataset.flowOverlay === "false"
+        && $("#viewport").dataset.flowParticleVisible === "true" && segmentCounts.length === 9
+        && segmentCounts[1] > 0 && segmentCounts[6] > 0
+        && segmentCounts.reduce((sum, count) => sum + count, 0) === Number($("#viewport").dataset.flowParticleCount),
+      "冷凝器與蒸發器內皆有粒子，並遵循深度遮擋");
+      assert(Number($("#viewport").dataset.flowParticleSpacing) >= .38 && Number($("#viewport").dataset.flowParticleSpacing) < .39
+        && $("#viewport").dataset.airArrowCount === "9" && $("#viewport").dataset.airPathCount === "2",
+        "冷媒粒子等距排列，空氣流動保留箭頭及虛線");
+      assert(doc.querySelector(".stage-hint").textContent.includes("半透明"), "冷媒管路顯示方式有清楚註明");
       $("#flow").click();
       assert($("#flow").getAttribute("aria-checked") === "false" && $("#flow").textContent.includes("關")
         && $("#viewport").dataset.flowVisible === "false", "冷媒流動可關閉");
+      await waitFor(() => $("#viewport").dataset.flowParticleVisible === "false", "關閉冷媒流動後粒子未隱藏");
       $("#flow").click();
       assert($("#flow").getAttribute("aria-checked") === "true" && $("#flow").textContent.includes("開")
         && $("#viewport").dataset.flowVisible === "true", "冷媒流動可重新開啟");
+      await waitFor(() => $("#viewport").dataset.flowParticleVisible === "true", "開啟冷媒流動後粒子未顯示");
       assert(Number($("#viewport").dataset.flowMaxGap) < 1e-6, "背部冷凝器各段冷媒管路端點連續");
+      assert(Number($("#viewport").dataset.flowPortInset) > .02, "吸排氣接管端點位於壓縮機外殼內");
+      assert(Number($("#viewport").dataset.condenserPipeClearance) > .08
+        && Number($("#viewport").dataset.condenserPipeBackClearance) > .04
+        && Number($("#viewport").dataset.outletSuctionClearance) > .02,
+        "壓縮機排出管與乾燥過濾器入口管路在空間及背面視角均留有間隙");
       assert(Number($("#viewport").dataset.airDividerSamples) > 0 && Number($("#viewport").dataset.airDividerClearance) > .1,
         "風流曲線穿越隔板高度時位於後方風道，並保留箭頭間隙");
       assert(Number($("#viewport").dataset.airShelfIntersections) === 0, "風流曲線未穿越冷藏室層架");
-      assert($("#show-labels").getAttribute("aria-checked") === "true" && !$("#model-labels").hidden && doc.querySelectorAll("#model-labels button").length === 14,
+      assert($("#show-labels").getAttribute("aria-checked") === "true" && !$("#model-labels").hidden && doc.querySelectorAll("#model-labels button").length === 15,
         "預設顯示模型元件標籤");
-      assert(!$("#ambient") && !$("#load") && !$("#display-settings").textContent.includes("運轉情境"), "移除不參與運算的情境控制");
-      assert($("#air").getAttribute("aria-checked") === "true" && $("#viewport").dataset.airVisible === "true" && !$("#air-key").hidden
-        && $("#air-key").textContent.includes("冷凍室循環") && $("#air-key").textContent.includes("冷藏室循環"), "預設顯示空氣循環及文字說明");
+      assert(!$("#ambient") && !$("#load") && !doc.querySelector(".panel").textContent.includes("運轉情境"), "移除不參與運算的情境控制");
+      assert($("#air").getAttribute("aria-checked") === "true" && $("#viewport").dataset.airVisible === "true" && !$("#air-key"),
+        "預設顯示空氣循環，模型視窗不顯示空氣圖例");
       $("#air").click();
       assert($("#air").getAttribute("aria-checked") === "false" && $("#air").textContent.includes("關")
-        && $("#viewport").dataset.airVisible === "false" && $("#air-key").hidden, "空氣循環可關閉");
+        && $("#viewport").dataset.airVisible === "false", "空氣循環可關閉");
       $("#air").click();
       assert($("#air").getAttribute("aria-checked") === "true" && $("#air").textContent.includes("開")
-        && $("#viewport").dataset.airVisible === "true" && !$("#air-key").hidden, "空氣循環可重新開啟");
+        && $("#viewport").dataset.airVisible === "true", "空氣循環可重新開啟");
       assert([...doc.querySelectorAll("[data-cycle]")].map((button) => button.textContent).join(" → ")
-        === "整機 → 壓縮機 → 冷凝器 → 乾燥過濾器 → 毛細管 → 蒸發器"
-        && !doc.querySelector("[data-focus]") && !$("#focus-camera"), "單一元件導覽列及循環順序");
-      frame.style.width = "1024px";
-      await wait(100);
-      assert(doc.querySelector(".cycle").getBoundingClientRect().right <= doc.querySelector(".stage").getBoundingClientRect().left,
-        "桌面版元件導覽位於模型左側");
-      for (const button of doc.querySelectorAll("[data-cycle]")) {
-        const rect = button.getBoundingClientRect();
-        assert(doc.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === button,
-          `${button.textContent} 可由指標直接點擊`);
+        === "冰箱整機 → 壓縮機 → 吐出管 → 冷凝器 → 液管 → 乾燥過濾器 → 毛細管 → 蒸發器 → 蒸發器風扇 → 除霜加熱器 → 吸氣管"
+        && $("#compressor-tree").closest("li").querySelector('[data-cycle="compressor"]')
+        && doc.querySelectorAll("#compressor-tree [data-part]").length === 8
+        && $("#compressor-tree").matches("details:not([open])")
+        && [...doc.querySelectorAll(".cycle [data-cycle]")].every((button) => Number(frame.contentWindow.getComputedStyle(button).fontWeight) >= 700),
+      "設備清單包含整機、循環元件及壓縮機內部零件");
+      $("#compressor-tree summary").click();
+      $('[data-cycle="evaporator"]').parentElement.querySelector("details").open = true;
+      assert($("#compressor-tree").open, "內部零件可展開");
+      $("#compressor-tree summary").click();
+      assert(!$("#compressor-tree").open, "內部零件可收合");
+      $("#compressor-tree summary").click();
+      const stage = doc.querySelector(".stage");
+      const cycle = doc.querySelector(".cycle");
+      const panel = doc.querySelector(".panel");
+      assert(stage.contains(cycle) && stage.contains(panel)
+        && $("#enlarge").getAttribute("aria-label") === "全螢幕" && $("#enlarge").title === "全螢幕"
+        && !$("#fullscreen-enter-icon").hasAttribute("hidden") && $("#fullscreen-exit-icon").hasAttribute("hidden")
+        && $("#reset-camera").getAttribute("aria-label") === "重置視角" && $("#reset-camera").title === "重置視角"
+        && $("#reset-camera svg") && !$("#reset-camera").textContent.trim(),
+        "設備資訊整合於模型視窗，重置及全螢幕使用具無障礙名稱的圖示");
+      for (const width of [320, 375, 1024]) {
+        frame.style.width = `${width}px`;
+        await wait(100);
+        const stageRect = stage.getBoundingClientRect();
+        const listRect = cycle.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+        assert(listRect.left >= stageRect.left && panelRect.right <= stageRect.right
+          && panelRect.left >= listRect.right && panelRect.left - listRect.right <= 10,
+        `${width}px 清單及介紹位於模型內並緊鄰`);
+        for (const button of doc.querySelectorAll(".cycle button")) {
+          button.scrollIntoView({ block: "nearest", behavior: "instant" });
+          const rect = button.getBoundingClientRect();
+          assert(doc.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === button,
+            `${width}px ${button.textContent} 可捲動並直接點擊`);
+        }
       }
       frame.style.width = "375px";
       await wait(100);
-      assert(doc.querySelector(".cycle").getBoundingClientRect().bottom <= doc.querySelector(".stage").getBoundingClientRect().top,
-        "手機版元件導覽位於模型上方");
-      assert(!$("#display-settings").open && !doc.querySelector(".legend-box").open && $("#back").hidden
+      assert($("#sidebar-toggle").getAttribute("aria-expanded") === "true", "手機版資訊預設展開");
+      $("#sidebar-toggle").click();
+      assert($("#sidebar-toggle").getAttribute("aria-expanded") === "false"
+        && frame.contentWindow.getComputedStyle($("#stage-sidebar")).display === "none", "手機版資訊可收合");
+      $("#sidebar-toggle").click();
+      assert($("#sidebar-toggle").getAttribute("aria-expanded") === "true", "手機版資訊可重新展開");
+      assert($("#controls-toggle").getAttribute("aria-expanded") === "false"
+        && frame.contentWindow.getComputedStyle($("#stage-control-items")).display === "none", "手機版模型控制預設收合");
+      $("#controls-toggle").click();
+      assert($("#controls-toggle").getAttribute("aria-expanded") === "true"
+        && frame.contentWindow.getComputedStyle($("#stage-control-items")).display !== "none"
+        && $("#sidebar-toggle").getAttribute("aria-expanded") === "false", "手機版模型控制可展開並避免遮擋資訊");
+      $("#sidebar-toggle").click();
+      assert($("#sidebar-toggle").getAttribute("aria-expanded") === "true"
+        && $("#controls-toggle").getAttribute("aria-expanded") === "false", "手機版資訊展開時收合控制");
+      assert(!doc.querySelector(".legend-box").open && !$("#back")
         && $('[data-cycle="system"]').getAttribute("aria-pressed") === "true", "整機初始介面與設定收合");
-      for (const [component, title] of [["compressor", "壓縮機"], ["condenser", "冷凝器"], ["drier", "乾燥過濾器"], ["capillary", "毛細管"], ["evaporator", "蒸發器"]]) {
+      assert(doc.querySelectorAll(".panel h2").length === 1 && $("#part-description").textContent.length > 10
+        && !$("#phase-controls"), "整機顯示介紹且不顯示壓縮機階段控制");
+      for (const button of doc.querySelectorAll("#compressor-tree [data-part]")) {
+        button.click();
+        assert($("#viewport").dataset.selected === "compressor" && $("#viewport").dataset.view === "interior"
+          && $("#viewport").dataset.selectedPart === button.dataset.part && button.getAttribute("aria-pressed") === "true"
+          && doc.querySelectorAll('[data-part][aria-pressed="true"]').length === 1
+          && Number($("#viewport").dataset.emphasizedCount) > 0
+          && Number($("#viewport").dataset.emphasizedOpacity) === .72 && $("#viewport").dataset.selectionHighlight === "true"
+          && Number($("#viewport").dataset.contextMaxOpacity) <= .18
+          && $("#part-title").textContent === button.textContent && $("#part-description").textContent.length > 10
+          && !$("#part-description").textContent.includes("示意"),
+        `${button.textContent} 可聚焦並同步清單選擇`);
+      }
+      $("#reset-camera").click();
+      assert($("#viewport").dataset.selected === "system" && $("#viewport").dataset.view === "system"
+        && !$("#viewport").dataset.selectedPart && !doc.querySelector('[data-part][aria-pressed="true"]')
+        && $("#viewport").dataset.emphasizedCount === "0" && $("#viewport").dataset.selectionDimmed === "false"
+        && $("#viewport").dataset.selectionHighlight === "false"
+        && $('[data-cycle="system"]').getAttribute("aria-pressed") === "true"
+        && $("#viewport").dataset.cameraGoalTarget === "0.00000,2.20000,0.00000",
+        "重置視角直接回到整機並清除零件選擇");
+      await waitFor(() => $("#viewport").dataset.cameraTarget === "0.00000,2.20000,0.00000"
+        && $("#viewport").dataset.cameraPosition === "3.00000,4.20000,10.00000", "重置後鏡頭未回到整機");
+      for (const [component, title] of [["compressor", "壓縮機"], ["dischargeLine", "吐出管"], ["condenser", "冷凝器"], ["liquidLine", "液管"], ["drier", "乾燥過濾器"], ["capillary", "毛細管"], ["evaporator", "蒸發器"], ["evaporatorFan", "蒸發器風扇"], ["defrostHeater", "除霜加熱器"], ["suctionLine", "吸氣管"]]) {
         $(`[data-cycle="${component}"]`).click();
         assert($("#viewport").dataset.selected === component && $("#part-title").textContent.includes(title)
           && $(`[data-cycle="${component}"]`).getAttribute("aria-pressed") === "true"
-          && doc.querySelectorAll('[data-cycle][aria-pressed="true"]').length === 1,
+          && doc.querySelectorAll('[data-cycle][aria-pressed="true"]').length === 1
+          && Number($("#viewport").dataset.emphasizedCount) > 0
+          && Number($("#viewport").dataset.emphasizedOpacity) === .72 && $("#viewport").dataset.selectionHighlight === "true"
+          && Number($("#viewport").dataset.contextMaxOpacity) <= .18,
         `${title}流程選擇及狀態同步`);
-        assert($("#deeper").hidden === !["compressor", "drier"].includes(component)
-          && $("#back").textContent === "返回整機" && !$("#back").hidden, `${title}內部視圖可用性`);
+        assert($("#part-description").textContent.length > 10
+          && !$("#part-description").textContent.includes("示意"),
+          `${title}右側為一段介紹`);
+        assert(breadcrumbItems().length === 4 && $("#breadcrumb [aria-current='page']").textContent === $("#part-title").textContent
+          && $("#breadcrumb button").textContent === "家用無霜冰箱與冷凍循環系統", `${title}麵包屑同步元件`);
       }
-      assert(!$("#evap-telemetry").hidden && $("#cond-telemetry").hidden && $("#stroke-telemetry").hidden, "蒸發器只顯示相關狀態");
-      $('[data-cycle="drier"]').click();
-      $("#deeper").click();
-      assert($("#viewport").dataset.view === "interior" && $("#back").textContent === "返回外觀", "乾燥過濾器內部");
-      $("#back").click();
-      assert($("#viewport").dataset.view === "component" && !$("#deeper").hidden, "乾燥過濾器返回外觀");
-      $("#back").click();
-      assert($("#viewport").dataset.selected === "system", "元件返回整機");
+      $('[data-cycle="condenser"]').click();
+      const externalLabels = [...doc.querySelectorAll("#model-labels button")];
+      await waitFor(() => externalLabels.find((label) => label.textContent === "蒸發器風扇").hidden,
+        "元件特寫仍顯示無關標籤");
+      assert(externalLabels.filter((label) => !label.hidden).every((label) => label.textContent === "冷凝器"),
+        "冷凝器特寫只顯示相關標籤");
+      $('[data-cycle="evaporatorFan"]').click();
+      assert($("#viewport").dataset.airVisible === "true" && $("#part-title").textContent === "蒸發器風扇",
+        "選取風扇時顯示對應說明並保留空氣流動");
+      $('[data-cycle="defrostHeater"]').click();
+      assert($("#viewport").dataset.airVisible === "false" && $("#part-description").textContent.includes("實際控制依機型"),
+        "加熱器說明不假裝模擬除霜運轉");
+      $('[data-part="piston"]').click();
+      assert(breadcrumbItems().join(" / ") === "首頁 / 3D互動圖鑑 / 家用無霜冰箱與冷凍循環系統 / 全密封往復式壓縮機 / 內部視圖"
+        && $("#breadcrumb [aria-current='page']").textContent === "內部視圖", "內部視圖顯示完整麵包屑");
+      for (const width of [320, 375, 1024]) {
+        frame.style.width = `${width}px`;
+        await wait(50);
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, `${width}px 完整麵包屑不造成橫向溢出`);
+      }
+      [...doc.querySelectorAll("#breadcrumb button")].find((button) => button.textContent === "全密封往復式壓縮機").click();
+      assert($("#viewport").dataset.view === "component" && $("#breadcrumb [aria-current='page']").textContent === "全密封往復式壓縮機"
+        && doc.activeElement === $("#breadcrumb [aria-current='page']"),
+        "麵包屑可返回元件外觀");
+      $('[data-part="piston"]').click();
+      [...doc.querySelectorAll("#breadcrumb button")].find((button) => button.textContent.includes("家用無霜冰箱")).click();
+      assert($("#viewport").dataset.selected === "system" && $("#viewport").dataset.view === "system"
+        && breadcrumbItems().length === 3, "麵包屑可從內部直接返回整機");
+      $('[data-part="piston"]').click();
+      doc.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      assert($("#viewport").dataset.view === "component" && $("#viewport").dataset.selected === "compressor", "Escape 從內部返回元件");
+      doc.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      assert($("#viewport").dataset.selected === "system", "Escape 從元件返回整機");
       $("#show-labels").click();
       assert($("#show-labels").getAttribute("aria-checked") === "false" && $("#show-labels").textContent.includes("關")
         && $("#model-labels").classList.contains("is-hidden") && $("#model-labels").inert, "模型元件標籤可隱藏");
@@ -132,22 +251,36 @@
       assert($("#show-labels").getAttribute("aria-checked") === "true" && $("#show-labels").textContent.includes("開")
         && !$("#model-labels").classList.contains("is-hidden") && !$("#model-labels").inert, "模型元件標籤可重新顯示");
       $('[data-cycle="condenser"]').click();
+      assert(Number($("#viewport").dataset.emphasizedOpacity) === .72
+        && Number($("#viewport").dataset.contextMaxOpacity) <= .18, "冷凝器半透明且其餘模型淡化");
+      await waitFor(() => $("#viewport").dataset.cameraTarget === "0.00000,2.60000,-1.06000",
+        () => `冷凝器聚焦未完成：${$("#viewport").dataset.cameraTarget}`, 15000);
       $("#reset-camera").click();
-      assert($("#viewport").dataset.selected === "condenser" && $("#viewport").dataset.view === "component", "重置視角保留所選元件");
-      const stage = doc.querySelector(".stage");
+      assert($("#viewport").dataset.selected === "system" && $("#viewport").dataset.view === "system", "元件視圖重置回到整機");
+      if (!frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        assert($("#viewport").dataset.cameraTarget !== "0.00000,2.20000,0.00000", "重置時從元件視角開始過渡");
+      }
+      await waitFor(() => $("#viewport").dataset.cameraTarget === "0.00000,2.20000,0.00000"
+        && $("#viewport").dataset.cameraPosition === "3.00000,4.20000,10.00000", "重置鏡頭過渡未抵達整機");
       Object.defineProperty(stage, "requestFullscreen", { value: undefined, configurable: true });
       $("#enlarge").click();
-      assert(stage.classList.contains("enlarged") && $("#enlarge").textContent === "結束放大", "不支援全螢幕時提供放大模式");
+      assert(stage.classList.contains("enlarged") && $("#enlarge").getAttribute("aria-label") === "結束放大"
+        && $("#enlarge").title === "結束放大" && $("#fullscreen-enter-icon").hasAttribute("hidden") && !$("#fullscreen-exit-icon").hasAttribute("hidden"),
+      "不支援全螢幕時提供放大模式並切換圖示");
       doc.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      assert(!stage.classList.contains("enlarged"), "Escape 結束放大模式");
+      assert(!stage.classList.contains("enlarged") && $("#enlarge").getAttribute("aria-label") === "全螢幕"
+        && !$("#fullscreen-enter-icon").hasAttribute("hidden") && $("#fullscreen-exit-icon").hasAttribute("hidden"), "Escape 結束放大模式並還原圖示");
       delete stage.requestFullscreen;
       $("#guide-start").click();
-      assert(!$("#guide").hidden && $("#guide-start").hidden && $("#guide-title").textContent.includes("1 / 6") && $("#guide-prev").disabled, "開始循環導覽");
-      for (const key of ["compressor", "condenser", "drier", "evaporator", "system"]) {
+      assert(!$("#guide").hidden && $("#guide-invite").hidden && $("#guide-start").hidden
+        && $("#guide-count").textContent === "1 / 7" && $("#guide-progress").getAttribute("aria-valuenow") === "1"
+        && $("#guide-prev").disabled, "開始循環導覽並顯示進度");
+      for (const key of ["compressor", "condenser", "drier", "capillary", "evaporator", "system"]) {
         $("#guide-next").click();
         assert($("#viewport").dataset.selected === key, `導覽聚焦 ${key}`);
       }
-      assert($("#guide-next").disabled && $("#guide-title").textContent.includes("6 / 6"), "導覽末頁");
+      assert($("#guide-next").disabled && $("#guide-count").textContent === "7 / 7"
+        && $("#guide-progress").getAttribute("aria-valuenow") === "7", "導覽末頁");
       $("#guide-prev").click();
       assert($("#viewport").dataset.selected === "evaporator", "導覽上一步");
       $("#guide-end").click();
@@ -155,117 +288,166 @@
       $("#guide-start").click();
       doc.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       assert($("#guide").hidden && $("#viewport").dataset.selected === "system", "Escape 結束導覽");
-      assert($("#cabinet-mode").value === "transparent" && $("#viewport").dataset.cabinetMode === "transparent"
-        && Number($("#viewport").dataset.cabinetOpacity) === .18 && $("#viewport").dataset.cabinetClipped === "false",
-      "預設箱體為半透明透視");
-      for (const [mode, opacity, clipped] of [["solid", 1, "false"], ["transparent", .18, "false"], ["cutaway", 1, "true"]]) {
-        $("#cabinet-mode").value = mode;
-        $("#cabinet-mode").dispatchEvent(new Event("change", { bubbles: true }));
+      $("#guide-start").click();
+      $("#guide-next").click();
+      $("#reset-camera").click();
+      assert($("#guide").hidden && !$("#guide-invite").hidden && $("#viewport").dataset.selected === "system",
+        "導覽中重置視角會結束導覽並回到整機");
+      $("#guide-start").click();
+      $('[data-cycle="drier"]').click();
+      assert($("#guide").hidden && !$("#guide-invite").hidden && $("#viewport").dataset.selected === "drier",
+        "手動選擇元件時結束導覽，避免說明與模型不一致");
+      $("#reset-camera").click();
+      assert($("#cabinet-transparent").getAttribute("aria-checked") === "true" && $("#viewport").dataset.cabinetMode === "transparent"
+        && Number($("#viewport").dataset.cabinetOpacity) === .18 && $("#viewport").dataset.cabinetClipped === "false"
+        && Number($("#viewport").dataset.compressorOpacity) === .25
+        && Number($("#viewport").dataset.componentOpacity) === .6 && Number($("#viewport").dataset.drierOpacity) === .6
+        && Number($("#viewport").dataset.modelMaterialCount) > 0
+        && $("#viewport").dataset.modelMaterialCount === $("#viewport").dataset.transparentMaterialCount
+        && $("#viewport").dataset.clippedMaterialCount === "0",
+      "預設箱體、壓縮機與元件均為半透明透視");
+      for (const [mode, opacity, enabled] of [["solid", 1, "false"], ["transparent", .18, "true"]]) {
+        $("#cabinet-transparent").click();
         assert($("#viewport").dataset.cabinetMode === mode && Number($("#viewport").dataset.cabinetOpacity) === opacity
-          && $("#viewport").dataset.cabinetClipped === clipped
+          && $("#cabinet-transparent").getAttribute("aria-checked") === enabled
+          && $("#cabinet-transparent").textContent.includes(enabled === "true" ? "開" : "關")
+          && $("#viewport").dataset.cabinetClipped === "false"
+          && Number($("#viewport").dataset.compressorOpacity) === (mode === "solid" ? 1 : .25)
+          && Number($("#viewport").dataset.componentOpacity) === (mode === "solid" ? 1 : .6)
+          && Number($("#viewport").dataset.drierOpacity) === (mode === "solid" ? 1 : .6)
+          && (mode === "solid" || $("#viewport").dataset.modelMaterialCount === $("#viewport").dataset.transparentMaterialCount)
+          && $("#viewport").dataset.clippedMaterialCount === "0"
           && $("#viewport").dataset.airVisible === (mode === "solid" ? "false" : "true"), `${mode} 箱體模式`);
       }
       $('[data-cycle="compressor"]').click();
-      assert($("#compressor-controls").hidden && $("#stroke-telemetry").hidden && !$("#deeper").hidden
-        && $("#viewport").dataset.airVisible === "false", "壓縮機外觀隱藏內部控制及無關氣流");
-      $("#deeper").click();
-      assert(!$("#compressor-controls").hidden && !$("#stroke-telemetry").hidden && $("#compressor-cut").checked
-        && $("#viewport").dataset.view === "interior" && $("#back").textContent === "返回外觀", "壓縮機內部控制");
-      for (const [phase, label] of [[105, "吸氣"], [245, "壓縮"], [335, "排氣"], [20, "餘隙膨脹"]]) {
-        $(`[data-phase="${phase}"]`).click();
-        const x = Number($("#viewport").dataset.pistonX);
-        const theta = phase * Math.PI / 180;
-        assert(Math.abs(Number($("#viewport").dataset.angle) - phase) < 1e-5
-          && Math.abs(x - (.055 * Math.cos(theta) + Math.sqrt(.20 ** 2 - .055 ** 2 * Math.sin(theta) ** 2))) < 1e-6
-          && $("#stroke-state").textContent.includes(label) && $("#phase-description").textContent.includes(label)
-          && $(`[data-phase="${phase}"]`).getAttribute("aria-pressed") === "true", `${label}定位與曲柄連桿位移`);
+      assert(!$("#compressor-controls") && !$("#stroke-telemetry")
+        && $("#viewport").dataset.airVisible === "false", "壓縮機外觀不顯示內部控制及無關氣流");
+      $('[data-cycle="drier"]').click();
+      assert(Number($("#viewport").dataset.emphasizedOpacity) === .72 && Number($("#viewport").dataset.contextMaxOpacity) <= .18,
+        "乾燥過濾器與其他銅製管路的共用材質不互相影響");
+      $('[data-cycle="capillary"]').click();
+      assert(Number($("#viewport").dataset.emphasizedOpacity) === .72 && Number($("#viewport").dataset.drierOpacity) === .18,
+        "切換至毛細管會還原前一個元件並淡化乾燥過濾器");
+      $('[data-cycle="compressor"]').click();
+      $("#cabinet-transparent").click();
+      assert($("#viewport").dataset.selected === "compressor" && $("#viewport").dataset.cabinetMode === "solid"
+        && Number($("#viewport").dataset.cabinetOpacity) === .07 && Number($("#viewport").dataset.emphasizedOpacity) === .72
+        && Number($("#viewport").dataset.contextMaxOpacity) <= .18, "選取時即使關閉透視仍凸顯元件並淡化背景");
+      $("#reset-camera").click();
+      assert($("#viewport").dataset.selectionDimmed === "false" && Number($("#viewport").dataset.cabinetOpacity) === 1
+        && Number($("#viewport").dataset.componentOpacity) === 1 && Number($("#viewport").dataset.drierOpacity) === 1,
+        "返回整機後恢復關閉透視的原本材質");
+      $('[data-cycle="compressor"]').click();
+      $("#cabinet-transparent").click();
+      assert($("#viewport").dataset.selected === "compressor" && $("#viewport").dataset.cabinetMode === "transparent"
+        && Number($("#viewport").dataset.cabinetOpacity) === .07 && Number($("#viewport").dataset.emphasizedOpacity) === .72,
+        "選取時開啟透視仍保持凸顯元件");
+      $('[data-part="piston"]').click();
+      assert($("#viewport").dataset.compressorSection === "true" && !$("#phase-controls")
+        && $("#viewport").dataset.view === "interior", "壓縮機內部零件可由樹狀清單選取");
+      $("#cabinet-transparent").click();
+      assert(Number($("#viewport").dataset.compressorOpacity) === .1 && $("#viewport").dataset.compressorSection === "true"
+        && Number($("#viewport").dataset.emphasizedOpacity) === .72, "內部視圖關閉透視時顯示剖面");
+      $("#cabinet-transparent").click();
+      assert(Number($("#viewport").dataset.compressorOpacity) === .1 && $("#viewport").dataset.compressorSection === "true"
+        && Number($("#viewport").dataset.emphasizedOpacity) === .72, "內部視圖開啟透視時顯示剖面");
+      await waitFor(() => $("#viewport").dataset.chamberVisible === "true"
+        && $("#viewport").dataset.flowParticleVisible === "true",
+      "內部視圖未顯示氣缸、吸排氣及管路粒子");
+      assert(!$("#compressor-flow-note").hidden && $("#compressor-flow-note").textContent.includes("通道未建模"),
+        "內部示意流路有明確說明");
+      $("#flow").click();
+      await waitFor(() => $("#viewport").dataset.chamberVisible === "false"
+        && $("#viewport").dataset.flowParticleVisible === "false",
+      "關閉冷媒流動後粒子未隱藏");
+      $("#flow").click();
+      await waitFor(() => $("#viewport").dataset.chamberVisible === "true"
+        && $("#viewport").dataset.flowParticleVisible === "true",
+      "開啟冷媒流動後粒子未顯示");
+      const pistonAt = (angle) => .04 * Math.cos(angle) + Math.sqrt(.16 ** 2 - .04 ** 2 * Math.sin(angle) ** 2);
+      for (const [angle, decreasing, phase] of [[105, true, "吸氣"], [245, false, "壓縮"], [335, false, "排氣"], [20, true, "餘隙膨脹"]]) {
+        const theta = angle * Math.PI / 180;
+        assert((pistonAt(theta + .001) < pistonAt(theta - .001)) === decreasing, `${phase}活塞運動方向`);
       }
-      const stepButton = $('[data-phase="105"]');
-      for (let angle = 0; angle < 360; angle++) {
-        stepButton.dataset.phase = angle;
-        stepButton.click();
-        const x = Number($("#viewport").dataset.pistonX);
-        const suction = $("#viewport").dataset.suctionValve;
-        const discharge = $("#viewport").dataset.dischargeValve;
-        assert(Math.abs(Number($("#viewport").dataset.rodLength) - .20) < 1e-6
-          && x - .06 >= .07 && x + .06 <= .365
-          && suction === (angle >= 40 && angle < 180 ? "open" : "closed")
-          && discharge === (angle >= 310 ? "open" : "closed"),
-        `${angle}° 連桿長度、活塞行程與閥片狀態`);
-      }
-      stepButton.dataset.phase = "105";
-      assert($("#playback").textContent === "播放動畫" && !$("#play-icon").hasAttribute("hidden") && $("#pause-icon").hasAttribute("hidden")
-        && $("#play-icon").getBoundingClientRect().width > 0,
-        "單步定位後播放按鈕顯示播放圖示");
-      $("#playback").click();
+      assert(Math.abs(Number($("#viewport").dataset.rodLength) - .16) < 1e-6
+        && Number($("#viewport").dataset.jointError) < 1e-6 && $("#viewport").dataset.rotorSynchronized === "true",
+        "壓縮機連桿與轉子保持同步");
+      if ($("#playback").textContent === "播放動畫") $("#playback").click();
       assert($("#playback").textContent === "暫停動畫" && !$("#pause-icon").hasAttribute("hidden") && $("#play-icon").hasAttribute("hidden")
         && $("#pause-icon").getBoundingClientRect().width > 0,
         "播放中顯示暫停圖示");
       const startAngle = Number($("#viewport").dataset.angle);
       await waitFor(() => Math.abs(Number($("#viewport").dataset.angle) - startAngle) > 1, "壓縮機連續播放未更新");
       assert(Math.abs(Number($("#viewport").dataset.angle) - startAngle) > 1, "壓縮機連續播放");
+      for (let sample = 0; sample < 10; sample++) {
+        await wait(100);
+        const angle = Number($("#viewport").dataset.angle);
+        const x = Number($("#viewport").dataset.pistonX);
+        assert(Math.abs(x - pistonAt(angle * Math.PI / 180)) < 1e-6
+          && x - .04 >= .07 && x + .04 <= .30
+          && Number($("#viewport").dataset.jointError) < 1e-6 && $("#viewport").dataset.rotorSynchronized === "true"
+          && $("#viewport").dataset.suctionValve === (angle >= 40 && angle < 180 ? "open" : "closed")
+          && $("#viewport").dataset.dischargeValve === (angle >= 310 ? "open" : "closed")
+          && $("#viewport").dataset.chamberValveParticle === (angle >= 40 && angle < 180 ? "suction" : angle >= 310 ? "discharge" : "none"),
+        `連續播放取樣 ${sample + 1}：連桿、活塞與閥片同步`);
+      }
       $("#playback").click();
       assert($("#playback").textContent === "播放動畫" && !$("#play-icon").hasAttribute("hidden") && $("#pause-icon").hasAttribute("hidden"),
         "暫停後顯示播放圖示");
       await wait(100);
       const pausedAngle = $("#viewport").dataset.angle;
       await wait(150);
-      assert($("#viewport").dataset.angle === pausedAngle, "壓縮機暫停");
-      $("#explode").value = "60";
-      $("#explode").dispatchEvent(new Event("input", { bubbles: true }));
-      assert($("#explode-value").value === "60%", "爆炸拆解滑桿");
-      $("#back").click();
-      assert($("#viewport").dataset.view === "component" && !$("#compressor-cut").checked && $("#explode").value === "0"
-        && $("#compressor-controls").hidden && $("#stroke-telemetry").hidden, "返回外觀還原剖切與爆炸");
-      $("#deeper").click();
+      assert($("#viewport").dataset.angle === pausedAngle, "壓縮機與內部粒子暫停");
+      assert(!$("#explode") && !$("#compressor-cut"), "不使用拆解及剖面");
       $('[data-cycle="condenser"]').click();
-      assert(!$("#compressor-cut").checked && $("#explode").value === "0", "切換元件還原壓縮機外觀");
-      assert(!$("#condenser-controls").hidden && !$("#boundary-labels").hidden, "冷凝器專屬控制與邊界標示");
+      await waitFor(() => $("#viewport").dataset.chamberVisible === "false", "離開內部視圖後粒子未隱藏");
+      assert($("#viewport").dataset.compressorSection === "false" && !$("#phase-controls")
+        && $("#compressor-flow-note").hidden,
+      "切換元件還原壓縮機外觀並隱藏內部示意");
       assert(!$("#condenser-type") && $("#part-description").textContent.includes("背部"), "僅保留背部外露冷凝器");
-      $("#boundaries").click();
-      assert($("#boundary-labels").hidden, "冷凝器邊界標示開關");
       $('[data-cycle="evaporator"]').click();
       $("#playback").click();
-      $("#air").click();
-      $("#defrost").click();
-      const frozenAngle = $("#viewport").dataset.angle;
-      assert($("#viewport").dataset.airVisible === "false" && $("#air-key").hidden, "除霜時隱藏空氣示意");
-      $("#air").click();
-      assert($("#viewport").dataset.airVisible === "false" && $("#air-key").hidden, "除霜時開啟設定不會顯示氣流");
-      await wait(100);
-      const frost = Number($("#viewport").dataset.frost);
-      await waitFor(() => Number($("#viewport").dataset.frost) < frost, "除霜動畫未更新");
-      assert($("#defrost").getAttribute("aria-pressed") === "true" && $("#viewport").dataset.defrost === "true"
-        && $("#viewport").dataset.angle === frozenAngle && Number($("#viewport").dataset.frost) < frost
-        && $("#mode-description").textContent.includes("加熱器"),
-      `除霜停止壓縮機並融霜: ${frozenAngle}/${$("#viewport").dataset.angle}, ${frost}/${$("#viewport").dataset.frost}`);
-      $("#playback").click();
-      await wait(100);
-      const pausedFrost = $("#viewport").dataset.frost;
-      await wait(200);
-      assert($("#viewport").dataset.frost === pausedFrost, "暫停播放時除霜動畫停止");
-      $("#playback").click();
-      await waitFor(() => Number($("#viewport").dataset.frost) < Number(pausedFrost), "恢復播放後除霜動畫未更新");
-      assert(Number($("#viewport").dataset.frost) < Number(pausedFrost), "恢復播放後除霜動畫繼續");
-      $('[data-cycle="system"]').click();
-      assert(!$("#defrost-notice").hidden && $("#evaporator-controls").hidden, "切換視圖仍提示除霜狀態");
-      $('[data-cycle="evaporator"]').click();
-      assert($("#defrost-notice").hidden && !$("#evaporator-controls").hidden, "返回蒸發器可結束除霜");
-      $("#defrost").click();
-      assert($("#defrost").getAttribute("aria-pressed") === "false" && $("#mode-description").textContent.includes("正常冷卻")
-        && $("#viewport").dataset.airVisible === "true" && !$("#air-key").hidden, "結束除霜並恢復空氣示意");
-      $("#crumbs button").click();
+      assert($("#viewport").dataset.airVisible === "true", "蒸發器空氣循環示意正常");
+      $("#breadcrumb a[href='3d-atlas.html']").click();
       assert(!$("#catalog").hidden && $("#viewer").hidden && doc.querySelectorAll("#cards .card").length === 2
+        && frame.contentWindow.location.hash === ""
+        && breadcrumbItems().join(" / ") === "首頁 / 3D互動圖鑑"
         && !doc.querySelector('#cards a[href="hermetic-compressor.html"]')
         && ![...doc.querySelectorAll("#cards h3")].some((title) => title.textContent === "全密封往復式壓縮機"),
       "目錄移除獨立壓縮機展品，保留冰箱與規劃中展品");
       $("#cards button.card").click();
-      assert(!$("#viewer").hidden && $("#load-status").hidden, "從目錄返回展品");
+      assert(!$("#viewer").hidden && $("#load-status").hidden && $("#viewport").dataset.selected === "evaporator"
+        && $("#breadcrumb [aria-current='page']").textContent === $("#part-title").textContent, "從目錄返回展品並還原麵包屑");
       for (const width of [320, 375, 1024]) {
         frame.style.width = `${width}px`;
         await wait(100);
         assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, `${width}px 不橫向溢出`);
+        if (width <= 600 && $("#controls-toggle").getAttribute("aria-expanded") === "false") $("#controls-toggle").click();
+        const controlsRect = stageControls.getBoundingClientRect();
+        const stageRect = doc.querySelector(".stage").getBoundingClientRect();
+        assert(controlsRect.left >= stageRect.left && controlsRect.right <= stageRect.right
+          && controlsRect.bottom <= stageRect.bottom
+          && [...stageControls.querySelectorAll("button")].filter((button) => button.getClientRects().length).every((button) => {
+            const rect = button.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && rect.right <= controlsRect.right && rect.bottom <= controlsRect.bottom;
+          }), `${width}px 模型控制開關完整顯示`);
       }
+      const loaded = new Promise((resolve) => { frame.onload = resolve; });
+      frame.contentWindow.location.reload();
+      await loaded;
+      const reloaded = frame.contentDocument;
+      await waitFor(() => !reloaded.querySelector("#load-status").hidden || reloaded.querySelector("#viewport canvas"), "重新整理後未開始載入展品");
+      await waitFor(() => reloaded.querySelector("#load-status").hidden && reloaded.querySelector("#viewport canvas"), "重新整理後展品未載入", 30000);
+      assert(frame.contentWindow.location.hash === "#fridge" && reloaded.querySelector("#catalog").hidden
+        && !reloaded.querySelector("#viewer").hidden
+        && reloaded.querySelector("#breadcrumb [aria-current='page']").textContent.includes("家用無霜冰箱"),
+      "重新整理後保留冰箱互動視窗");
+      frame.contentWindow.history.back();
+      await waitFor(() => !reloaded.querySelector("#catalog").hidden, "瀏覽器上一頁未返回圖鑑目錄");
+      assert(frame.contentWindow.location.hash === "" && reloaded.querySelector("#viewer").hidden, "瀏覽器上一頁返回圖鑑目錄");
+      frame.contentWindow.history.forward();
+      await waitFor(() => !reloaded.querySelector("#viewer").hidden, "瀏覽器下一頁未返回展品");
+      assert(frame.contentWindow.location.hash === "#fridge" && reloaded.querySelector("#catalog").hidden, "瀏覽器下一頁返回冰箱展品");
       output.textContent = `PASS: ${checks} checks`;
     } catch (error) {
       output.textContent = `FAIL: ${error.message}`;

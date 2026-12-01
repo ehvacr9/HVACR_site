@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>冷媒粒子速度測試</title></head>
+<body>
+  <h1>冷媒粒子速度測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    import { createFlowDistanceMap } from "../assets/flow-distance.js";
+
+    const output = document.querySelector("#results");
+    try {
+      const lengths = [2, 20, 0.3, 5];
+      const map = createFlowDistanceMap(lengths);
+      let checks = 0;
+      const assert = (condition, message) => {
+        checks++;
+        if (!condition) throw new Error(message);
+      };
+      function absoluteDistance(result) {
+        return lengths.slice(0, result.segment).reduce((sum, length) => sum + length, 0)
+          + result.fraction * lengths[result.segment];
+      }
+      assert(Math.abs(map.total - 27.3) < 1e-10, "總路徑長度");
+      for (let distance = 0; distance < map.total; distance += 0.037) {
+        const location = map.locate(distance);
+        assert(Math.abs(absoluteDistance(location) - distance) < 1e-9, `路徑距離 ${distance}`);
+        const advanced = map.locate(distance + 0.025);
+        const delta = (absoluteDistance(advanced) - absoluteDistance(location) + map.total) % map.total;
+        assert(Math.abs(delta - 0.025) < 1e-9, `等時間步長在距離 ${distance} 的位移`);
+      }
+      for (const boundary of [2, 22, 22.3, 27.3]) {
+        const before = map.locate(boundary - 0.01);
+        const after = map.locate(boundary + 0.01);
+        const delta = (absoluteDistance(after) - absoluteDistance(before) + map.total) % map.total;
+        assert(Math.abs(delta - 0.02) < 1e-9, `接點 ${boundary} 前後維持速度`);
+      }
+      assert(map.locate(0).segment === 0 && map.locate(map.total).segment === 0, "循環復位");
+      assert(map.locate(-0.1).segment === lengths.length - 1, "負距離循環");
+      for (const invalid of [[], [0], [1, -1], [NaN]]) {
+        let failed = false;
+        try { createFlowDistanceMap(invalid); } catch { failed = true; }
+        assert(failed, "拒絕無效路徑長度");
+      }
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>

@@ -118,7 +118,7 @@
       }
       const frames = [];
       try {
-        for (const path of ["index.html", "3d-atlas.html"]) {
+        for (const path of ["about.html", "3d-atlas.html"]) {
           const doc = parser.parseFromString(await (await fetch(`../${path}`, { cache: "no-store" })).text(), "text/html");
           const base = doc.createElement("base");
           base.href = new URL("../", location.href);
@@ -147,7 +147,7 @@
             });
           });
           if (metrics[0].some((values, i) => values.some((value, j) => Math.abs(value - metrics[1][i][j]) > 1))) {
-            throw new Error(`Homepage and atlas headers differ at ${width}px`);
+            throw new Error(`About and atlas headers differ at ${width}px`);
           }
         }
       } finally {

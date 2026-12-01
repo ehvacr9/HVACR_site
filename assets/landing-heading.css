@@ -1,0 +1,106 @@
+@media screen {
+  html:has(body.landing-page) {
+    overflow-y: scroll;
+  }
+
+  .landing-page .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    min-height: 82px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    margin-inline: 0;
+    padding-block: 0;
+    padding-inline: max(24px, calc((100% - 1120px) / 2));
+  }
+
+  .landing-page .topbar nav {
+    display: flex;
+    flex-wrap: nowrap;
+    width: auto;
+    justify-content: normal;
+    gap: 24px;
+    font-size: 13px;
+  }
+
+  .landing-page main > .breadcrumb {
+    margin: 0 0 26px;
+    color: #5b6c68;
+    font: 13px/1.7 "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+
+  .landing-page main > .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 13px;
+    color: #1d6252;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: .13em;
+    line-height: 1.7;
+    text-transform: uppercase;
+  }
+
+  .landing-page main > .eyebrow::before {
+    content: "";
+    flex: 0 0 24px;
+    height: 1px;
+    background: currentColor;
+  }
+
+  .landing-page main > h1 {
+    max-width: 760px;
+    margin: 0 0 18px;
+    color: #172b2b;
+    font-family: Georgia, "Noto Serif TC", "PMingLiU", serif;
+    font-size: clamp(38px, 5vw, 58px);
+    font-weight: 500;
+    letter-spacing: -.035em;
+    line-height: 1.25;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .landing-page .topbar {
+    min-height: 70px;
+    padding-inline: 18px;
+  }
+
+  .landing-page .topbar nav {
+    gap: 14px;
+    font-size: 12px;
+  }
+
+  .landing-page main {
+    width: min(100% - 36px, 560px);
+  }
+}
+
+@media screen and (max-width: 520px) {
+  .landing-page .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .landing-page .brand {
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .landing-page main > .eyebrow {
+    min-height: 40.8px;
+  }
+
+  .landing-page .topbar nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}

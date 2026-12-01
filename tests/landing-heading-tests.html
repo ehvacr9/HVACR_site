@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>首頁入口標題測試</title></head>
+<body>
+  <h1>首頁入口標題測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script>
+    (async () => {
+      const output = document.querySelector("#results");
+      const paths = ["about.html", "exam-years.html", "selected-reading.html", "3d-atlas.html", "tools.html"];
+      let checks = 0;
+      try {
+        for (const width of [320, 375, 520, 600, 760, 768, 1024, 1440, 1920]) {
+          let reference;
+          for (const path of paths) {
+            const frame = document.createElement("iframe");
+            frame.style.cssText = `position:fixed;left:-5000px;top:0;width:${width}px;height:800px;border:0`;
+            frame.src = `../${path}?landing-heading-test=4`;
+            await new Promise((resolve, reject) => {
+              frame.onload = resolve;
+              frame.onerror = reject;
+              document.body.append(frame);
+            });
+            try {
+              const doc = frame.contentDocument;
+              const win = frame.contentWindow;
+              const metrics = ["main > .breadcrumb", "main > .eyebrow", "main > h1"].map((selector) => {
+                const element = doc.querySelector(selector);
+                if (!element) throw new Error(`${path}: missing ${selector}`);
+                const rect = element.getBoundingClientRect();
+                const style = win.getComputedStyle(element);
+                return {
+                  left: rect.left, top: rect.top, font: style.fontFamily, size: style.fontSize,
+                  weight: style.fontWeight, spacing: style.letterSpacing, line: style.lineHeight,
+                  color: style.color,
+                };
+              });
+              const line = win.getComputedStyle(doc.querySelector("main > .eyebrow"), "::before");
+              if (line.content === "none" || parseFloat(line.width) !== 24 || parseFloat(line.height) !== 1) {
+                throw new Error(`${path} at ${width}px: missing eyebrow line`);
+              }
+              if (doc.documentElement.scrollWidth > doc.documentElement.clientWidth + 1) {
+                throw new Error(`${path} at ${width}px: horizontal overflow`);
+              }
+              if (reference) {
+                metrics.forEach((value, index) => {
+                  for (const key of Object.keys(value)) {
+                    if (typeof value[key] === "number"
+                      ? Math.abs(value[key] - reference[index][key]) > 1
+                      : value[key] !== reference[index][key]) {
+                      throw new Error(`${path} at ${width}px: ${key} differs for heading ${index}`);
+                    }
+                  }
+                });
+              } else {
+                reference = metrics;
+              }
+              checks += 5;
+            } finally {
+              frame.remove();
+            }
+          }
+        }
+        output.textContent = `PASS: ${checks} checks across ${paths.length} pages`;
+      } catch (error) {
+        output.textContent = `FAIL: ${error.message}`;
+        throw error;
+      }
+    })();
+  </script>
+</body>
+</html>

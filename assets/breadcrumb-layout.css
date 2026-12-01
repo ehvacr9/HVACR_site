@@ -1,0 +1,26 @@
+@media screen {
+  body > main:has(> .breadcrumb) {
+    padding-top: 68px;
+  }
+
+  body > .site-header + main:has(> .breadcrumb) {
+    margin-top: 0;
+  }
+
+  main > .breadcrumb {
+    margin-top: 0;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  main > .breadcrumb a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  body > main:has(> .breadcrumb) {
+    padding-top: 42px;
+  }
+}

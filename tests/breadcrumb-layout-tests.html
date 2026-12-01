@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>麵包屑高度測試</title></head>
+<body>
+  <h1>麵包屑高度測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script>
+    (async () => {
+      const paths = [
+        "3d-atlas.html", "about.html", "ahu-project-case.html", "ahu.html", "chiller.html",
+        "columns.html", "data-center-cooling-towers-thermal-storage.html",
+        "data-center-external-airflow-cfd.html", "data-center-thermal-guidelines-air-cooled.html",
+        "dcoptest-data-center-cooling.html", "direct-to-chip-liquid-cooling.html",
+        "domestic-refrigerator-history.html", "duct-pressure.html", "exam-paper.html",
+        "exam-year-112.html", "exam-year-113.html", "exam-year-114.html", "exam-year-archive.html",
+        "exam-years.html", "fan-laws.html", "fin-efficiency.html", "founder.html", "glycol.html",
+        "humid-air.html", "jet-fan-parking-ventilation.html", "low-flow-chiller.html",
+        "magnetic-bearing-chiller.html", "mau.html", "moody-chart.html", "pipe-loss.html",
+        "pump-power.html", "references.html", "refrigeration-cycle.html", "selected-reading.html",
+        "tools.html", "unit-converter.html", "vrf-data-center-heat-recovery.html", "vrf.html",
+        "water-refrigerant.html",
+      ];
+      const output = document.querySelector("#results");
+      let checks = 0;
+      try {
+        for (const width of [375, 768, 1440]) {
+          for (const path of paths) {
+            const frame = document.createElement("iframe");
+            frame.style.cssText = `position:fixed;left:-5000px;top:0;width:${width}px;height:800px;border:0`;
+            frame.src = `../${path}?breadcrumb-layout-test=1`;
+            await new Promise((resolve, reject) => {
+              frame.onload = resolve;
+              frame.onerror = reject;
+              document.body.append(frame);
+            });
+            try {
+              const doc = frame.contentDocument;
+              const breadcrumb = doc.querySelector("main > .breadcrumb");
+              const header = doc.querySelector("body > header");
+              if (!breadcrumb || !header) throw new Error(`${path}: missing breadcrumb or header`);
+              const gap = breadcrumb.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+              const expected = width <= 760 ? 42 : 68;
+              if (Math.abs(gap - expected) > 1) {
+                throw new Error(`${path} at ${width}px: gap ${gap}, expected ${expected}`);
+              }
+              const style = frame.contentWindow.getComputedStyle(breadcrumb);
+              if (style.fontSize !== "13px" || Math.abs(parseFloat(style.lineHeight) - 22.1) > 0.1) {
+                throw new Error(`${path} at ${width}px: breadcrumb typography differs`);
+              }
+              const home = breadcrumb.querySelector('a[href="index.html"]');
+              if (!home) throw new Error(`${path}: missing home breadcrumb`);
+              const linkStyle = frame.contentWindow.getComputedStyle(home);
+              if (!linkStyle.textDecorationLine.includes("underline") || linkStyle.textUnderlineOffset !== "3px") {
+                throw new Error(`${path} at ${width}px: home link underline differs`);
+              }
+              if (doc.documentElement.scrollWidth > doc.documentElement.clientWidth + 1) {
+                throw new Error(`${path} at ${width}px: horizontal overflow`);
+              }
+              checks += 4;
+            } finally {
+              frame.remove();
+            }
+          }
+        }
+        output.textContent = `PASS: ${checks} checks across ${paths.length} pages`;
+      } catch (error) {
+        output.textContent = `FAIL: ${error.message}`;
+        throw error;
+      }
+    })();
+  </script>
+</body>
+</html>
