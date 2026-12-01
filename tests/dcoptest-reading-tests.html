@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>DCOPTEST 文章選讀測試</title>
+</head>
+<body>
+  <h1>DCOPTEST 文章選讀測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, label) => {
+      checks += 1;
+      if (!condition) throw new Error(label);
+    };
+    try {
+      const [indexResponse, articleResponse] = await Promise.all([
+        fetch("../selected-reading.html", { cache: "no-store" }),
+        fetch("../dcoptest-data-center-cooling.html", { cache: "no-store" }),
+      ]);
+      assert(indexResponse.ok && articleResponse.ok, "Both pages respond");
+      const parser = new DOMParser();
+      const index = parser.parseFromString(await indexResponse.text(), "text/html");
+      const article = parser.parseFromString(await articleResponse.text(), "text/html");
+      const card = index.querySelector('a[href="dcoptest-data-center-cooling.html"]');
+      const citation = article.querySelector(".article-source");
+      assert(card?.querySelector("h2")?.textContent === article.querySelector("h1")?.textContent
+        && card.querySelector('p[lang="en"]')?.textContent === citation?.textContent
+        && citation.querySelector("em")?.textContent === "SoftwareX"
+        && citation.querySelector("strong")?.textContent === "36"
+        && citation.querySelector('a[href="https://doi.org/10.1016/j.softx.2026.103073"]'),
+      "Card and article have matching source citation and DOI");
+      assert(article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+        && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && ["Viswanathan Ganesh", "Hongjun Li", "Michael Maloney", "Wangda Zuo"]
+          .every((name) => article.querySelector(".article-byline").textContent.includes(name)),
+      "Navigation and all authors are present");
+      assert(article.querySelector('.license-note a[href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant"]')
+        && article.querySelector(".license-note").textContent.includes("翻譯"),
+      "Original license and translation are identified");
+      const references = article.querySelectorAll(".article-references[lang='en'] li");
+      assert(references.length === 52
+        && references[0].textContent.includes("Hoefler, T., Hendel, A., and Roweth, D., 2022")
+        && references[0].querySelector("em")?.textContent === "Computer"
+        && references[0].querySelector("strong")?.textContent === "55"
+        && references[51].textContent.includes("2025"),
+      "All 52 English references are present in numbered citation format");
+      assert(article.querySelectorAll("main figure").length === 5
+        && article.querySelectorAll('main figure img[src^="data:image/png;base64,"]').length === 5
+        && article.querySelectorAll(".table-scroll table").length === 4,
+      "All original figures and tables are present");
+      const frame = document.createElement("iframe");
+      frame.title = "Mobile article";
+      frame.style.cssText = "width:375px;height:700px;border:0";
+      frame.src = `../dcoptest-data-center-cooling.html?test=${Date.now()}`;
+      const loaded = new Promise((resolve, reject) => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.addEventListener("error", reject, { once: true });
+      });
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument;
+      await Promise.all(Array.from(doc.querySelectorAll("main figure img"), (image) => image.decode()));
+      assert(Array.from(doc.querySelectorAll("main figure img")).every((image) => image.naturalWidth > 0),
+        "All figures decode");
+      for (const width of [320, 375]) {
+        frame.style.width = `${width}px`;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
+          `No horizontal page overflow at ${width}px`);
+      }
+      assert(Array.from(doc.querySelectorAll(".table-scroll")).every((table) => table.tabIndex === 0)
+        && doc.querySelector(".scroll-top-button")
+        && frame.contentWindow.getComputedStyle(doc.querySelector(".breadcrumb")).fontSize === "13px",
+      "Tables are keyboard-scrollable and shared navigation is present");
+      frame.remove();
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>

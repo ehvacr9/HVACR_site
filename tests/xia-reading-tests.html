@@ -38,8 +38,11 @@
       assert(card.querySelector('p[lang="en"]')?.textContent.trim()
         === article.querySelector(".article-source")?.textContent.trim()
         && article.querySelector(".article-source")?.textContent.trim()
-          === 'Xia, Y. M., and Bahnfleth, W., 2026, "Improving Data Center Performance Through External Airflow CFD Analysis," ASHRAE Journal, May.'
-        && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal",
+          === 'Xia, Y. M., and Bahnfleth, W., 2026, "Improving Data Center Performance Through External Airflow CFD Analysis," ASHRAE Journal, 68(5), pp. 32–39.'
+        && article.querySelector(".article-source em")?.textContent === "ASHRAE Journal"
+        && card.querySelector('p[lang="en"] em')?.textContent === "ASHRAE Journal"
+        && article.querySelector(".article-source strong")?.textContent === "68"
+        && card.querySelector('p[lang="en"] strong')?.textContent === "68",
       "Card and article have the same journal citation");
       assert(article.querySelector(".article-byline").textContent.includes("Yizai Maria Xia")
         && article.querySelector(".article-byline").textContent.includes("William Bahnfleth"),
