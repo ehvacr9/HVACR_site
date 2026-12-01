@@ -22,7 +22,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .brand img { width: 34px; height: 34px; }
 nav { display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 13px; }
 nav a { color: var(--muted); text-decoration: none; }
-nav a:hover { color: var(--green); }
+nav a:hover, nav a[aria-current] { color: var(--green); }
 .breadcrumb, .hint, small { color: var(--muted); font-size: 13px; }
 .eyebrow { color: var(--green); text-transform: uppercase; font-size: 12px; letter-spacing: .13em; font-weight: 750; }
 h1 { margin: 12px 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.3; }

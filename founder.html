@@ -91,7 +91,7 @@
       text-decoration: none;
     }
 
-    nav a:hover {
+    nav a:hover, nav a[aria-current] {
       color: var(--green);
     }
 
@@ -341,7 +341,7 @@
     </a>
     <nav aria-label="主選單">
       <a href="index.html">首頁</a>
-      <a href="about.html">關於我們</a>
+      <a href="about.html" aria-current="location">關於我們</a>
       <a href="exam-years.html">技師考題</a>
 
       <a href="selected-reading.html">文章選讀</a>

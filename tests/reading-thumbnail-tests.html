@@ -27,6 +27,14 @@
       document.body.append(frame);
       await loaded;
       const doc = frame.contentDocument;
+      const notice = [...doc.querySelectorAll(".educational-notice p")].map((paragraph) => paragraph.textContent.trim());
+      const expectedNotice = [
+        "本區以知識整理、學習研究與技術交流為目的，旨在協助理解冷凍空調及相關科技應用。",
+        "本區收錄之資料與文章著作權均屬原作者或原權利人所有，完整來源與刊載資訊請參閱各頁面標示。內容僅供內部交流與學習參考，請勿隨意轉載、公開散布或用於商業用途；若有引用或進一步利用之需求，請遵守著作權法並向原權利人取得授權。",
+        "內容僅供學習參考，不構成個案工程設計、施工或操作建議，亦不能取代現行法規、標準、原廠技術文件與合格專業人員的評估。實際應用前，應依現場條件查證資料並完成必要的專業審查。",
+      ];
+      assert(notice.length === expectedNotice.length && notice.every((text, index) => text === expectedNotice[index]),
+        "Educational notice matches the requested text");
       const cards = Array.from(doc.querySelectorAll(".column-card"));
       const expected = [
         ["dcoptest-data-center-cooling.html", "dcoptest.jpg"],

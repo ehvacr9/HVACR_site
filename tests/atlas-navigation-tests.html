@@ -20,6 +20,22 @@
       "refrigeration-cycle.html", "fan-laws.html", "pump-power.html", "moody-chart.html",
       "fin-efficiency.html", "pipe-loss.html", "duct-pressure.html",
     ];
+    const sectionPages = {
+      "about.html": ["founder.html"],
+      "exam-years.html": ["exam-paper.html", "exam-year-112.html", "exam-year-113.html", "exam-year-114.html", "exam-year-archive.html"],
+      "selected-reading.html": [
+        "vrf-data-center-heat-recovery.html", "data-center-cooling-towers-thermal-storage.html",
+        "domestic-refrigerator-history.html", "data-center-external-airflow-cfd.html",
+        "data-center-thermal-guidelines-air-cooled.html", "dcoptest-data-center-cooling.html",
+      ],
+      "tools.html": [
+        "unit-converter.html", "water-refrigerant.html", "humid-air.html", "refrigeration-cycle.html",
+        "fan-laws.html", "pump-power.html", "moody-chart.html", "fin-efficiency.html",
+        "pipe-loss.html", "duct-pressure.html",
+      ],
+    };
+    const overlaps = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5
+      && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
     try {
       const parser = new DOMParser();
       for (const path of paths) {
@@ -40,12 +56,97 @@
           link.getAttribute("href") !== expected[index][0] || link.textContent.trim() !== expected[index][1])) {
           throw new Error(`${path}: incorrect main navigation links or order`);
         }
+        const pageLink = path === "index.html" ? "#top" : path;
+        const sectionLink = Object.keys(sectionPages).find((section) => sectionPages[section].includes(path));
+        const currentLinks = links.filter((link) => link.hasAttribute("aria-current"));
+        const currentHref = expected.some(([href]) => href === pageLink) ? pageLink : sectionLink;
+        const currentValue = currentHref === pageLink ? "page" : "location";
+        if (currentLinks.length !== (currentHref ? 1 : 0)
+          || (currentHref && (currentLinks[0].getAttribute("href") !== currentHref
+            || currentLinks[0].getAttribute("aria-current") !== currentValue))) {
+          throw new Error(`${path}: incorrect current page or section`);
+        }
         if (path === "index.html"
           && (doc.querySelector('main a[href="columns.html"]') || doc.querySelector("#columns-link-title"))) {
           throw new Error("Homepage still contains the technical columns entry");
         }
+        const base = doc.createElement("base");
+        base.href = new URL("../", location.href);
+        doc.head.prepend(base);
+        doc.querySelectorAll("script, main, footer").forEach((element) => element.remove());
+        const frame = document.createElement("iframe");
+        frame.title = `Navigation layout: ${path}`;
+        frame.style.cssText = "position:fixed;left:-5000px;top:0;height:700px;border:0";
+        frame.srcdoc = `<!doctype html>${doc.documentElement.outerHTML}`;
+        await new Promise((resolve) => {
+          frame.onload = resolve;
+          document.body.append(frame);
+        });
+        try {
+          const renderedNav = frame.contentDocument.querySelector("nav[aria-label='主選單']");
+          const header = renderedNav.closest("header");
+          const renderedLinks = Array.from(renderedNav.querySelectorAll("a"));
+          const active = renderedNav.querySelector("a[aria-current]");
+          if (active && frame.contentWindow.getComputedStyle(active).color
+            === frame.contentWindow.getComputedStyle(renderedLinks.find((link) => link !== active)).color) {
+            throw new Error(`${path}: current navigation item is not visually distinguished`);
+          }
+          for (const width of [320, 375, 600, 768, 900, 901, 1024, 1440]) {
+            frame.style.width = `${width}px`;
+            const navRect = renderedNav.getBoundingClientRect();
+            const headerRect = header.getBoundingClientRect();
+            const brandRect = header.querySelector("a").getBoundingClientRect();
+            const rects = renderedLinks.map((link) => link.getBoundingClientRect());
+            if (navRect.left < headerRect.left - 1 || navRect.right > headerRect.right + 1
+              || navRect.top < headerRect.top - 1 || navRect.bottom > headerRect.bottom + 1
+              || overlaps(navRect, brandRect)
+              || rects.some((rect, index) => rect.width === 0 || rect.left < navRect.left - 1
+                || rect.right > navRect.right + 1 || rects.slice(index + 1).some((other) => overlaps(rect, other)))) {
+              throw new Error(`${path}: navigation layout issue at ${width}px`);
+            }
+          }
+        } finally {
+          frame.remove();
+        }
       }
-      output.textContent = `PASS: ${paths.length} pages`;
+      const frames = [];
+      try {
+        for (const path of ["index.html", "3d-atlas.html"]) {
+          const doc = parser.parseFromString(await (await fetch(`../${path}`)).text(), "text/html");
+          const base = doc.createElement("base");
+          base.href = new URL("../", location.href);
+          doc.head.prepend(base);
+          doc.querySelectorAll("script, main, footer").forEach((element) => element.remove());
+          const frame = document.createElement("iframe");
+          frame.title = `Header comparison: ${path}`;
+          frame.style.cssText = "position:fixed;left:-5000px;top:0;height:700px;border:0";
+          frame.srcdoc = `<!doctype html>${doc.documentElement.outerHTML}`;
+          frames.push(frame);
+          await new Promise((resolve) => {
+            frame.onload = resolve;
+            document.body.append(frame);
+          });
+        }
+        for (const width of [320, 375, 420, 600, 760, 768, 900, 1024, 1440]) {
+          frames.forEach((frame) => { frame.style.width = `${width}px`; });
+          const metrics = frames.map((frame) => {
+            const doc = frame.contentDocument;
+            const header = doc.querySelector(".topbar");
+            const elements = [header, header.querySelector(".brand"), ...header.querySelectorAll("nav a")];
+            return elements.map((element) => {
+              const rect = element.getBoundingClientRect();
+              const style = frame.contentWindow.getComputedStyle(element);
+              return [rect.left, rect.top, rect.width, rect.height, parseFloat(style.fontSize)];
+            });
+          });
+          if (metrics[0].some((values, i) => values.some((value, j) => Math.abs(value - metrics[1][i][j]) > 1))) {
+            throw new Error(`Homepage and atlas headers differ at ${width}px`);
+          }
+        }
+      } finally {
+        frames.forEach((frame) => frame.remove());
+      }
+      output.textContent = `PASS: ${paths.length} pages, responsive navigation and atlas header`;
     } catch (error) {
       output.textContent = `FAIL: ${error.message}`;
       throw error;
