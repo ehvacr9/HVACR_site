@@ -36,9 +36,10 @@
         && ["Viswanathan Ganesh", "Hongjun Li", "Michael Maloney", "Wangda Zuo"]
           .every((name) => article.querySelector(".article-byline").textContent.includes(name)),
       "Navigation and all authors are present");
-      assert(article.querySelector('.license-note a[href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant"]')
-        && article.querySelector(".license-note").textContent.includes("翻譯"),
-      "Original license and translation are identified");
+      assert(article.querySelector('.source-block a[href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant"]')
+        && article.querySelector(".source-block").textContent.includes("繁體中文翻譯")
+        && !article.querySelector(".license-note"),
+      "Source block identifies the license and translation without a separate notice");
       const references = article.querySelectorAll(".article-references[lang='en'] li");
       assert(references.length === 52
         && references[0].textContent.includes("Hoefler, T., Hendel, A., and Roweth, D., 2022")

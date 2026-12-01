@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <meta name="description" content="以互動式 3D 圖解認識冰箱全密封往復式壓縮機的構造與運作。">
+  <title>3D互動圖鑑｜能源與冷凍空調學習網</title>
+  <style>
+    :root { color-scheme: light; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; color: #172b2b; background: #f6f5ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.65; }
+    a { color: #1d6252; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #9ab952; outline-offset: 3px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px max(24px, calc((100% - 1120px)/2)); border-bottom: 1px solid #dce2d8; background: #f6f5ef; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: #172b2b; font-size: 15px; font-weight: 750; text-decoration: none; }
+    .brand img { width: 34px; height: 34px; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; }
+    nav a { color: #5b6c68; text-decoration: none; }
+    nav a[aria-current], nav a:hover { color: #1d6252; }
+    main { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 38px 0 70px; }
+    .breadcrumb { color: #5b6c68; font-size: 13px; }
+    .eyebrow { margin: 32px 0 8px; color: #1d6252; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+    h1 { margin: 0; font-family: Georgia, "Noto Serif TC", serif; font-size: clamp(32px, 5vw, 48px); line-height: 1.3; }
+    .intro { margin: 12px 0 24px; color: #5b6c68; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 16px; align-items: start; }
+    .visual { min-width: 0; }
+    .stage { position: relative; height: clamp(480px, 64vh, 700px); overflow: hidden; border: 1px solid #d7e1e3; border-radius: 16px; background: linear-gradient(145deg, #f0f4f8, #d9e2ec); }
+    #viewport { position: absolute; inset: 0; touch-action: none; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .stage-hint { position: absolute; top: 14px; left: 16px; margin: 0; padding: 5px 9px; border-radius: 8px; background: #ffffffc9; color: #49615e; font-size: 12px; pointer-events: none; }
+    #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .hotspot { position: absolute; transform: translate(-50%, -50%); border: 1px solid #ffffff; border-radius: 18px; padding: 3px 8px; background: #173c3be8; color: white; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+    .hotspot:hover { background: #1d6252; }
+    .status-message { position: absolute; inset: 50% auto auto 50%; width: min(90%, 380px); transform: translate(-50%, -50%); text-align: center; color: #334d4a; }
+    .status-message[hidden] { display: none; }
+    .panel, .info, .dashboard { border: 1px solid #d7e1df; border-radius: 15px; background: rgba(255,255,255,.82); box-shadow: 0 12px 32px #263e3a0d; }
+    .panel { padding: 18px; backdrop-filter: blur(16px); }
+    .panel h2, .info h2 { margin: 0; font-size: 17px; }
+    fieldset { margin: 16px 0 0; padding: 0; border: 0; }
+    legend { margin-bottom: 7px; color: #42615b; font-size: 13px; font-weight: 700; }
+    .grid-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    button, select { font: inherit; }
+    button { border: 1px solid #cedbd7; border-radius: 8px; padding: 7px 8px; background: #fff; color: #24453e; cursor: pointer; font-size: 12px; line-height: 1.45; }
+    button:hover, button[aria-pressed="true"] { border-color: #1d6252; background: #e7f2ec; color: #16483e; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .play { width: 100%; background: #1d6252; color: white; border-color: #1d6252; font-weight: 700; }
+    .play:hover { color: white; background: #16483e; }
+    select { width: 100%; padding: 8px; border: 1px solid #cedbd7; border-radius: 8px; color: #24453e; background: white; }
+    .slider-label { display: flex; justify-content: space-between; gap: 8px; margin: 9px 0 0; color: #42615b; font-size: 13px; }
+    input[type="range"] { width: 100%; accent-color: #1d6252; }
+    .toggle { display: flex; gap: 8px; align-items: center; margin-top: 9px; font-size: 13px; }
+    .toggle input { accent-color: #1d6252; }
+    .panel-note { margin: 6px 0 0; color: #627772; font-size: 12px; }
+    .dashboard { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; padding: 14px; }
+    .metric { min-width: 0; }
+    .metric span { display: block; color: #667b76; font-size: 11px; }
+    .metric strong { display: block; color: #173e36; font-size: 14px; overflow-wrap: anywhere; }
+    .phase { grid-column: 1 / -1; margin: 2px 0 0; color: #506961; font-size: 13px; }
+    .info { margin-top: 14px; padding: 16px 18px; }
+    .info h2 { color: #1d6252; }
+    .info p { margin: 7px 0 0; color: #506961; font-size: 13px; }
+    .footnote { margin: 16px 0 0; color: #627772; font-size: 12px; }
+    @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } .panel { order: 2; } }
+    @media (max-width: 600px) {
+      main { width: calc(100% - 32px); padding-top: 24px; }
+      .topbar { padding: 14px 16px; }
+      nav { gap: 7px 12px; }
+      .stage { height: 440px; }
+      .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt="">能源與冷凍空調學習網</a>
+    <nav aria-label="主選單">
+      <a href="index.html">首頁</a><a href="about.html">關於我們</a><a href="exam-years.html">技師考題</a>
+      <a href="selected-reading.html">文章選讀</a><a href="3d-atlas.html" aria-current="page">3D互動圖鑑</a><a href="tools.html">計算工具</a>
+    </nav>
+  </header>
+  <main>
+    <p class="breadcrumb"><a href="index.html">首頁</a> ／ <span aria-current="page">3D互動圖鑑</span></p>
+    <p class="eyebrow">3D INTERACTIVE ATLAS / 01</p>
+    <h1>全密封往復式壓縮機</h1>
+    <p class="intro">從外殼到曲柄連桿，探索冰箱壓縮機的構造與冷媒流動。</p>
+    <div class="workspace">
+      <div class="visual">
+        <div class="stage">
+          <div id="viewport" aria-label="全密封往復式壓縮機 3D 模型"></div>
+          <p class="stage-hint">拖曳旋轉 · 滾輪縮放 · 右鍵平移 · 點選零件</p>
+          <div id="labels" aria-label="零件標籤"></div>
+          <p id="load-status" class="status-message" role="status">正在載入 3D 模型…</p>
+        </div>
+        <section class="dashboard" aria-label="即時運轉狀態" aria-live="off">
+          <div class="metric"><span>曲軸角度</span><strong id="angle">—</strong></div>
+          <div class="metric"><span>活塞位置</span><strong id="position">—</strong></div>
+          <div class="metric"><span>吸氣閥 / 排氣閥</span><strong id="valves">—</strong></div>
+          <div class="metric"><span>缸內冷媒</span><strong id="gas-state">—</strong></div>
+          <p class="phase" id="phase-description">等待模型載入。</p>
+        </section>
+        <section class="info" aria-live="polite">
+          <h2 id="part-title">探索壓縮機內部</h2>
+          <p id="part-function">選擇標籤或點擊模型，查看零件在冷凍循環中的功能。</p>
+          <p id="part-failure">也可使用右側視角和外殼模式觀察運動機構。</p>
+        </section>
+        <p class="footnote">教學示意模型，非特定產品的實際比例。閥片與冷媒流動按理想化相位顯示；實際開閉取決於壓差、負載及閥片動態。300 RPM 為放慢後的視覺示範，並非一般冰箱壓縮機的額定轉速。活塞位置以行程百分比顯示，0% 為下死點、100% 為上死點。</p>
+      </div>
+      <aside class="panel" aria-label="3D 模型控制面板">
+        <h2>互動控制</h2>
+        <fieldset><legend>視角預設</legend>
+          <div class="grid-buttons">
+            <button type="button" data-camera="overall">整體外觀</button><button type="button" data-camera="mechanism">核心機構剖視</button>
+            <button type="button" data-camera="valves">閥片與汽缸特寫</button><button type="button" data-camera="top">俯視視角</button>
+          </div>
+        </fieldset>
+        <fieldset><legend>外殼與結構</legend>
+          <label for="shell-mode">外殼狀態</label>
+          <select id="shell-mode"><option value="solid">實體外殼</option><option value="transparent">半透明透視</option><option value="cutaway" selected>剖面視圖</option></select>
+          <label class="slider-label" for="explode">爆炸拆解 <output id="explode-value">0%</output></label>
+          <input id="explode" type="range" min="0" max="100" value="0">
+          <p class="panel-note">拆解時自動暫停；歸零後可重新播放。</p>
+        </fieldset>
+        <fieldset><legend>運轉與衝程</legend>
+          <button type="button" class="play" id="play">暫停運轉</button>
+          <label class="slider-label" for="rpm">轉速 <output id="rpm-value">30 RPM</output></label>
+          <input id="rpm" type="range" min="10" max="300" step="10" value="30">
+          <div class="grid-buttons">
+            <button type="button" data-phase="suction">1. 吸氣階段</button><button type="button" data-phase="compression">2. 壓縮階段</button>
+            <button type="button" data-phase="discharge">3. 排氣階段</button><button type="button" data-phase="expansion">4. 餘隙膨脹</button>
+          </div>
+        </fieldset>
+        <fieldset><legend>視覺化</legend>
+          <label class="toggle"><input id="flow" type="checkbox" checked> 顯示冷媒粒子流與溫度色彩</label>
+          <label class="toggle"><input id="show-labels" type="checkbox"> 顯示 3D 零件標籤</label>
+          <label class="slider-label" for="part-select">選擇零件</label>
+          <select id="part-select"><option value="">請選擇零件</option></select>
+        </fieldset>
+      </aside>
+    </div>
+  </main>
+  <script type="module">
+    const status = document.getElementById("load-status");
+    try {
+      const THREE = await import("three");
+      const { OrbitControls } = await import("three/addons/controls/OrbitControls.js");
+      start(THREE, OrbitControls);
+    } catch (error) {
+      console.error("3D 模型啟動失敗：", error);
+      status.textContent = "無法載入 3D 模型。請檢查網路連線、瀏覽器 WebGL 支援後重新整理。";
+      document.querySelectorAll(".panel button, .panel input, .panel select").forEach((control) => { control.disabled = true; });
+    }
+
+    function start(THREE, OrbitControls) {
+      const $ = (id) => document.getElementById(id);
+      const viewport = $("viewport");
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.localClippingEnabled = true;
+      renderer.setClearColor(0x000000, 0);
+      viewport.append(renderer.domElement);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(36, 1, .1, 100);
+      camera.position.set(6.6, 4.8, 8.5);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(.2, 1.45, 0);
+      controls.enableDamping = true;
+      controls.minDistance = 3.2;
+      controls.maxDistance = 16;
+      controls.maxPolarAngle = Math.PI * .83;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x889dae, 2.2));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.8);
+      sun.position.set(5, 9, 7);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -5; sun.shadow.camera.right = 5;
+      sun.shadow.camera.top = 6; sun.shadow.camera.bottom = -5;
+      sun.shadow.bias = -.0005;
+      scene.add(sun);
+      const plane = new THREE.Mesh(new THREE.CircleGeometry(5, 72), new THREE.ShadowMaterial({ opacity: .16 }));
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.y = -.36;
+      plane.receiveShadow = true;
+      scene.add(plane);
+
+      const material = (color, metalness = .5, roughness = .36, options = {}) =>
+        new THREE.MeshStandardMaterial({ color, metalness, roughness, ...options });
+      const steel = material(0xa6b6bd, .78, .3);
+      const dark = material(0x465b63, .78, .36);
+      const copper = material(0xb7673f, .8, .25);
+      const brass = material(0xc69b53, .75, .3);
+      const whiteMetal = material(0xd4e1e4, .75, .26);
+      const glass = material(0x9ccddd, .1, .25, { transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide });
+      const oil = material(0xd99128, .2, .25, { transparent: true, opacity: .28, depthWrite: false });
+      const shellMaterial = material(0x35434c, .65, .34, { side: THREE.DoubleSide });
+      const shellPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+      const group = (parent, x = 0, y = 0, z = 0) => {
+        const node = new THREE.Group(); node.position.set(x, y, z); parent.add(node); return node;
+      };
+      const mesh = (parent, geometry, mat, x = 0, y = 0, z = 0) => {
+        const obj = new THREE.Mesh(geometry, mat.clone());
+        obj.position.set(x, y, z);
+        obj.castShadow = true; obj.receiveShadow = true;
+        parent.add(obj);
+        return obj;
+      };
+      const cyl = (parent, radius, length, mat, x = 0, y = 0, z = 0) =>
+        mesh(parent, new THREE.CylinderGeometry(radius, radius, length, 40), mat, x, y, z);
+      const alongX = (obj) => { obj.rotation.z = -Math.PI / 2; return obj; };
+      const torus = (parent, radius, tube, mat, x = 0, y = 0, z = 0) => {
+        const obj = mesh(parent, new THREE.TorusGeometry(radius, tube, 12, 48), mat, x, y, z);
+        obj.rotation.x = Math.PI / 2;
+        return obj;
+      };
+      const tube = (parent, points, radius, mat) => mesh(parent,
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 64, radius, 10, false), mat);
+      const parts = new Map();
+      const labels = $("labels");
+      let selected = null;
+      function part(parent, key, title, functionText, failureText, labelPoint) {
+        const node = group(parent);
+        node.userData.partKey = key;
+        const label = document.createElement("button");
+        label.type = "button"; label.className = "hotspot"; label.textContent = title;
+        label.hidden = true;
+        label.addEventListener("click", () => selectPart(key));
+        labels.append(label);
+        if (!key.startsWith("spring") || key === "spring0") {
+          const option = document.createElement("option"); option.value = key; option.textContent = title; $("part-select").append(option);
+        }
+        const anchor = new THREE.Object3D(); anchor.position.set(...labelPoint); node.add(anchor);
+        parts.set(key, { node, title, functionText, failureText, label, anchor });
+        return node;
+      }
+      function selectPart(key) {
+        if (selected) selected.node.traverse((obj) => { if (obj.isMesh && obj.material.emissive) obj.material.emissive.setHex(0); });
+        selected = parts.get(key);
+        $("part-select").value = key.startsWith("spring") ? "spring0" : key;
+        selected.node.traverse((obj) => { if (obj.isMesh && obj.material.emissive) obj.material.emissive.setHex(0x254d38); });
+        $("part-title").textContent = selected.title;
+        $("part-function").textContent = `功能：${selected.functionText}`;
+        $("part-failure").textContent = `設計與故障重點：${selected.failureText}`;
+      }
+
+      const shellBottom = group(scene);
+      const shellTop = group(scene);
+      const shell = part(shellBottom, "shell", "密封外殼", "封住冷媒與機油，降低洩漏並隔離運轉噪音。", "接管焊縫與電氣端子須保持氣密。", [-1.6, 1.2, 0]);
+      const shellWall = mesh(shell, new THREE.CylinderGeometry(2.6, 2.6, 2.8, 72, 1, true), shellMaterial, 0, 1.15, 0);
+      const bottomDome = mesh(shell, new THREE.SphereGeometry(2.6, 72, 28, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shellMaterial, 0, -.25, 0);
+      bottomDome.scale.y = .13;
+      const topDome = mesh(shellTop, new THREE.SphereGeometry(2.6, 72, 28, 0, Math.PI * 2, 0, Math.PI / 2), shellMaterial, 0, 2.55, 0);
+      topDome.scale.y = .2;
+      const seam = torus(shellBottom, 2.6, .045, dark, 0, 2.55, 0);
+      const shellMeshes = [shellWall, bottomDome, topDome, seam];
+      shellMeshes.forEach((obj) => { obj.castShadow = false; });
+      topDome.userData.partKey = "shell";
+      seam.userData.partKey = "shell";
+      const oilPart = part(scene, "oil", "冷凍機油池", "供應軸承與運動件潤滑，並協助散熱。", "油量、回油及冷媒與油的相容性影響可靠度。", [-.7, -.16, .6]);
+      const oilSurface = cyl(oilPart, 2.48, .12, oil, 0, -.16, 0);
+      const frame = group(scene);
+      mesh(frame, new THREE.BoxGeometry(2.05, .16, 1.55), dark, 0, .48, 0);
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI * 2 / 3 + .3;
+        const spring = part(scene, `spring${i}`, "避震彈簧", "彈性支撐機芯，減少振動向外殼傳遞。", "彈簧斷裂或疲勞可能造成異音及碰殼。", [Math.cos(a) * 1.1, .18, Math.sin(a) * 1.1]);
+        const points = [];
+        for (let j = 0; j <= 100; j++) {
+          const t = j / 100, angle = t * Math.PI * 2 * 5;
+          points.push(new THREE.Vector3(Math.cos(a) * 1.1 + .11 * Math.cos(angle), -.14 + t * .57, Math.sin(a) * 1.1 + .11 * Math.sin(angle)));
+        }
+        mesh(spring, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 120, .025, 8, false), steel);
+      }
+      const machine = group(scene);
+      const stator = part(machine, "stator", "定子與銅線圈", "定子繞組通電後產生旋轉磁場，驅動轉子。", "繞組過熱、絕緣劣化或啟動故障會影響運轉。", [-1.1, .94, .7]);
+      const statorShape = new THREE.Shape();
+      statorShape.absarc(0, 0, .83, 0, Math.PI * 2, false);
+      const bore = new THREE.Path();
+      bore.absarc(0, 0, .54, 0, Math.PI * 2, true);
+      statorShape.holes.push(bore);
+      const statorCore = mesh(stator, new THREE.ExtrudeGeometry(statorShape, { depth: .78, bevelEnabled: false, curveSegments: 48 }), dark, 0, .57, 0);
+      statorCore.rotation.x = -Math.PI / 2;
+      for (let y = .62; y <= 1.31; y += .055) torus(stator, .835, .012, steel, 0, y, 0);
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI * 2 / 12;
+        const coil = mesh(stator, new THREE.BoxGeometry(.19, .84, .19), copper, Math.cos(a) * .78, .96, Math.sin(a) * .78);
+        coil.rotation.y = -a;
+        torus(stator, .17, .042, copper, Math.cos(a) * .73, 1.37, Math.sin(a) * .73);
+      }
+      const moving = group(machine);
+      const rotor = part(moving, "rotor", "馬達轉子", "隨磁場旋轉，經曲軸把電能轉成機械運動。", "轉子偏心或軸承磨耗可能造成掃膛。", [.45, .95, .15]);
+      cyl(rotor, .48, .85, steel, 0, .96, 0);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI * 2 / 8;
+        mesh(rotor, new THREE.BoxGeometry(.055, .8, .055), brass, .45 * Math.cos(a), .96, .45 * Math.sin(a));
+      }
+      const crank = part(moving, "crank", "偏心曲軸", "把馬達的旋轉運動經偏心銷轉成活塞往復運動。", "供油不足會使軸頸與偏心銷磨損。", [0, 1.72, .2]);
+      cyl(crank, .16, 2.22, steel, 0, .79, 0);
+      cyl(crank, .34, .17, dark, 0, 1.86, 0);
+      const pin = cyl(crank, .12, .32, brass, .32, 2.06, 0);
+      const web = mesh(crank, new THREE.BoxGeometry(.46, .14, .2), steel, .16, 1.93, 0);
+      const oilBore = cyl(crank, .035, .24, dark, 0, -.18, 0);
+      const block = part(machine, "cylinder", "汽缸體", "導引活塞並形成氣體壓縮空間；透明壁僅為教學示意。", "氣缸磨損或刮傷會造成內洩及效率下降。", [1.32, 2.2, -.36]);
+      const sleeve = mesh(block, new THREE.CylinderGeometry(.42, .42, 1.1, 48, 1, true), glass, 1.42, 2.06, 0);
+      alongX(sleeve);
+      const sleeveRim = torus(block, .42, .035, steel, .89, 2.06, 0); sleeveRim.rotation.y = Math.PI / 2; sleeveRim.rotation.x = 0;
+      const sleeveRim2 = torus(block, .42, .035, steel, 1.95, 2.06, 0); sleeveRim2.rotation.y = Math.PI / 2; sleeveRim2.rotation.x = 0;
+      const cylinderSupport = mesh(block, new THREE.BoxGeometry(.85, .27, .88), dark, 1.38, 1.53, 0);
+      const pistonGroup = group(machine);
+      const piston = part(pistonGroup, "piston", "活塞", "在汽缸中往復，改變工作容積以吸入及壓縮冷媒。", "活塞與缸壁的間隙影響洩漏、摩擦及效率。", [0, .4, 0]);
+      const pistonBody = alongX(cyl(piston, .345, .38, whiteMetal));
+      for (const x of [.09, .16]) {
+        const ring = mesh(piston, new THREE.TorusGeometry(.35, .015, 8, 40), dark, x, 0, 0); ring.rotation.y = Math.PI / 2;
+      }
+      cyl(piston, .09, .82, brass);
+      const rod = part(machine, "rod", "連桿", "連接偏心曲柄銷和活塞銷，使活塞沿汽缸軸線往復。", "兩端軸承需有足夠潤滑，避免卡死與異音。", [.65, 2.25, .15]);
+      const rodBar = cyl(rod, .065, 1, steel);
+      const rodBig = torus(rod, .185, .05, steel);
+      const rodSmall = torus(rod, .13, .025, steel);
+      const plateGroup = group(machine);
+      const plate = part(plateGroup, "plate", "閥板", "支撐吸、排氣簧片並分隔汽缸與閥腔。", "閥板密封不良會降低壓縮效率。", [2.05, 2.4, .2]);
+      alongX(cyl(plate, .46, .07, steel, 2.01, 2.06, 0));
+      const suction = part(plateGroup, "suction", "吸氣閥片", "汽缸壓力低於吸氣側時開啟，讓低壓氣體流入。", "閥片疲勞、積碳或損傷會影響進氣。", [2.04, 2.28, .22]);
+      const inletHinge = group(suction, 1.96, 2.34, .18);
+      mesh(inletHinge, new THREE.BoxGeometry(.035, .22, .10), whiteMetal, 0, -.11, 0);
+      const discharge = part(plateGroup, "discharge", "排氣閥片", "缸內壓力超過排氣側時開啟，排出高壓氣體。", "閥片洩漏或斷裂可能使排氣溫度上升。", [2.05, 1.9, -.18]);
+      const outletHinge = group(discharge, 2.07, 2.01, -.18);
+      mesh(outletHinge, new THREE.BoxGeometry(.035, .22, .10), brass, 0, -.11, 0);
+      const headGroup = group(machine);
+      const head = part(headGroup, "head", "汽缸蓋與消音腔", "容納閥腔並引導壓縮氣體進入排氣消音路徑。", "閥腔與墊片必須耐熱、氣密並控制脈動噪音。", [2.3, 2.45, 0]);
+      alongX(cyl(head, .48, .36, dark, 2.23, 2.06, 0));
+      const muffler = part(headGroup, "muffler", "排氣蛇管", "以彈性彎管銜接排氣腔與外殼接頭，減輕振動傳遞。", "彎管需兼顧壓降、振動疲勞與高溫。", [1.65, 2.8, -.45]);
+      tube(muffler, [[2.35,2.1,0],[2.35,2.35,-.3],[2.1,2.58,-.55],[1.55,2.58,-.6],[1.4,2.45,-.85],[1.18,2.35,-2.32]], .055, copper);
+      const suctionPipe = part(scene, "suction-pipe", "低壓吸氣管", "將蒸發器回來的低溫低壓冷媒導入密封殼體。", "吸氣管過熱或洩漏會影響吸氣狀態與冷量。", [-1.75, 1.8, .1]);
+      tube(suctionPipe, [[-3.05,1.8,0],[-2.6,1.8,0],[-1.1,1.8,.1],[-.65,2.05,.5],[1.65,2.3,.52],[1.93,2.24,.19]], .065, copper);
+      const process = part(scene, "process", "工藝加液管", "供製造或維修時抽真空及加注冷媒。", "封口必須保持密封，操作應依設備與冷媒規範。", [-1.7,.45,-.6]);
+      tube(process, [[-2.95,.38,-.72],[-2.48,.38,-.72],[-1.9,.35,-.65]], .055, copper);
+      const outlet = part(scene, "outlet", "高壓排氣管", "將高溫高壓冷媒送往冷凝器。", "排氣端高溫，接頭須耐壓並避免管路疲勞。", [1.15, 2.3, -1.6]);
+      tube(outlet, [[1.18,2.35,-2.32],[1.2,2.35,-2.6],[1.2,2.35,-3.05]], .065, copper);
+      const gas = alongX(cyl(machine, .32, 1, material(0x46a9dc, .05, .25, { transparent: true, opacity: .38, depthWrite: false })));
+      const particleGroup = group(scene);
+      const blue = new THREE.MeshBasicMaterial({ color: 0x1689e5 });
+      const red = new THREE.MeshBasicMaterial({ color: 0xf13b27 });
+      const dotGeometry = new THREE.SphereGeometry(.055, 10, 8);
+      const blueCurve = new THREE.CatmullRomCurve3([[-3.05,1.8,0],[-2.6,1.8,0],[-1.1,1.8,.1],[-.65,2.05,.5],[1.65,2.3,.52],[1.93,2.24,.19]].map((p) => new THREE.Vector3(...p)));
+      const redCurve = new THREE.CatmullRomCurve3([[2.05,1.9,-.18],[2.35,2.1,0],[2.35,2.35,-.3],[2.1,2.58,-.55],[1.55,2.58,-.6],[1.4,2.45,-.85],[1.18,2.35,-2.32],[1.2,2.35,-3.05]].map((p) => new THREE.Vector3(...p)));
+      const blueDots = [], redDots = [], cylinderDots = [];
+      for (let i = 0; i < 12; i++) {
+        const b = new THREE.Mesh(dotGeometry, blue); const r = new THREE.Mesh(dotGeometry, red);
+        particleGroup.add(b, r); blueDots.push(b); redDots.push(r);
+      }
+      for (let i = 0; i < 5; i++) {
+        const dot = new THREE.Mesh(dotGeometry, blue);
+        machine.add(dot); cylinderDots.push(dot);
+      }
+
+      const radius = .32, rodLength = 1.22;
+      let theta = Math.PI / 2, rpm = 30, playing = true, exploded = 0, showFlow = true, showLabels = false;
+      let lastTime = 0, elapsed = 0, cameraGoal = null;
+      const phaseInfo = {
+        expansion: ["餘隙膨脹", "餘隙氣體膨脹", "活塞由上死點後退，餘隙中殘留的高壓氣體先膨脹；兩閥暫時關閉。"],
+        suction: ["吸氣", "低溫低壓", "活塞向下死點移動，缸內壓力降低；吸氣閥開啟，低壓冷媒進入汽缸。"],
+        compression: ["壓縮", "壓縮升溫中", "活塞向上死點移動，兩閥關閉；缸內容積縮小，冷媒壓力與溫度上升。"],
+        discharge: ["排氣", "高溫高壓", "活塞接近上死點，缸內壓力超過排氣壓力；排氣閥開啟，高溫冷媒排出。"],
+      };
+      function phaseFor(deg) {
+        if (deg < 40) return "expansion";
+        if (deg < 180) return "suction";
+        if (deg < 310) return "compression";
+        return "discharge";
+      }
+      function shellMode(value) {
+        for (const obj of shellMeshes) {
+          obj.material.clippingPlanes = value === "cutaway" ? [shellPlane] : [];
+          obj.material.transparent = value === "transparent";
+          obj.material.opacity = value === "transparent" ? .25 : 1;
+          obj.material.depthWrite = value !== "transparent";
+          obj.material.needsUpdate = true;
+        }
+        oilSurface.material.clippingPlanes = value === "cutaway" ? [shellPlane] : [];
+        oilSurface.material.needsUpdate = true;
+        viewport.dataset.shellMode = value;
+        viewport.dataset.shellOpacity = String(shellWall.material.opacity);
+        viewport.dataset.shellClipped = String(shellWall.material.clippingPlanes.length > 0);
+      }
+      shellMode("cutaway");
+      const presets = {
+        overall: { pos: [6.6,4.8,8.5], target: [.2,1.45,0] },
+        mechanism: { pos: [3.8,4.3,6.1], target: [.65,1.65,0] },
+        valves: { pos: [4.5,3.55,3.7], target: [1.9,2.05,0] },
+        top: { pos: [.3,9,.01], target: [.3,1.1,0] },
+      };
+      document.querySelectorAll("[data-camera]").forEach((button) => button.addEventListener("click", () => {
+        const preset = presets[button.dataset.camera];
+        cameraGoal = { pos: new THREE.Vector3(...preset.pos), target: new THREE.Vector3(...preset.target) };
+      }));
+      controls.addEventListener("start", () => { cameraGoal = null; });
+      $("shell-mode").addEventListener("change", (event) => shellMode(event.target.value));
+      function setPlaying(value) {
+        playing = value;
+        $("play").textContent = playing ? "暫停運轉" : "播放運轉";
+      }
+      $("play").addEventListener("click", () => { if (!exploded) setPlaying(!playing); });
+      $("explode").addEventListener("input", (event) => {
+        exploded = Number(event.target.value) / 100;
+        $("explode-value").textContent = `${event.target.value}%`;
+        if (exploded) setPlaying(false);
+        $("play").disabled = exploded > 0;
+      });
+      $("rpm").addEventListener("input", (event) => { rpm = Number(event.target.value); $("rpm-value").textContent = `${rpm} RPM`; });
+      $("flow").addEventListener("change", (event) => { showFlow = event.target.checked; });
+      $("show-labels").addEventListener("change", (event) => { showLabels = event.target.checked; });
+      $("part-select").addEventListener("change", (event) => { if (event.target.value) selectPart(event.target.value); });
+      document.querySelectorAll("button[data-phase]").forEach((button) => button.addEventListener("click", () => {
+        theta = ({ suction: 105, compression: 245, discharge: 335, expansion: 20 })[button.dataset.phase] * Math.PI / 180;
+        setPlaying(false);
+        updateModel();
+      }));
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let pointerStart = null;
+      renderer.domElement.addEventListener("pointerdown", (event) => { pointerStart = [event.clientX, event.clientY]; });
+      renderer.domElement.addEventListener("pointerup", (event) => {
+        if (!pointerStart || Math.hypot(event.clientX - pointerStart[0], event.clientY - pointerStart[1]) > 5) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
+        raycaster.setFromCamera(mouse, camera);
+        for (const hit of raycaster.intersectObjects(scene.children, true)) {
+          if (shellMeshes.includes(hit.object) && $("shell-mode").value === "cutaway" && shellPlane.distanceToPoint(hit.point) < 0) continue;
+          if ((shellMeshes.includes(hit.object) && $("shell-mode").value === "transparent") || hit.object === sleeve) continue;
+          let object = hit.object;
+          while (object && !object.userData.partKey) object = object.parent;
+          if (object) { selectPart(object.userData.partKey); break; }
+        }
+      });
+      const direction = new THREE.Vector3();
+      const axis = new THREE.Vector3(0, 1, 0);
+      const position = new THREE.Vector3();
+      function updateModel() {
+        const degrees = ((theta * 180 / Math.PI) % 360 + 360) % 360;
+        const phase = phaseFor(degrees);
+        const px = radius * Math.cos(theta) + Math.sqrt(rodLength * rodLength - radius * radius * Math.sin(theta) ** 2);
+        const pinX = radius * Math.cos(theta), pinZ = radius * Math.sin(theta);
+        const pistonTravel = (px - (rodLength - radius)) / (2 * radius);
+        crank.rotation.y = -theta;
+        rotor.rotation.y = -theta;
+        const separation = exploded * .5;
+        machine.position.y = exploded * .28;
+        shellTop.position.y = exploded * 1.25;
+        shellBottom.position.y = -exploded * .18;
+        stator.position.y = -exploded * .5;
+        moving.position.y = exploded * .24;
+        plateGroup.position.x = exploded * .48;
+        headGroup.position.x = exploded * 1.1;
+        pistonGroup.position.set(px, 2.06 + exploded * .24, separation);
+        rod.position.set(0, exploded * .24, separation);
+        const big = new THREE.Vector3(pinX, 2.06, pinZ);
+        const small = new THREE.Vector3(px, 2.06, 0);
+        rodBig.position.copy(big); rodSmall.position.copy(small);
+        rodBar.position.copy(big).add(small).multiplyScalar(.5);
+        direction.subVectors(small, big);
+        rodBar.scale.y = direction.length();
+        rodBar.quaternion.setFromUnitVectors(axis, direction.normalize());
+        inletHinge.rotation.z = phase === "suction" ? -.18 : 0;
+        outletHinge.rotation.z = phase === "discharge" ? .18 : 0;
+        const pistonFace = px + .19;
+        const gasLength = Math.max(.02, 1.97 - pistonFace);
+        gas.position.set((pistonFace + 1.97) / 2, 2.06, 0);
+        gas.scale.y = gasLength;
+        gas.visible = showFlow && exploded === 0;
+        const warmth = phase === "discharge" ? 1 : phase === "compression" ? (degrees - 180) / 130 : phase === "expansion" ? 1 - degrees / 40 : 0;
+        gas.material.color.setRGB(.15 + .85 * warmth, .62 - .37 * warmth, .9 - .75 * warmth);
+        $("angle").textContent = `${degrees.toFixed(1)}°`;
+        $("position").textContent = `${(pistonTravel * 100).toFixed(1)}%`;
+        $("valves").textContent = `${phase === "suction" ? "開" : "關"} / ${phase === "discharge" ? "開" : "關"}`;
+        $("gas-state").textContent = phaseInfo[phase][1];
+        $("phase-description").textContent = `${phaseInfo[phase][0]}：${phaseInfo[phase][2]}`;
+        viewport.dataset.angle = degrees.toFixed(6);
+        viewport.dataset.phase = phase;
+        viewport.dataset.pistonX = px.toFixed(9);
+        viewport.dataset.pinX = pinX.toFixed(9);
+        viewport.dataset.pinZ = pinZ.toFixed(9);
+        document.querySelectorAll("button[data-phase]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.phase === phase)));
+        particleGroup.visible = showFlow && exploded === 0;
+        viewport.dataset.flowVisible = String(particleGroup.visible);
+        blueDots.forEach((dot, i) => { dot.position.copy(blueCurve.getPointAt((elapsed * .16 + i / blueDots.length) % 1)); });
+        cylinderDots.forEach((dot, i) => {
+          dot.visible = showFlow && exploded === 0 && phase === "suction";
+          dot.position.set(1.95 - ((elapsed * .35 + i / cylinderDots.length) % 1) * gasLength, 2.06 + .1 * Math.sin(i * 2), .1 * Math.cos(i * 2));
+        });
+        redDots.forEach((dot, i) => { dot.position.copy(redCurve.getPointAt((elapsed * .2 + i / redDots.length) % 1)); dot.visible = phase === "discharge"; });
+      }
+      function resize() {
+        const width = viewport.clientWidth, height = viewport.clientHeight;
+        if (!width || !height) return;
+        camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height, false);
+      }
+      new ResizeObserver(resize).observe(viewport);
+      window.addEventListener("resize", resize);
+      resize();
+      status.hidden = true;
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = lastTime ? Math.min((now - lastTime) / 1000, .25) : 0;
+        lastTime = now;
+        if (playing) { theta = (theta + dt * rpm * Math.PI * 2 / 60) % (Math.PI * 2); elapsed += dt; }
+        if (cameraGoal) {
+          const factor = 1 - Math.exp(-5 * dt);
+          camera.position.lerp(cameraGoal.pos, factor);
+          controls.target.lerp(cameraGoal.target, factor);
+          if (camera.position.distanceTo(cameraGoal.pos) < .01 && controls.target.distanceTo(cameraGoal.target) < .01) cameraGoal = null;
+        }
+        updateModel();
+        controls.update();
+        scene.updateMatrixWorld();
+        viewport.dataset.cameraPosition = camera.position.toArray().join(",");
+        pin.getWorldPosition(position);
+        viewport.dataset.crankPinWorld = `${position.x},${position.y},${position.z}`;
+        rodBig.getWorldPosition(position);
+        viewport.dataset.rodBigWorld = `${position.x},${position.y},${position.z}`;
+        rodSmall.getWorldPosition(position);
+        viewport.dataset.rodSmallWorld = `${position.x},${position.y},${position.z}`;
+        pistonGroup.getWorldPosition(position);
+        viewport.dataset.pistonPinWorld = `${position.x},${position.y},${position.z}`;
+        const labelBounds = [];
+        for (const [key, item] of parts) {
+          item.anchor.getWorldPosition(position).project(camera);
+          const x = (position.x * .5 + .5) * viewport.clientWidth;
+          const y = (-position.y * .5 + .5) * viewport.clientHeight;
+          const width = item.title.length * 13 + 20;
+          const bounds = { left: x - width / 2, right: x + width / 2, top: y - 15, bottom: y + 15 };
+          const overlap = labelBounds.some((other) => bounds.left < other.right && bounds.right > other.left && bounds.top < other.bottom && bounds.bottom > other.top);
+          const visible = showLabels && key !== "spring1" && key !== "spring2" && !overlap && position.z > -1 && position.z < 1 && Math.abs(position.x) < 1 && Math.abs(position.y) < 1;
+          item.label.hidden = !visible;
+          if (visible) { item.label.style.left = `${x}px`; item.label.style.top = `${y}px`; labelBounds.push(bounds); }
+        }
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>

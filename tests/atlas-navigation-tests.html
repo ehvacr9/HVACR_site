@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>3D 圖鑑導覽測試</title></head>
+<body>
+  <h1>3D 圖鑑導覽測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    const paths = [
+      "index.html", "3d-atlas.html", "about.html", "founder.html", "references.html",
+      "columns.html", "ahu.html", "ahu-project-case.html", "chiller.html", "glycol.html",
+      "mau.html", "vrf.html", "low-flow-chiller.html", "jet-fan-parking-ventilation.html",
+      "magnetic-bearing-chiller.html", "direct-to-chip-liquid-cooling.html",
+      "selected-reading.html", "vrf-data-center-heat-recovery.html",
+      "data-center-cooling-towers-thermal-storage.html", "domestic-refrigerator-history.html",
+      "data-center-external-airflow-cfd.html", "data-center-thermal-guidelines-air-cooled.html",
+      "dcoptest-data-center-cooling.html", "exam-years.html", "exam-paper.html",
+      "exam-year-112.html", "exam-year-113.html", "exam-year-114.html", "exam-year-archive.html",
+      "tools.html", "unit-converter.html", "water-refrigerant.html", "humid-air.html",
+      "refrigeration-cycle.html", "fan-laws.html", "pump-power.html", "moody-chart.html",
+      "fin-efficiency.html", "pipe-loss.html", "duct-pressure.html",
+    ];
+    try {
+      const parser = new DOMParser();
+      for (const path of paths) {
+        const response = await fetch(`../${path}`);
+        if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+        const doc = parser.parseFromString(await response.text(), "text/html");
+        const nav = doc.querySelector("nav[aria-label='主選單']");
+        const expected = [
+          [path === "index.html" ? "#top" : "index.html", "首頁"],
+          ["about.html", "關於我們"],
+          ["exam-years.html", "技師考題"],
+          ["selected-reading.html", "文章選讀"],
+          ["3d-atlas.html", "3D互動圖鑑"],
+          ["tools.html", "計算工具"],
+        ];
+        const links = Array.from(nav?.querySelectorAll("a") ?? []);
+        if (links.length !== expected.length || links.some((link, index) =>
+          link.getAttribute("href") !== expected[index][0] || link.textContent.trim() !== expected[index][1])) {
+          throw new Error(`${path}: incorrect main navigation links or order`);
+        }
+        if (path === "index.html"
+          && (doc.querySelector('main a[href="columns.html"]') || doc.querySelector("#columns-link-title"))) {
+          throw new Error("Homepage still contains the technical columns entry");
+        }
+      }
+      output.textContent = `PASS: ${paths.length} pages`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
