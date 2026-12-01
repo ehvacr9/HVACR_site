@@ -125,7 +125,7 @@
           <div class="stage">
             <div id="viewport" aria-label="家用冰箱冷凍循環 3D 模型"></div>
             <div class="stage-key">冷凍室：−18 °C（設定例）<br>冷藏室：4 °C（設定例）<br><span id="boundary-labels" hidden>冷凝區邊界示意：x = 1 → x = 0</span></div>
-            <div id="air-key" class="air-key">藍色：箱內空氣循環<br>橙色：周圍空氣受熱上升</div>
+            <div id="air-key" class="air-key">藍色：冷凍室循環<br>青綠色：冷藏室循環</div>
             <div id="hover-label" hidden></div>
             <div id="model-labels" class="model-labels" aria-label="模型元件標籤"></div>
             <div class="stage-tools"><button type="button" id="reset-camera">重置視角</button><button type="button" id="enlarge">放大檢視</button></div>
@@ -145,9 +145,10 @@
             <summary>圖例與模型限制（理想化、非實測）</summary>
             <p>箭頭表示冷媒流動順序，不代表管路尺寸或實際配置。</p>
             <p><span class="swatch" style="background:#0088ff"></span>移動圓點：冷媒流向；顏色區分循環區段，非精確溫度、壓力或相態。</p>
-            <p><span class="swatch" style="background:#0085bb"></span>藍色虛線與箭頭：箱內空氣循環；<span class="swatch" style="background:#d97632"></span>橙色虛線與箭頭：周圍空氣受熱上升，皆非實際風道。熱量傳遞方向另以文字說明。</p>
+            <p><span class="swatch" style="background:#0085bb"></span>藍色：冷凍室循環；<span class="swatch" style="background:#008d78"></span>青綠色：冷藏室循環。箭頭僅示意流向，不表示實際流速或風量；風道配置依機型而異。</p>
             <p><span class="swatch" style="background:#1d8d71"></span>綠色框線：選取元件；黃色環：冷凝區邊界示意。</p>
-            <p>本模型為理想化教學示意，非特定產品的精確拆解圖，也不按實際比例繪製。冷媒溫度、壓力、相態與變化位置取決於冷媒及工況，顏色並非實測。蒸發器、冷凝器與風道配置依產品設計而異；冰箱溫度僅為設定範例。</p>
+            <p>本模型為教學示意，部分構造經簡化；實際冰箱的元件配置與風道設計依產品而異。管徑與尺寸非實測，冷媒粒子為辨識而放大；壓縮機內部及運動為簡化示意。冷媒溫度、壓力及相態取決於工況，顏色並非實測；冰箱溫度僅為設定範例。</p>
+            <p>原理參考：<a href="https://en.wikipedia.org/wiki/Vapor-compression_refrigeration" target="_blank" rel="noopener noreferrer">蒸氣壓縮式冷凍循環</a>、<a href="https://en.wikipedia.org/wiki/Reciprocating_compressor" target="_blank" rel="noopener noreferrer">往復式壓縮機</a>；產品類型參考：<a href="https://www.embraco.com/en/" target="_blank" rel="noopener noreferrer">Embraco 冷凍壓縮機</a>。模型為獨立繪製的概念示意，非依特定機型拆解。</p>
           </details>
         </div>
         <aside class="panel" aria-label="互動控制面板">
@@ -168,7 +169,7 @@
           <details id="display-settings"><summary>顯示設定</summary>
           <fieldset><legend>觀察方式</legend>
             <label for="cabinet-mode">箱體狀態</label>
-            <select id="cabinet-mode"><option value="solid">實體外殼</option><option value="transparent" selected>半透明透視</option><option value="cutaway">剖面</option></select>
+            <select id="cabinet-mode"><option value="solid">外觀</option><option value="cutaway" selected>剖面</option></select>
             <label><input id="flow" type="checkbox" checked> 顯示冷媒粒子流</label>
             <label><input id="air" type="checkbox" checked> 顯示空氣對流</label>
             <label><input id="show-labels" type="checkbox" checked> 顯示模型元件標籤</label>
@@ -188,11 +189,10 @@
             </div>
             <p id="phase-description" class="note"></p>
             <p class="note">階段與角度為理想化示意；閥片開閉及時序受壓差與設備設計影響。單步會暫停，可於「顯示設定」恢復播放。</p>
-            <p class="note">剖面中可辨識馬達、活塞、氣缸及吸／排氣閥片；爆炸拆解為局部示意。</p>
+            <p class="note">剖面構造與運動為簡化示意；爆炸拆解僅分離外殼上蓋，並在拆解時暫停。</p>
           </fieldset>
           <fieldset id="condenser-controls" hidden><legend>冷凝器</legend>
-            <label for="condenser-type">冷凝器形式</label>
-            <select id="condenser-type"><option value="wire">背部絲管式</option><option value="fin">底部翅片風冷式</option></select>
+            <p class="note">本機採背部外露絲管式；實際配置依產品設計而異。</p>
             <label><input id="boundaries" type="checkbox" checked> 顯示飽和區域示意標示（x=1 / x=0）</label>
           </fieldset>
           <fieldset id="evaporator-controls" hidden><legend>除霜系統</legend>
@@ -292,6 +292,7 @@
       const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, metalness: .45, roughness: .35, ...options });
       const steel = mat(0xa6b6bd), copper = mat(0xb7673f), dark = mat(0x36464e), aluminum = mat(0xc8d7dc);
       const glass = mat(0xbadce8, { transparent: true, opacity: .23, depthWrite: false });
+      const doorMat = mat(0xe4e9e9, { metalness: .12, roughness: .65 });
       const shellMat = mat(0xe4e9e9, { side: THREE.DoubleSide });
       const compressorShell = mat(0x34434a, { side: THREE.DoubleSide });
       const oil = mat(0xcc8d2f, { transparent: true, opacity: .55 });
@@ -304,59 +305,90 @@
       const tube = (parent, curve, radius, material, segments = 100) => mesh(parent, new THREE.TubeGeometry(curve, segments, radius, 6, false), material);
       const cabinet = group(scene);
       const panels = [
-        box(cabinet, .13, 4.3, 1.8, shellMat, -1.28, 2.25, 0),
-        box(cabinet, .13, 4.3, 1.8, shellMat, 1.28, 2.25, 0),
+        box(cabinet, .13, 3.35, 1.8, shellMat, -1.28, 2.68, 0),
+        box(cabinet, .13, 3.35, 1.8, shellMat, 1.28, 2.68, 0),
+        box(cabinet, .13, .87, 1.8, shellMat, -1.28, .60, 0),
+        box(cabinet, .13, .87, 1.8, shellMat, 1.28, .60, 0),
+        box(cabinet, 2.45, .78, .08, shellMat, 0, .61, .85),
         box(cabinet, 2.7, .14, 1.8, shellMat, 0, 4.36, 0),
-        box(cabinet, 2.7, .14, 1.8, shellMat, 0, .14, 0),
-        box(cabinet, 2.7, 4.3, .12, shellMat, 0, 2.25, -.9),
+        box(cabinet, 2.7, .14, 1.8, shellMat, 0, 1.03, 0),
+        box(cabinet, 2.7, 3.35, .12, shellMat, 0, 2.68, -.9),
       ];
-      const doors = [box(cabinet, 2.48, 1.25, .1, glass, 0, 3.68, .93), box(cabinet, 2.48, 2.6, .1, glass, 0, 1.72, .93)];
-      box(scene, 2.4, .09, 1.7, aluminum, 0, 3, 0);
-      for (const y of [1.15, 1.85, 2.55]) box(scene, 2.35, .04, 1.6, glass, 0, y, 0);
-      const comp = group(scene, -1.75, .48, .1);
-      const compBody = cylinder(comp, .52, .9, compressorShell);
-      const compTop = cylinder(comp, .5, .08, compressorShell, 0, .48, 0);
-      cylinder(comp, .48, .1, oil, 0, -.38, 0);
-      const motor = cylinder(comp, .28, .4, steel, 0, -.03, 0);
-      const rotor = cylinder(comp, .16, .44, copper, 0, -.03, 0);
-      const crank = group(comp, 0, .31, 0);
-      cylinder(crank, .07, .42, steel, 0, -.12, 0);
-      cylinder(crank, .075, .14, copper, .11, .13, 0);
-      const piston = cylinder(comp, .13, .22, aluminum); piston.rotation.z = Math.PI / 2;
-      const rod = cylinder(comp, .035, 1, steel);
-      const block = cylinder(comp, .17, .55, glass, .68, .44, 0); block.rotation.z = Math.PI / 2;
+      const doors = [box(cabinet, 2.48, 1.25, .12, doorMat, 0, 3.68, .93), box(cabinet, 2.48, 1.91, .12, doorMat, 0, 2.02, .93)];
+      const handles = [[3.68,.7],[2.02,1.2]].map(([y, h]) => box(cabinet, .04, h, .07, dark, -1.05, y, 1.02));
+      box(scene, 2.45, .08, .7, dark, 0, .12, -.53);
+      box(scene, 2.5, .12, .12, dark, 0, .22, .82);
+      box(scene, 2.4, .09, 1.35, aluminum, 0, 3, .175);
+      for (const y of [1.4, 2, 2.6]) box(scene, 1.70, .04, 1.5, glass, 0, y, .05);
+      const liner = mat(0xe4e9e9, { metalness: .04, roughness: .8, side: THREE.DoubleSide });
+      const interior = group(scene);
+      box(interior, .025, 3.2, 1.52, liner, -1.19, 2.68, -.07);
+      box(interior, .025, 3.2, 1.52, liner, 1.19, 2.68, -.07);
+      box(interior, 2.3, .025, 1.52, liner, 0, 1.13, -.07);
+      const ductMat = mat(0xb9cbd0, { metalness: .05, roughness: .8 });
+      const duct = group(interior);
+      for (const x of [-1.02, 1.02]) {
+        box(duct, .025, 1.85, .28, ductMat, x, 2.05, -.68);
+        box(duct, .025, 1.85, .28, ductMat, x + (x < 0 ? .20 : -.20), 2.05, -.68);
+      }
+      for (const y of [2.72, 1.22]) {
+        for (const x of [-.92, .92]) box(duct, .17, .03, .14, dark, x, y, -.49);
+      }
+      box(interior, 1.8, .06, .48, ductMat, 0, 3.14, -.65);
+      box(interior, 2.15, .06, .46, ductMat, 0, 4.27, -.67);
+      const drainPan = group(scene);
+      box(drainPan, .75, .035, .48, dark, .55, .22, -.48);
+      box(drainPan, .75, .07, .025, dark, .55, .26, -.25);
+      const comp = group(scene, -.52, .57, -.52);
+      const compBody = mesh(comp, new THREE.CylinderGeometry(.44, .44, .54, 32, 1, true), compressorShell);
+      const compTop = mesh(comp, new THREE.SphereGeometry(.44, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), compressorShell, 0, .27, 0);
+      compTop.scale.y = .42;
+      const compBottom = mesh(comp, new THREE.SphereGeometry(.44, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), compressorShell, 0, -.27, 0);
+      compBottom.scale.y = .42;
+      for (const x of [-.35,.35]) box(comp, .22, .06, .34, dark, x, -.36, 0);
+      cylinder(comp, .36, .055, oil, 0, -.30, 0);
+      const motor = mesh(comp, new THREE.CylinderGeometry(.27, .27, .32, 32, 1, true), steel, 0, -.065, 0);
+      const statorRing = mesh(comp, new THREE.RingGeometry(.145, .27, 32), steel, 0, .096, 0); statorRing.rotation.x = -Math.PI / 2;
+      const rotor = cylinder(comp, .14, .32, dark, 0, -.065, 0);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        const winding = mesh(comp, new THREE.TorusGeometry(.045, .012, 8, 16), copper, .205 * Math.cos(a), .10, .205 * Math.sin(a));
+        winding.rotation.x = Math.PI / 2;
+      }
+      const crank = group(comp, 0, 0, 0);
+      cylinder(crank, .045, .48, steel, 0, -.015, 0);
+      cylinder(crank, .035, .08, copper, .055, .225, 0);
+      const piston = cylinder(comp, .072, .12, aluminum); piston.rotation.z = Math.PI / 2;
+      const rod = cylinder(comp, .016, 1, steel);
+      const block = cylinder(comp, .1, .30, glass, .22, .225, 0); block.rotation.z = Math.PI / 2;
+      const valvePlate = cylinder(comp, .095, .025, dark, .38, .225, 0); valvePlate.rotation.z = Math.PI / 2;
       const gasMaterial = mat(0x0088ff, { transparent: true, opacity: .48, depthWrite: false });
-      const gas = cylinder(comp, .1, 1, gasMaterial); gas.rotation.z = -Math.PI / 2;
+      const gas = cylinder(comp, .065, 1, gasMaterial); gas.rotation.z = -Math.PI / 2;
       const gasBlue = new THREE.Color(0x0088ff), gasPurple = new THREE.Color(0x913de3), gasRed = new THREE.Color(0xff2a2a);
-      const suctionValve = box(comp, .025, .09, .12, steel, .98, .5, .06);
-      const dischargeValve = box(comp, .025, .09, .12, copper, .98, .39, -.06);
+      const suctionValve = box(comp, .012, .045, .05, steel, .395, .25, .035);
+      const dischargeValve = box(comp, .012, .045, .05, copper, .395, .20, -.035);
       for (let i = 0; i < 3; i++) {
         const a = i * Math.PI * 2 / 3;
         const spring = [];
-        for (let j = 0; j <= 32; j++) spring.push([Math.cos(a) * .32 + .045 * Math.cos(j * Math.PI / 4), -.48 + j * .006, Math.sin(a) * .32 + .045 * Math.sin(j * Math.PI / 4)]);
-        tube(comp, makeCurve(spring), .012, steel, 50);
+        for (let j = 0; j <= 32; j++) spring.push([Math.cos(a) * .31 + .025 * Math.cos(j * Math.PI / 4), -.28 + j * .0035, Math.sin(a) * .31 + .025 * Math.sin(j * Math.PI / 4)]);
+        tube(comp, makeCurve(spring), .009, steel, 50);
       }
       const condenser = group(scene);
       const wireCondenser = group(condenser);
-      const finCondenser = group(condenser); finCondenser.visible = false;
       const coilPoints = [];
       for (let i = 0; i < 8; i++) { const y = 3.9 - i * .38; coilPoints.push([i % 2 ? 1.05 : -1.05, y, -1.06], [i % 2 ? -1.05 : 1.05, y, -1.06]); }
       const coilCurve = makeCurve(coilPoints);
       tube(wireCondenser, coilCurve, .035, copper, 180);
       for (let i = 0; i < 19; i++) box(wireCondenser, .012, 2.85, .025, dark, -1.04 + i * .115, 2.57, -1.09);
-      for (let i = 0; i < 13; i++) box(finCondenser, .025, .55, .65, aluminum, -.62 + i * .1, .42, -1.15);
-      const bottomCoil = makeCurve([[-.7,.3,-1.15],[.65,.3,-1.15],[.65,.42,-1.15],[-.65,.42,-1.15],[-.65,.54,-1.15],[.7,.54,-1.15]]);
-      tube(finCondenser, bottomCoil, .035, copper);
-      const fan = group(finCondenser, .92, .42, -1.15);
-      for (let i = 0; i < 4; i++) { const blade = box(fan, .28, .08, .02, dark, 0, 0, 0); blade.rotation.z = i * Math.PI / 4; }
-      const cap = group(scene, 1.65, .65, .1);
+      for (const x of [-.9,.9]) for (const y of [1.3,3.8]) box(wireCondenser, .10, .09, .12, dark, x, y, -1.01);
+      const cap = group(scene, .45, .43, -1.08);
       const drierMaterial = copper.clone();
-      const drier = cylinder(cap, .13, .65, drierMaterial); drier.rotation.z = Math.PI / 2;
+      const drier = cylinder(cap, .07, .32, drierMaterial); drier.rotation.z = Math.PI / 2;
       drier.userData.component = "drier";
-      for (let i = 0; i < 18; i++) mesh(cap, new THREE.SphereGeometry(.025, 6, 4), aluminum, -.2 + (i % 6) * .07, -.05 + Math.floor(i / 6) * .05, .025);
+      for (let i = 0; i < 18; i++) mesh(cap, new THREE.SphereGeometry(.012, 6, 4), aluminum, -.1 + (i % 6) * .04, -.025 + Math.floor(i / 6) * .025, .015);
       const capPoints = [];
-      for (let i = 0; i <= 150; i++) { const t = i / 150; capPoints.push([.36 + t * .6, .12 * Math.cos(t * Math.PI * 12), .12 * Math.sin(t * Math.PI * 12)]); }
-      const capCurve = makeCurve(capPoints); const capTube = tube(cap, capCurve, .018, copper, 160);
+      for (let i = 0; i <= 150; i++) { const t = i / 150; capPoints.push([.16 + t * .30, .055 * Math.sin(t * Math.PI * 12), .055 * (1 - Math.cos(t * Math.PI * 12))]); }
+      const capCurve = makeCurve(capPoints); const capTube = tube(cap, capCurve, .004, copper, 160);
       capTube.userData.component = "capillary";
       const evap = group(scene);
       const evapPoints = [];
@@ -369,26 +401,34 @@
       const frost = box(evap, 1.55, .65, .025, frostMat, 0, 3.57, -.52);
       const evapFan = group(evap, 0, 4.13, -.65);
       for (let i = 0; i < 4; i++) { const blade = box(evapFan, .34, .065, .02, steel, 0, 0, 0); blade.rotation.z = i * Math.PI / 4; }
+      const fanShroud = mesh(evap, new THREE.TorusGeometry(.23, .025, 8, 24), dark, 0, 4.13, -.65);
+      box(evap, .06, .16, .08, dark, 0, 3.98, -.65);
       const arrows = group(scene);
       const airflowPaths = [
-        { curve: new THREE.CatmullRomCurve3(points([[-.8,1,.62],[-.8,2.65,.62],[0,2.8,.62],[.8,2.65,.62],[.8,1,.62],[0,.85,.62]]), true), color: 0x0085bb, count: 4 },
-        { curve: new THREE.CatmullRomCurve3(points([[-.75,3.2,.62],[-.75,4.12,.62],[0,4.2,.62],[.75,4.12,.62],[.75,3.2,.62],[0,3.12,.62]]), true), color: 0x0085bb, count: 3 },
-        { curve: makeCurve([[1.48,.65,-1.05],[1.6,1.55,-1.05],[1.55,2.5,-1.05],[1.72,3.5,-1.05],[1.65,4.3,-1.05]]), color: 0xd97632, count: 3 },
+        { parent: arrows, curve: new THREE.CatmullRomCurve3(points([[0,4.13,-.65],[-.55,4.10,-.3],[-.85,3.85,.35],[-.8,3.35,.35],[-.5,3.25,-.35],[-.3,3.25,-.68],[0,3.35,-.68],[0,3.75,-.68]]), true, "centripetal"), color: 0x0085bb, count: 4 },
+        { parent: arrows, curve: new THREE.CatmullRomCurve3(points([[0,4.13,-.65],[.55,4.15,-.68],[.92,3.6,-.68],[.92,3.05,-.68],[.92,2.75,-.68],[.98,2.7,-.35],[.98,2.2,.3],[.98,1.4,.3],[.8,1.25,.25],[0,1.25,.25],[-.8,1.25,.25],[-.98,1.35,-.3],[-.92,1.45,-.68],[-.92,2.4,-.68],[-.92,3.05,-.68],[-.8,3.25,-.68],[0,3.4,-.68],[0,3.75,-.68]]), true, "centripetal"), color: 0x008d78, count: 5 },
       ];
+      const airSamples = airflowPaths.flatMap(({ curve }) => curve.getPoints(2000));
+      const dividerCrossings = airSamples.filter((point) => point.y >= 2.93 && point.y <= 3.07);
+      viewport.dataset.airDividerSamples = String(dividerCrossings.length);
+      viewport.dataset.airDividerClearance = Math.min(...dividerCrossings.map((point) => -.5 - point.z)).toFixed(5);
+      viewport.dataset.airShelfIntersections = String(airSamples.filter((point) =>
+        [1.4, 2, 2.6].some((y) => Math.abs(point.y - y) < .04 && Math.abs(point.x) < .85 && point.z > -.7 && point.z < .8)
+      ).length);
       const airHeadGeometry = new THREE.ConeGeometry(.075, .2, 12);
       const airMarkers = [];
-      for (const { curve, color, count } of airflowPaths) {
+      for (const { parent, curve, color, count } of airflowPaths) {
         const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(100)),
           new THREE.LineDashedMaterial({ color, dashSize: .11, gapSize: .07, transparent: true, opacity: .8 }));
-        path.computeLineDistances(); arrows.add(path);
+        path.computeLineDistances(); parent.add(path);
         const material = new THREE.MeshBasicMaterial({ color });
         for (let i = 0; i < count; i++) {
           const head = new THREE.Mesh(airHeadGeometry, material);
-          arrows.add(head); airMarkers.push({ head, curve, offset: i / count });
+          parent.add(head); airMarkers.push({ head, curve, offset: i / count });
         }
       }
       const boundaryRings = [];
-      for (const [node, curve] of [[wireCondenser, coilCurve], [finCondenser, bottomCoil]]) {
+      for (const [node, curve] of [[wireCondenser, coilCurve]]) {
         for (const t of [.33, .72]) {
           const ring = mesh(node, new THREE.TorusGeometry(.065, .012, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf6d16e }));
           ring.position.copy(curve.getPointAt(t));
@@ -397,31 +437,24 @@
         }
       }
       const connection = (list) => makeCurve(list);
-      const capGlobal = capPoints.map(([x,y,z]) => [x + 1.65, y + .65, z + .1]);
+      const capGlobal = capPoints.map(([x,y,z]) => [x + cap.position.x, y + cap.position.y, z + cap.position.z]);
+      const dischargeStart = [-.78,.76,-.8];
+      const suctionEnd = [-.32,.76,-.82];
       const condenserPaths = {
-        wire: {
-          inlet: connection([[-1.75,.85,.1],[-1.75,1,-1.06],coilPoints[0]]),
+          inlet: connection([dischargeStart,[-.85,.76,-1.17],[-1.18,1,-1.17],[-1.18,3.9,-1.17],coilPoints[0]]),
           coil: coilCurve,
-          outlet: connection([coilPoints[coilPoints.length-1],[1.45,1.05,-.8],[1.32,.65,.1]]),
-        },
-        fin: {
-          inlet: connection([[-1.75,.85,.1],[-1.35,.3,-1.15],[-.7,.3,-1.15]]),
-          coil: bottomCoil,
-          outlet: connection([[.7,.54,-1.15],[1.3,.54,-.8],[1.32,.65,.1]]),
-        },
+          outlet: connection([coilPoints[coilPoints.length-1],[-1.14,1.03,-1.17],[-1.1,.43,-1.17],[.29,.43,-1.08]]),
       };
-      for (const [type, paths] of Object.entries(condenserPaths)) {
-        const node = type === "wire" ? wireCondenser : finCondenser;
-        tube(node, paths.inlet, .028, copper);
-        tube(node, paths.outlet, .028, copper);
-      }
-      const filterPath = connection([[1.32,.65,.1], [1.65,.65,.1], capGlobal[0]]);
+      tube(wireCondenser, condenserPaths.inlet, .018, copper);
+      tube(wireCondenser, condenserPaths.outlet, .018, copper);
+      const filterPath = connection([[.29,.43,-1.08], [.45,.43,-1.08], capGlobal[0]]);
       const capillaryPath = makeCurve(capGlobal);
-      const evapIn = connection([capGlobal[capGlobal.length-1],[2.75,2,-.68],evapPoints[0]]);
-      const suctionPath = connection([evapPoints[evapPoints.length-1],[-1.45,3.4,.2],[-1.75,.65,.1],[-1.75,.85,.1]]);
-      tube(scene, evapIn, .025, copper); tube(scene, suctionPath, .03, copper);
+      const evapIn = connection([capGlobal[capGlobal.length-1],[1.16,.85,-1.13],[1.16,4.08,-1.13],[-.82,4.08,-1.13],evapPoints[0]]);
+      const suctionPath = connection([evapPoints[evapPoints.length-1],[1.12,3.22,-.95],[1.12,1.1,-1.05],[.15,.85,-1.05],suctionEnd]);
+      tube(scene, evapIn, .004, copper); tube(scene, suctionPath, .025, copper);
+      tube(scene, makeCurve([[-.45,.8,-.25],[-.35,.88,-.2],[-.22,.88,-.2]]), .022, copper);
       function currentFlowPaths() {
-        const c = condenserPaths[$("condenser-type").value];
+        const c = condenserPaths;
         return [
           [c.inlet, 0xff2a2a, 0xff2a2a], [c.coil, 0xff2a2a, 0x0055cc],
           [c.outlet, 0x0055cc, 0x0055cc], [filterPath, 0x0055cc, 0x0055cc],
@@ -430,16 +463,21 @@
         ];
       }
       const flowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const flow = new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 6), flowMat, 72);
+      const flow = new THREE.InstancedMesh(new THREE.SphereGeometry(.022, 8, 6), flowMat, 72);
       scene.add(flow);
       const dummy = new THREE.Object3D(), color = new THREE.Color();
       const nextColor = new THREE.Color();
       let flowPaths = currentFlowPaths();
+      function updateFlowDiagnostics() {
+        const gaps = flowPaths.slice(0, -1).map(([curve], index) => curve.getPointAt(1).distanceTo(flowPaths[index + 1][0].getPointAt(0)));
+        viewport.dataset.flowMaxGap = Math.max(...gaps).toFixed(8);
+      }
+      updateFlowDiagnostics();
       const componentData = {
-        compressor: { title: "全密封往復式壓縮機", description: "吸入低壓冷媒蒸氣並壓縮，馬達提供所需功。", detail: "剖切外殼觀察活塞、氣缸、閥片及馬達；運動與閥片皆為示意。", relation: "蒸發器 → 壓縮機 → 冷凝器", question: "為什麼壓縮機需要潤滑？", answer: "機油減少運動件摩擦與磨損，並協助散熱。", energy: "馬達輸入功 → 冷媒", target: [-1.7,.55,.1], offset: [2,1.4,3] },
-        condenser: { title: "冷凝器", description: "高壓冷媒向周圍散熱並凝結。", detail: "觀察背部蛇形盤管；可切換為底部風冷形式。", relation: "壓縮機 → 冷凝器 → 乾燥過濾器", question: "冷凝器為什麼需要散熱？", answer: "冷媒排出熱量後，才能由氣態逐漸凝結為液態。", energy: "冷媒 → 環境空氣", target: [0,2.6,-1], offset: [3,1,4] },
-        drier: { title: "乾燥過濾器", description: "乾燥劑吸附水分，濾網協助攔截雜質。", detail: "觀察銅色圓筒；深入可看到示意乾燥劑。", relation: "冷凝器 → 乾燥過濾器 → 毛細管", question: "水分為何需要移除？", answer: "水分可能影響冷媒系統可靠度，並在低溫處造成堵塞。", energy: "過濾與吸附，非節流元件", target: [1.65,.65,.1], offset: [2,1,3] },
-        capillary: { title: "毛細管", description: "細長管路限制流量並使冷媒降壓，部分液體可能閃發。", detail: "觀察乾燥過濾器後方的細螺旋管；此處與乾燥過濾器共用局部場景。", relation: "乾燥過濾器 → 毛細管 → 蒸發器", question: "毛細管與乾燥過濾器有何不同？", answer: "前者主要節流降壓，後者主要吸濕與過濾。", energy: "節流降壓；近似無外部熱交換", target: [2.28,.65,.1], offset: [2,1,3] },
+        compressor: { title: "全密封往復式壓縮機", description: "吸入低壓冷媒蒸氣並壓縮，馬達提供所需功。", detail: "位於底部後方；剖面中的構造與運動為簡化示意。", relation: "蒸發器 → 壓縮機 → 冷凝器", question: "為什麼壓縮機需要潤滑？", answer: "機油減少運動件摩擦與磨損，並協助散熱。", energy: "馬達輸入功 → 冷媒", target: [-.52,.57,-.52], offset: [1.6,1.05,2.4] },
+        condenser: { title: "冷凝器", description: "高壓冷媒向周圍散熱並凝結。", detail: "觀察箱體背部的外露式盤管；實際形式依機型而異。", relation: "壓縮機 → 冷凝器 → 乾燥過濾器", question: "冷凝器為什麼需要散熱？", answer: "冷媒排出熱量後，才能由氣態逐漸凝結為液態。", energy: "冷媒 → 環境空氣", target: [0,2.6,-1.06], offset: [2,1,-5.4] },
+        drier: { title: "乾燥過濾器", description: "乾燥劑吸附水分，濾網協助攔截雜質。", detail: "觀察底部後方銅色圓筒；內部顆粒為示意。", relation: "冷凝器 → 乾燥過濾器 → 毛細管", question: "水分為何需要移除？", answer: "水分可能影響冷媒系統可靠度，並在低溫處造成堵塞。", energy: "過濾與吸附，非節流元件", target: [.45,.43,-1.08], offset: [1, .7, -2] },
+        capillary: { title: "毛細管", description: "細長管路限制流量並使冷媒降壓，部分液體可能閃發。", detail: "底部細管接往蒸發器；管徑與走向為非實測的簡化配置。", relation: "乾燥過濾器 → 毛細管 → 蒸發器", question: "毛細管與乾燥過濾器有何不同？", answer: "前者主要節流降壓，後者主要吸濕與過濾。", energy: "節流降壓；近似無外部熱交換", target: [.76,.43,-1.08], offset: [1,.7,-2] },
         evaporator: { title: "蒸發器與除霜系統", description: "低壓冷媒吸熱，風扇協助循環箱內空氣。", detail: "觀察上方盤管、風扇及底部除霜加熱器。", relation: "毛細管 → 蒸發器 → 壓縮機", question: "為何需要除霜？", answer: "積霜會影響空氣通過翅片，除霜可恢復通風。", energy: "箱內空氣 → 冷媒", target: [0,3.55,-.65], offset: [2,1,3] },
       };
       for (const [key, node] of Object.entries({ compressor: comp, condenser, capillary: cap, evaporator: evap })) node.userData.component = key;
@@ -448,10 +486,11 @@
       const selectedHighlight = new THREE.BoxHelper(comp, 0x1d8d71); selectedHighlight.visible = false; scene.add(selectedHighlight);
       const selectedObjects = { compressor: comp, condenser: wireCondenser, drier, capillary: capTube, evaporator: evap };
       const labelSpecs = [
-        ["壓縮機", "compressor", [-1.75, .9, .1]], ["冷凝器", "condenser", [0, 2.6, -1.06]],
-        ["乾燥過濾器", "drier", [1.65, .65, .1]], ["毛細管", "capillary", [2.3, .65, .1]],
+        ["壓縮機", "compressor", [-.52, .9, -.52]], ["冷凝器", "condenser", [0, 2.6, -1.06]],
+        ["乾燥過濾器", "drier", [.45, .43, -1.08]], ["毛細管", "capillary", [.76, .43, -1.08]],
         ["蒸發器", "evaporator", [0, 3.55, -.68]], ["蒸發器風扇", "evaporator", [0, 4.13, -.65]],
         ["除霜加熱器", "evaporator", [0, 3.05, -.68]],
+        ["曲軸", "compressor", crank], ["連桿", "compressor", rod],
         ["活塞", "compressor", piston], ["氣缸", "compressor", block],
         ["吸氣閥片", "compressor", suctionValve], ["排氣閥片", "compressor", dischargeValve],
         ["馬達", "compressor", motor],
@@ -464,16 +503,19 @@
           position: Array.isArray(position) ? new THREE.Vector3(...position) : new THREE.Vector3() };
       });
       let level = 0, selected = null, visible = true, theta = Math.PI / 2, time = 0, defrosting = false, frostLevel = 1, goal = null;
-      const clipping = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
       function setCabinet() {
         const mode = $("cabinet-mode").value;
-        shellMat.transparent = mode === "transparent"; shellMat.opacity = mode === "transparent" ? .2 : 1;
-        shellMat.depthWrite = mode !== "transparent"; shellMat.clippingPlanes = mode === "cutaway" ? [clipping] : [];
+        shellMat.transparent = false; shellMat.opacity = 1;
+        shellMat.depthWrite = true; shellMat.clippingPlanes = [];
         shellMat.needsUpdate = true;
-        doors.forEach((door) => { door.visible = mode !== "cutaway"; });
+        doorMat.transparent = false; doorMat.opacity = 1;
+        doorMat.depthWrite = true; doorMat.needsUpdate = true;
+        interior.visible = mode === "cutaway";
+        panels[4].visible = mode !== "cutaway";
+        [...doors, ...handles].forEach((door) => { door.visible = mode !== "cutaway"; });
         viewport.dataset.cabinetMode = mode;
         viewport.dataset.cabinetOpacity = String(shellMat.opacity);
-        viewport.dataset.cabinetClipped = String(shellMat.clippingPlanes.length > 0);
+        viewport.dataset.cabinetClipped = String(mode === "cutaway");
       }
       function updateCrumbs() {
         const crumbs = $("crumbs"); crumbs.replaceChildren();
@@ -488,8 +530,7 @@
         controls.enableDamping = damping;
         const data = selected && componentData[selected];
         const target = new THREE.Vector3(...(data ? data.target : [0,2.2,0]));
-        if (selected === "condenser" && $("condenser-type").value === "fin") target.set(0, .45, -1.15);
-        const offset = new THREE.Vector3(...(data ? data.offset : [6,2.3,9]));
+        const offset = new THREE.Vector3(...(data ? data.offset : [3,2,10]));
         if (level === 2) offset.multiplyScalar(.65);
         if (reduceMotion.matches) { camera.position.copy(target.clone().add(offset)); controls.target.copy(target); controls.update(); goal = null; }
         else goal = { position: target.clone().add(offset), target };
@@ -500,12 +541,12 @@
           if (Number($("explode").value)) { $("explode").value = "0"; $("explode").dispatchEvent(new Event("input")); }
         }
         selected = key === "system" ? null : key; level = selected ? (deep ? 2 : 1) : 0;
+        updateAirVisibility();
         const data = selected && componentData[selected];
         viewport.dataset.selected = selected || "system";
         viewport.dataset.view = deep ? "interior" : selected ? "component" : "system";
         $("part-title").textContent = data ? data.title : "冰箱冷凍循環";
-        const detail = selected === "condenser" && $("condenser-type").value === "fin"
-          ? "觀察底部翅片與風扇；可切換為背部絲管式。" : data && data.detail;
+        const detail = data && data.detail;
         $("part-description").textContent = data ? `${data.description} ${detail}` : "冰箱透過冷媒循環將箱內熱量移往周圍環境。點選元件或下方導覽列查看各部分。";
         $("part-relation").textContent = data ? `與循環的關係：${data.relation}` : "";
         $("part-faq").hidden = !data; $("part-faq").open = false;
@@ -534,8 +575,9 @@
         }
         for (const name of ["compressor","condenser","evaporator"]) $(`${name}-controls`).hidden = selected !== name || (name === "compressor" && !deep);
         resetCamera();
-        if (selected) { shellMat.transparent = true; shellMat.opacity = .12; shellMat.depthWrite = false; shellMat.clippingPlanes = []; shellMat.needsUpdate = true; doors.forEach(d => { d.visible = false; }); }
+        if (selected) { shellMat.transparent = true; shellMat.opacity = .12; shellMat.depthWrite = false; shellMat.clippingPlanes = []; shellMat.needsUpdate = true; interior.visible = selected === "evaporator"; [...doors, ...handles].forEach(d => { d.visible = false; }); }
         else setCabinet();
+        updateAirVisibility();
         updateCrumbs();
       }
       controls.addEventListener("start", () => { goal = null; });
@@ -586,30 +628,24 @@
       $("guide-prev").addEventListener("click", () => { if (guideIndex > 0) { guideIndex--; showGuideStep(); } });
       $("guide-next").addEventListener("click", () => { if (guideIndex < guideSteps.length - 1) { guideIndex++; showGuideStep(); } });
       $("guide-end").addEventListener("click", () => { $("guide").hidden = true; $("guide-start").hidden = false; focus("system"); $("guide-start").focus(); });
-      $("cabinet-mode").addEventListener("change", () => { if (!selected) setCabinet(); });
+      $("cabinet-mode").addEventListener("change", () => { if (!selected) { setCabinet(); updateAirVisibility(); } });
       $("flow").addEventListener("change", () => { flow.visible = $("flow").checked; });
       function updateAirVisibility() {
-        arrows.visible = $("air").checked && !defrosting;
+        arrows.visible = $("air").checked && !defrosting && (selected === "evaporator" || (!selected && $("cabinet-mode").value === "cutaway"));
         $("air-key").hidden = !arrows.visible;
         viewport.dataset.airVisible = String(arrows.visible);
       }
       $("air").addEventListener("change", updateAirVisibility);
       $("compressor-cut").addEventListener("change", () => {
-        compressorShell.clippingPlanes = $("compressor-cut").checked ? [new THREE.Plane(new THREE.Vector3(0,0,-1), .1)] : [];
+        compressorShell.clippingPlanes = $("compressor-cut").checked ? [new THREE.Plane(new THREE.Vector3(0,0,-1), comp.position.z)] : [];
         compressorShell.needsUpdate = true;
       });
       $("explode").addEventListener("input", () => {
         const v = Number($("explode").value) / 100;
         $("explode-value").textContent = `${$("explode").value}%`;
-        compTop.position.y = .48 + v * .6; motor.position.y = -.03 + v * .15; rotor.position.y = -.03 + v * .15;
+        compTop.position.y = .27 + v * .6;
       });
       document.querySelectorAll("[data-phase]").forEach(button => button.addEventListener("click", () => { theta = Number(button.dataset.phase) * Math.PI / 180; $("speed").value = "0"; updateMechanism(); }));
-      $("condenser-type").addEventListener("change", () => {
-        wireCondenser.visible = $("condenser-type").value === "wire"; finCondenser.visible = !wireCondenser.visible;
-        selectedObjects.condenser = wireCondenser.visible ? wireCondenser : finCondenser;
-        flowPaths = currentFlowPaths();
-        if (selected === "condenser") focus("condenser", level === 2);
-      });
       $("boundaries").addEventListener("change", () => {
         const visible = selected === "condenser" && $("boundaries").checked;
         $("boundary-labels").hidden = !visible;
@@ -652,12 +688,12 @@
       renderer.domElement.addEventListener("pointerleave", () => { highlight.visible = false; $("hover-label").hidden = true; });
       renderer.domElement.addEventListener("pointerup", e => { if (down && Math.hypot(e.clientX-down[0], e.clientY-down[1]) < 5) { const object = hit(e); if (object) focus(object.userData.component); } down = null; });
       function updateMechanism() {
-        const r = .11, length = .42;
+        const r = .055, length = .20;
         const x = r * Math.cos(theta) + Math.sqrt(length * length - r * r * Math.sin(theta) ** 2);
         const px = r * Math.cos(theta), pz = r * Math.sin(theta);
         crank.rotation.y = -theta; rotor.rotation.y = -theta;
-        piston.position.set(x,.44,0);
-        const start = new THREE.Vector3(px,.44,pz), end = new THREE.Vector3(x,.44,0), delta = end.clone().sub(start);
+        piston.position.set(x,.225,0);
+        const start = new THREE.Vector3(px,.225,pz), end = new THREE.Vector3(x,.225,0), delta = end.clone().sub(start);
         rod.position.copy(start).add(end).multiplyScalar(.5); rod.scale.y = delta.length(); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), delta.normalize());
         const degrees = ((theta * 180 / Math.PI) % 360 + 360) % 360;
         const phase = degrees < 40 ? "餘隙膨脹" : degrees < 180 ? "吸氣" : degrees < 310 ? "壓縮" : "排氣";
@@ -668,8 +704,8 @@
           const buttonPhase = sample < 40 ? "餘隙膨脹" : sample < 180 ? "吸氣" : sample < 310 ? "壓縮" : "排氣";
           button.setAttribute("aria-pressed", String(buttonPhase === phase));
         });
-        const gasStart = x + .11, gasEnd = .95;
-        gas.position.set((gasStart + gasEnd) / 2, .44, 0);
+        const gasStart = x + .06, gasEnd = .365;
+        gas.position.set((gasStart + gasEnd) / 2, .225, 0);
         gas.scale.y = Math.max(.02, gasEnd - gasStart);
         const heat = degrees >= 180 && degrees < 310 ? (degrees - 180) / 130 : degrees >= 310 || degrees < 40 ? 1 : 0;
         gasMaterial.color.copy(heat < .5 ? gasBlue : gasPurple).lerp(heat < .5 ? gasPurple : gasRed, heat < .5 ? heat * 2 : (heat - .5) * 2);
@@ -677,6 +713,9 @@
         dischargeValve.rotation.z = phase === "排氣" ? -.2 : 0;
         $("stroke-state").textContent = `${degrees.toFixed(0)}° / ${defrosting ? "除霜中，壓縮機停止" : phase}`;
         viewport.dataset.angle = degrees.toFixed(6); viewport.dataset.pistonX = x.toFixed(9);
+        viewport.dataset.rodLength = rod.scale.y.toFixed(9);
+        viewport.dataset.suctionValve = phase === "吸氣" ? "open" : "closed";
+        viewport.dataset.dischargeValve = phase === "排氣" ? "open" : "closed";
       }
       function resize() {
         const w = viewport.clientWidth, h = viewport.clientHeight;
@@ -700,7 +739,7 @@
           flow.setColorAt(i, color.setHex(startColor).lerp(nextColor.setHex(endColor), fraction));
         }
         flow.instanceMatrix.needsUpdate = true; if (flow.instanceColor) flow.instanceColor.needsUpdate = true;
-        if (!defrosting) { evapFan.rotation.z += dt * speed * 3; fan.rotation.z += dt * speed * 3; }
+        if (!defrosting) { evapFan.rotation.z += dt * speed * 3; }
         frostLevel = Math.max(0, Math.min(1, frostLevel + dt * (defrosting ? -.18 : .01 * speed)));
         frostMat.opacity = .65 * frostLevel; frost.visible = frostLevel > .01;
         viewport.dataset.frost = frostLevel.toFixed(5);
@@ -729,9 +768,9 @@
             });
           for (const label of labelNodes) {
             const pos = label.object ? label.object.getWorldPosition(new THREE.Vector3()) : label.position.clone();
-            if (label.key === "condenser" && $("condenser-type").value === "fin") pos.set(0, .45, -1.15);
             pos.project(camera);
             const shown = (!label.object || (selected === "compressor" && $("compressor-cut").checked))
+              && !(label.key === "evaporator" && !selected && $("cabinet-mode").value === "solid")
               && pos.z >= -1 && pos.z <= 1 && Math.abs(pos.x) < .95 && Math.abs(pos.y) < .9;
             label.button.hidden = !shown;
             if (shown) {
