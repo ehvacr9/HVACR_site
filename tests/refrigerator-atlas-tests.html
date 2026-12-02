@@ -87,7 +87,7 @@
         && Number($("#viewport").dataset.flowTimeSpacing) > 0
         && $("#viewport").dataset.airParticleCount === "80" && $("#viewport").dataset.airPathCount === "3",
         "冷媒球鍊依流動時間等距排列，空氣使用短拖尾粒子");
-      assert(doc.querySelector(".stage-hint").textContent.includes("半透明"), "冷媒管路顯示方式有清楚註明");
+      assert(!doc.querySelector(".stage-hint, .legend-box"), "已移除圖面下方操作說明與圖例");
       $("#flow").click();
       assert($("#flow").getAttribute("aria-checked") === "false" && $("#flow").textContent.includes("關")
         && $("#viewport").dataset.flowVisible === "false" && $("#flow-legend").hidden, "冷媒流動與圖例可關閉");
@@ -180,7 +180,7 @@
       $("#sidebar-toggle").click();
       assert($("#sidebar-toggle").getAttribute("aria-expanded") === "true"
         && $("#controls-toggle").getAttribute("aria-expanded") === "false", "手機版資訊展開時收合控制");
-      assert(!doc.querySelector(".legend-box").open && !$("#back")
+      assert(!$("#back")
         && $('[data-cycle="system"]').getAttribute("aria-pressed") === "true", "整機初始介面與設定收合");
       assert(doc.querySelectorAll(".panel h2").length === 1 && $("#part-description").textContent.length > 10
         && !$("#phase-controls"), "整機顯示介紹且不顯示壓縮機階段控制");
@@ -330,18 +330,38 @@
           && $("#viewport").dataset.airVisible === (mode === "solid" ? "false" : "true"), `${mode} 箱體模式`);
       }
       $('[data-cycle="compressor"]').click();
+      $("#cabinet-transparent").click();
+      $('[data-cycle="system"]').click();
+      assert($("#cabinet-transparent").getAttribute("aria-checked") === "false"
+        && $("#cabinet-transparent .state-text").textContent === "關"
+        && $("#viewport").dataset.cabinetMode === "solid" && Number($("#viewport").dataset.cabinetOpacity) === 1,
+        "元件視圖關閉透視後回到整機，開關與箱體保持關閉");
+      $('[data-cycle="drier"]').click();
+      $("#cabinet-transparent").click();
+      $('[data-cycle="system"]').click();
+      assert($("#cabinet-transparent").getAttribute("aria-checked") === "true"
+        && $("#cabinet-transparent .state-text").textContent === "開"
+        && $("#viewport").dataset.cabinetMode === "transparent" && Number($("#viewport").dataset.cabinetOpacity) === .18,
+        "元件視圖開啟透視後回到整機，開關與箱體保持開啟");
+      $('[data-cycle="compressor"]').click();
       assert(!$("#compressor-controls") && !$("#stroke-telemetry")
         && $("#viewport").dataset.airVisible === "false", "壓縮機外觀不顯示內部控制及無關氣流");
       $('[data-cycle="drier"]').click();
       assert(Number($("#viewport").dataset.emphasizedOpacity) === .72 && Number($("#viewport").dataset.contextMaxOpacity) <= .18,
         "乾燥過濾器與其他銅製管路的共用材質不互相影響");
+      $("#cabinet-transparent").click();
+      assert(Number($("#viewport").dataset.emphasizedOpacity) === 1 && Number($("#viewport").dataset.contextMaxOpacity) <= .18,
+        "選取乾燥過濾器時關閉透視會恢復元件不透明材質，背景仍淡化");
+      $("#cabinet-transparent").click();
+      assert(Number($("#viewport").dataset.emphasizedOpacity) === .72,
+        "選取乾燥過濾器時重新開啟透視會恢復半透明");
       $('[data-cycle="capillary"]').click();
       assert(Number($("#viewport").dataset.emphasizedOpacity) === .72 && Number($("#viewport").dataset.drierOpacity) === .18,
         "切換至毛細管會還原前一個元件並淡化乾燥過濾器");
       $('[data-cycle="compressor"]').click();
       $("#cabinet-transparent").click();
       assert($("#viewport").dataset.selected === "compressor" && $("#viewport").dataset.cabinetMode === "solid"
-        && Number($("#viewport").dataset.cabinetOpacity) === .07 && Number($("#viewport").dataset.emphasizedOpacity) === .72
+        && Number($("#viewport").dataset.cabinetOpacity) === .07 && Number($("#viewport").dataset.emphasizedOpacity) === .55
         && Number($("#viewport").dataset.contextMaxOpacity) <= .18, "選取時即使關閉透視仍凸顯元件並淡化背景");
       $("#reset-camera").click();
       assert($("#viewport").dataset.selectionDimmed === "false" && Number($("#viewport").dataset.cabinetOpacity) === 1
@@ -357,7 +377,7 @@
         && $("#viewport").dataset.view === "interior", "壓縮機內部零件可由樹狀清單選取");
       $("#cabinet-transparent").click();
       assert(Number($("#viewport").dataset.compressorOpacity) === .1 && $("#viewport").dataset.compressorSection === "true"
-        && Number($("#viewport").dataset.emphasizedOpacity) === .72, "內部視圖關閉透視時顯示剖面");
+        && Number($("#viewport").dataset.emphasizedOpacity) === 1, "內部視圖關閉透視時顯示不透明零件與剖面");
       $("#cabinet-transparent").click();
       assert(Number($("#viewport").dataset.compressorOpacity) === .1 && $("#viewport").dataset.compressorSection === "true"
         && Number($("#viewport").dataset.emphasizedOpacity) === .72, "內部視圖開啟透視時顯示剖面");
@@ -442,9 +462,13 @@
         assert(controlsRect.left >= stageRect.left && controlsRect.right <= stageRect.right
           && controlsRect.bottom <= stageRect.bottom
           && [...stageControls.querySelectorAll("button")].filter((button) => button.getClientRects().length).every((button) => {
+            button.scrollIntoView({ block: "nearest", inline: "nearest" });
             const rect = button.getBoundingClientRect();
-            return rect.width > 0 && rect.height > 0 && rect.right <= controlsRect.right && rect.bottom <= controlsRect.bottom;
-          }), `${width}px 模型控制開關完整顯示`);
+            const visible = stageControls.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && rect.right <= visible.right + 1
+              && rect.top >= visible.top - 1 && rect.bottom <= visible.bottom + 1;
+          }), `${width}px 模型控制開關可完整捲動顯示`);
+        stageControls.scrollTop = 0;
       }
       const loaded = new Promise((resolve) => { frame.onload = resolve; });
       frame.contentWindow.location.reload();
