@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>灰箱自動校準文章測試</title></head>
+<body>
+  <h1>灰箱自動校準文章測試</h1>
+  <pre id="results" role="status">Running...</pre>
+  <script type="module">
+    const output = document.querySelector("#results");
+    let checks = 0;
+    const assert = (condition, message) => {
+      checks++;
+      if (!condition) throw new Error(message);
+    };
+    let frame;
+    try {
+      const path = "commercial-hvacr-gray-box-auto-calibration.html";
+      const [indexResponse, articleResponse] = await Promise.all([
+        fetch("../selected-reading.html", { cache: "no-store" }),
+        fetch(`../${path}`, { cache: "no-store" }),
+      ]);
+      assert(indexResponse.ok && articleResponse.ok, "文章與清單可載入");
+      const parser = new DOMParser();
+      const index = parser.parseFromString(await indexResponse.text(), "text/html");
+      const article = parser.parseFromString(await articleResponse.text(), "text/html");
+      const card = index.querySelector(`a[href="${path}"]`);
+      const citation = 'Kim, H., Sumiyoshi, D., and Choi, Y., 2021, "Development of a Gray-box Modeling Method for HVAC&R Systems in Commercial Buildings with an Automatic Calibration Process," Proceedings of the 17th IBPSA Conference, Bruges, Belgium, Sept. 1–3, pp. 1625–1632. https://doi.org/10.26868/25222708.2021.30466.';
+      const source = article.querySelector(".article-source");
+      assert(card?.querySelector("h2")?.textContent === article.querySelector("h1")?.textContent
+        && article.querySelectorAll("h1").length === 1, "清單與文章標題一致");
+      assert(source?.textContent.trim() === citation
+        && card.querySelector('p[lang="en"]')?.textContent.trim() === citation
+        && source.querySelector("em")?.textContent === "Proceedings of the 17th IBPSA Conference"
+        && source.querySelector('a[href="https://doi.org/10.26868/25222708.2021.30466"]'),
+        "頁首與清單採相同 ASME 會議論文格式及完整 DOI");
+      assert(article.querySelector(".source-block")?.nextElementSibling?.tagName === "H1"
+        && !article.querySelector(".category, #asme-citation") && !card.querySelector(".card-kicker"),
+        "不新增分類小標或文末引用範例");
+      assert(article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+        && article.querySelector('.breadcrumb [aria-current="page"]')?.textContent === article.querySelector("h1").textContent,
+        "導覽與麵包屑正確返回文章選讀");
+      assert(["Hyemi Kim", "Sumiyoshi Daisuke", "Youngjin Choi"].every((author) =>
+        article.querySelector(".article-byline")?.textContent.includes(author)), "保留三位作者");
+      assert(article.querySelectorAll("main figure").length === 9
+        && article.querySelectorAll("main img.equation").length === 4
+        && article.querySelectorAll("main img").length === 13
+        && article.querySelectorAll("main table").length === 4
+        && article.querySelectorAll(".article-references[lang='en'] li").length === 18,
+        "保留八張技術圖、表2圖片、四張公式圖、四個表格與18項參考文獻");
+      assert(article.querySelector("details.translation-note summary")?.textContent.includes("表 2")
+        && [...article.querySelectorAll(".translation-note")].some((note) =>
+          note.textContent.includes("摘要將這兩項結果的歸屬寫反")), "保留虛擬碼對照及結果差異譯註");
+      assert([...article.querySelectorAll('main a[href^="#"]')].every((link) =>
+        article.getElementById(link.getAttribute("href").slice(1))), "內文錨點均有效");
+      frame = document.createElement("iframe");
+      frame.title = "Gray-box calibration article";
+      frame.style.cssText = "width:375px;height:800px;border:0";
+      frame.src = `../${path}`;
+      await new Promise((resolve, reject) => {
+        frame.onload = resolve;
+        frame.onerror = reject;
+        document.body.append(frame);
+      });
+      const doc = frame.contentDocument;
+      const images = [...doc.querySelectorAll("main img")];
+      await Promise.all(images.map((image) => {
+        image.loading = "eager";
+        return image.decode();
+      }));
+      assert(images.every((image) => image.naturalWidth > 0), "全部圖片與公式正常解碼");
+      for (const width of [320, 375, 768, 1440]) {
+        frame.style.width = `${width}px`;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
+          && images.every((image) => image.getBoundingClientRect().width <= doc.querySelector("main").clientWidth),
+          `${width}px 文章及圖片不溢出`);
+      }
+      const translation = doc.querySelector("details.translation-note");
+      translation.open = true;
+      frame.style.width = "320px";
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, "手機展開虛擬碼對照不溢出");
+      assert([...doc.querySelectorAll(".table-scroll")].every((table) =>
+        table.tabIndex === 0 && table.getAttribute("aria-label"))
+        && doc.querySelector(".scroll-top-button")?.getAttribute("aria-label") === "捲動到最上方",
+        "表格支援鍵盤操作並提供具名稱的回頂端按鈕");
+      output.textContent = `PASS: ${checks} checks`;
+    } catch (error) {
+      output.textContent = `FAIL: ${error.message}`;
+      throw error;
+    } finally {
+      frame?.remove();
+    }
+  </script>
+</body>
+</html>
