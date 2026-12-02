@@ -41,7 +41,7 @@
           && card.querySelector('p[lang="en"]')?.textContent.trim() === article.querySelector(".article-source")?.textContent.trim(),
           "移除分類與文末範例，清單及文章引用一致");
         const entries = index.querySelectorAll('section[aria-label="文章選讀"] .column-card');
-        assert(entries.length === 9, "清單保留九篇文章");
+        assert(entries.length === 10, "清單保留既有文章並收錄新文章");
         for (const entry of entries) {
           const response = await fetch(`../${entry.getAttribute("href")}`, { cache: "no-store" });
           assert(response.ok, "文章頁面可載入");

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 280">
+  <rect width="420" height="280" rx="12" fill="#f1f6f2"/>
+  <circle cx="210" cy="135" r="104" fill="#e1eee7"/>
+  <path d="M92 207h236" fill="none" stroke="#709487" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="139" cy="101" r="26" fill="#f8d7b6"/>
+  <path d="M112 98c0-22 12-36 28-36 17 0 29 14 29 31-12 0-23-4-31-13-5 9-14 15-26 18Z" fill="#385a52"/>
+  <path d="M95 194c2-35 18-56 44-56s42 21 44 56" fill="#7fae98"/>
+  <circle cx="281" cy="101" r="26" fill="#eac29e"/>
+  <path d="M253 97c0-20 11-35 28-35 17 0 29 14 29 35-11-3-21-9-29-17-7 8-16 14-28 17Z" fill="#385a52"/>
+  <path d="M237 194c2-35 18-56 44-56s42 21 44 56" fill="#aac8a6"/>
+  <path d="M169 166c17-7 29-5 41 4 12-9 24-11 41-4v42c-17-6-29-4-41 5-12-9-24-11-41-5Z" fill="#fffefa" stroke="#497b69" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M210 170v43m-31-33c9-2 16-1 22 2m18 0c6-3 13-4 22-2m-62 11c9-2 16-1 22 2m18 0c6-3 13-4 22-2" fill="none" stroke="#93b3a5" stroke-width="2" stroke-linecap="round"/>
+  <path d="M196 49h32a14 14 0 0 1 14 14v4a14 14 0 0 1-14 14h-6l-9 8v-8h-17a14 14 0 0 1-14-14v-4a14 14 0 0 1 14-14Z" fill="#fffefa" stroke="#709487" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="200" cy="65" r="3" fill="#709487"/><circle cx="212" cy="65" r="3" fill="#709487"/><circle cx="224" cy="65" r="3" fill="#709487"/>
+</svg>

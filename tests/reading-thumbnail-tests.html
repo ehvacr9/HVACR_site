@@ -37,6 +37,7 @@
         "Educational notice matches the requested text");
       const cards = Array.from(doc.querySelectorAll(".column-card"));
       const expected = [
+        ["how-to-choose-the-wrong-mentor.html", "research-mentor.svg"],
         ["commercial-hvacr-gray-box-auto-calibration.html", "hvacr-gray-box-calibration.jpg"],
         ["heat-pump-manufacturer-data-calibration.html", "heat-pump-calibration.jpg"],
         ["eurovent-data-centre-cooling-guidebook.html", "eurovent-data-centre-cooling.jpg"],
@@ -57,6 +58,22 @@
       await Promise.all(images.map((image) => image.decode()));
       assert(images.every((image) => image.naturalWidth > 0 && image.naturalHeight > 0),
         "All thumbnails load and decode");
+      const articleResponse = await fetch("../how-to-choose-the-wrong-mentor.html", { cache: "no-store" });
+      assert(articleResponse.ok, "New article loads");
+      const article = new DOMParser().parseFromString(await articleResponse.text(), "text/html");
+      assert(cards[0].querySelector("h2").textContent === article.querySelector("article h1").textContent
+        && cards[0].querySelector('p[lang="en"]').textContent === article.querySelector(".article-source").textContent
+        && article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+        && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+        && article.querySelector('article a[href="https://doi.org/10.1038/s41568-026-01010-1"]'),
+        "New card, citation, article source and return navigation agree");
+      const articleHeader = article.querySelector("article .article-header");
+      assert(articleHeader && articleHeader.children.length === 3
+        && articleHeader.children[0].classList.contains("source-block")
+        && articleHeader.children[1].tagName === "H1"
+        && articleHeader.children[2].classList.contains("article-byline")
+        && articleHeader.querySelector(".article-byline").textContent === "Itai Yanai",
+        "Article source, title and author follow the shared reading layout");
       for (const width of [1024, 375, 320]) {
         frame.style.width = `${width}px`;
         await new Promise((resolve) => setTimeout(resolve, 50));
