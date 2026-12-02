@@ -328,8 +328,8 @@
               </div>
             </div>
             <div class="stage-tools">
-              <button type="button" id="circuit-zoom-out" aria-label="縮小電路圖" title="縮小電路圖" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="M7 10h6m2 5 5 5"></path></svg></button>
-              <button type="button" id="circuit-zoom-in" aria-label="放大電路圖" title="放大電路圖" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="M7 10h6m-3-3v6m5 5 5 5"></path></svg></button>
+              <button type="button" id="stage-zoom-out" aria-label="縮小模型" title="縮小模型"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="M7 10h6m2 5 5 5"></path></svg></button>
+              <button type="button" id="stage-zoom-in" aria-label="放大模型" title="放大模型"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="M7 10h6m-3-3v6m5 5 5 5"></path></svg></button>
               <button type="button" id="reset-camera" aria-label="重置視角" title="重置視角"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
               <button type="button" id="enlarge" aria-label="全螢幕" title="全螢幕">
                 <svg id="fullscreen-enter-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9 4 4M4 8V4h4M15 9l5-5m-4 0h4v4M9 15l-5 5m0-4v4h4m7-5 5 5m-4 0h4v-4"></path></svg>
@@ -1066,8 +1066,11 @@
           else circuitExitTimer = setTimeout(restoreDiagrams, 1200);
         }
         $("viewport").setAttribute("aria-hidden", String(circuit));
-        $("circuit-zoom-in").hidden = !circuit;
-        $("circuit-zoom-out").hidden = !circuit;
+        for (const [id, action] of [["stage-zoom-in", "放大"], ["stage-zoom-out", "縮小"]]) {
+          const label = `${action}${circuit ? "電路圖" : "模型"}`;
+          $(id).setAttribute("aria-label", label);
+          $(id).title = label;
+        }
         diagramSurface.toggleAttribute("tabindex", circuit);
         if (circuit) {
           diagramSurface.setAttribute("tabindex", "0");
@@ -1083,8 +1086,12 @@
         if (engine) engine.setVisible(!circuit && !$("viewer").hidden);
       });
     }
-    $("circuit-zoom-in").addEventListener("click", () => zoomCircuit(circuitZoom * 1.25));
-    $("circuit-zoom-out").addEventListener("click", () => zoomCircuit(circuitZoom / 1.25));
+    for (const [id, factor] of [["stage-zoom-in", 1.25], ["stage-zoom-out", 1 / 1.25]]) {
+      $(id).addEventListener("click", () => {
+        if (stage.dataset.stageView === "circuit") zoomCircuit(circuitZoom * factor);
+        else if (engine) engine.zoom(1 / factor);
+      });
+    }
     $("reset-camera").addEventListener("click", () => {
       if (stage.dataset.stageView === "circuit") {
         circuitOffset = { x: 0, y: 0 };
@@ -1685,6 +1692,21 @@
             startTime: performance.now(), duration: 900 };
         }
       }
+      function zoomCamera(factor) {
+        if (goal) {
+          goal.endOffset.setLength(THREE.MathUtils.clamp(goal.endOffset.length() * factor, controls.minDistance, controls.maxDistance));
+          goal.position.copy(goal.target).add(goal.endOffset);
+          return;
+        }
+        const damping = controls.enableDamping;
+        controls.enableDamping = false;
+        controls.update();
+        const offset = camera.position.clone().sub(controls.target);
+        offset.setLength(THREE.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance));
+        camera.position.copy(controls.target).add(offset);
+        controls.update();
+        controls.enableDamping = damping;
+      }
       function focus(key, deep = false, part = null, fromGuide = false) {
         if (!fromGuide && !$("guide").hidden) {
           $("guide").hidden = true; $("guide-invite").hidden = false; $("guide-start").hidden = false;
@@ -1998,7 +2020,7 @@
         renderer.render(scene, camera);
       }
       setCabinet(); viewport.dataset.flowVisible = String(flow.visible); updateAirVisibility(); focus("system"); resize(); updateMechanism(); requestAnimationFrame(animate);
-      return { focus, setVisible(value) { visible = value; if (value) resize(); } };
+      return { focus, zoom: zoomCamera, setVisible(value) { visible = value; if (value) resize(); } };
     }
   </script>
 </body>

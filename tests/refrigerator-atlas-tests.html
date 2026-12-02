@@ -206,6 +206,34 @@
         "重置視角直接回到整機並清除零件選擇");
       await waitFor(() => $("#viewport").dataset.cameraTarget === "0.00000,2.20000,0.00000"
         && $("#viewport").dataset.cameraPosition === "3.00000,4.20000,10.00000", "重置後鏡頭未回到整機");
+      const cameraDistance = () => {
+        const position = $("#viewport").dataset.cameraPosition.split(",").map(Number);
+        const target = $("#viewport").dataset.cameraTarget.split(",").map(Number);
+        return Math.hypot(...position.map((value, index) => value - target[index]));
+      };
+      const originalDistance = cameraDistance();
+      assert(!$("#stage-zoom-in").hidden && !$("#stage-zoom-out").hidden
+        && $("#stage-zoom-in").getAttribute("aria-label") === "放大模型"
+        && $("#stage-zoom-out").getAttribute("aria-label") === "縮小模型",
+        "系統視窗顯示模型縮放按鈕");
+      $("#stage-zoom-in").click();
+      await waitFor(() => cameraDistance() < originalDistance * .81, "放大模型後鏡頭距離未縮短");
+      assert($("#viewport").dataset.selected === "system", "放大模型不改變元件選取");
+      $("#stage-zoom-out").click();
+      await waitFor(() => Math.abs(cameraDistance() - originalDistance) < .001, "縮小模型後鏡頭距離未恢復");
+      for (let i = 0; i < 30; i++) $("#stage-zoom-in").click();
+      await waitFor(() => Math.abs(cameraDistance() - .7) < .001, "放大模型未遵守最小鏡頭距離");
+      for (let i = 0; i < 30; i++) $("#stage-zoom-out").click();
+      await waitFor(() => Math.abs(cameraDistance() - 20) < .001, "縮小模型未遵守最大鏡頭距離");
+      $("#reset-camera").click();
+      await waitFor(() => $("#viewport").dataset.cameraPosition === "3.00000,4.20000,10.00000",
+        "模型縮放後重置視角未恢復");
+      $('[data-cycle="condenser"]').click();
+      $("#stage-zoom-in").click();
+      await waitFor(() => $("#viewport").dataset.cameraTarget === "0.00000,2.60000,-1.06000"
+        && Math.abs(cameraDistance() - Math.hypot(2, 1, 5.4) * .8) < .001,
+      "元件視角轉換時縮放未聚焦至選取元件");
+      assert($("#viewport").dataset.selected === "condenser", "元件視角轉換時縮放保留選取");
       for (const [component, title] of [["compressor", "壓縮機"], ["dischargeLine", "吐出管"], ["condenser", "冷凝器"], ["liquidLine", "液管"], ["drier", "乾燥過濾器"], ["capillary", "毛細管"], ["evaporator", "蒸發器"], ["evaporatorFan", "蒸發器風扇"], ["defrostHeater", "除霜加熱器"], ["suctionLine", "吸氣管"]]) {
         $(`[data-cycle="${component}"]`).click();
         assert($("#viewport").dataset.selected === component && $("#part-title").textContent.includes(title)

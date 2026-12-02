@@ -80,10 +80,11 @@
     assert(Math.abs($(".engineering-grid").getBoundingClientRect().left - initialGrid.left) < 1,
       "電路圖重置按鈕恢復原位置");
     const initialWidth = $(".engineering-grid").getBoundingClientRect().width;
-    $("#circuit-zoom-in").click();
-    assert(Math.abs($(".engineering-grid").getBoundingClientRect().width / initialWidth - 1.25) < .01,
+    $("#stage-zoom-in").click();
+    assert($("#stage-zoom-in").getAttribute("aria-label") === "放大電路圖"
+      && Math.abs($(".engineering-grid").getBoundingClientRect().width / initialWidth - 1.25) < .01,
       "電路放大按鈕放大圖面");
-    $("#circuit-zoom-out").click();
+    $("#stage-zoom-out").click();
     assert(Math.abs($(".engineering-grid").getBoundingClientRect().width / initialWidth - 1) < .01,
       "電路縮小按鈕縮小圖面");
     const surfaceBounds = circuitSurface.getBoundingClientRect();
