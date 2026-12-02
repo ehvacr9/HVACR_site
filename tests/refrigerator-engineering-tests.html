@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>冰箱機械控制 SVG 測試</title></head>
+<body>
+<h1>冰箱機械控制 SVG 測試</h1>
+<pre id="results" role="status">Running...</pre>
+<script type="module">
+  const output = document.querySelector("#results");
+  let checks = 0;
+  const assert = (ok, message) => { checks++; if (!ok) throw new Error(message); };
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const frame = document.createElement("iframe");
+  frame.title = "冰箱工程圖";
+  frame.style.cssText = "width:1120px;height:900px;border:0";
+  frame.src = `../3d-atlas.html?mechanical-test=${Date.now()}#fridge`;
+  try {
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const doc = frame.contentDocument, win = frame.contentWindow;
+    const $ = selector => doc.querySelector(selector);
+    const deadline = Date.now() + 30000;
+    while (!$("#viewport canvas") || !$("#load-status").hidden) {
+      if (Date.now() > deadline) throw new Error("模型載入逾時");
+      await wait(100);
+    }
+    const engineering = $("#engineering");
+    const click = selector => $(selector).dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+    const current = id => $(`#electrical-schematic [data-edge="${id}"]`).dataset.current === "true";
+    const limited = id => $(`#electrical-schematic [data-edge="${id}"]`).dataset.limited === "true";
+    const mode = id => click(`[data-diagram-mode="${id}"]`);
+    const state = key => $(`#electrical-schematic [data-component="${key}"]`).dataset.state;
+    assert(engineering.getBoundingClientRect().top >= $(".stage").getBoundingClientRect().bottom,
+      "模組位於3D視窗下方");
+    assert(engineering.querySelectorAll("svg").length === 2 && !engineering.querySelector("image"),
+      "兩張內嵌SVG，無點陣背景");
+    for (const svg of engineering.querySelectorAll("svg")) {
+      assert(!svg.querySelector("title") && !svg.closest("[title]")
+        && doc.getElementById(svg.getAttribute("aria-labelledby"))?.tagName === "H3",
+        `${svg.id} 使用可見標題作無障礙名稱，無整圖原生懸停提示`);
+    }
+    assert($(".engineering-grid > article:first-child #refrigeration-schematic")
+      && $(".engineering-grid > article:last-child #electrical-schematic"),
+      "系統圖在左／先，電路圖在右／後，含鍵盤與手機閱讀順序");
+    assert(win.getComputedStyle($(".engineering-dashboard")).backgroundColor === "rgb(255, 255, 255)"
+      && $(".engineering-dashboard").querySelectorAll("[data-diagram-mode]").length === 4,
+      "精簡儀表板採與雙圖一致的白底風格");
+    assert($(".engineering-dashboard").nextElementSibling === $(".engineering-grid")
+      && $(".engineering-dashboard").getBoundingClientRect().height < 210,
+      "儀表板緊鄰雙圖上方，桌面高度縮減");
+    assert($("#e-rail-L").getAttribute("d") === "M40 220V390"
+      && $("#e-rail-N").getAttribute("d") === "M720 220V900"
+      && !$("#e-wire-neutralEnd") && !$("#e-wire-feed") && !$("#e-wire-neutral1"),
+      "母線止於實際第一／最後接點，不額外延伸");
+    assert(!$("#e-component-legend") && $("#electrical-schematic").viewBox.baseVal.width === 760,
+      "移除元件圖例並收回右側空白，保留主電路可讀尺寸");
+    assert(![...$("#electrical-schematic").querySelectorAll("text")].some(n => /^0[1-6]　/.test(n.textContent)),
+      "移除沒有範圍對應的01至06支路閱讀編號");
+    assert([...$("#electrical-schematic").querySelectorAll('[id^="e-wire-"]')].every(n =>
+      /^M[\d.]+ [\d.]+(?:[HV][\d.]+)+$/.test(n.getAttribute("d"))),
+      "外部導線僅水平／垂直；斜線與曲線僅用於接點或元件符號");
+    assert($("#e-ds-linkage").getAttribute("d") === "M320 230V295H450V510"
+      && !$("#e-ds-linkage").hasAttribute("data-edge")
+      && win.getComputedStyle($("#e-ds-linkage")).strokeDasharray === "6px, 4px"
+      && $("#e-door-mechanical-link").textContent.includes("非導線"),
+      "DS1／DS2用機械聯動虛線連接，不被当作通電導線");
+    const keys = ["TH","DT","M1","M2","PTC","OLP","COMP","BT","TF","DH","DS","LP"];
+    for (const svg of ["#electrical-schematic","#refrigeration-schematic"]) {
+      for (const key of keys) assert($(`${svg} [data-component="${key}"]`), `${svg} 包含${key}`);
+    }
+    assert(!engineering.querySelector('[data-component="pcb"],[data-component="capacitor"],[data-component="condenserFan"]'),
+      "未保留PCB與非原圖選配元件");
+    assert(engineering.textContent.includes("AC 220 V／50 Hz")
+      && engineering.textContent.includes("TF 70°C") && engineering.textContent.includes("非特定機型維修"),
+      "原電源／保險絲規格與教學限制");
+    const ids = [...engineering.querySelectorAll("[id]")].map(n => n.id);
+    assert(ids.length === new Set(ids).size, "所有元件與導線ID唯一");
+    const components = [...engineering.querySelectorAll("[data-component]")];
+    assert(components.every(c => c.tabIndex === 0 && c.getAttribute("role") === "button" && c.dataset.note),
+      "所有元件支援鍵盤及說明");
+    assert([...engineering.querySelectorAll("svg text")].every(n => {
+      const b = n.getBBox(), box = n.closest("svg").viewBox.baseVal;
+      return b.x >= 0 && b.y >= 0 && b.x+b.width <= box.width && b.y+b.height <= box.height;
+    }), "向量文字無圖面裁切");
+    for (const svg of engineering.querySelectorAll("svg")) {
+      const texts = [...svg.querySelectorAll("text")];
+      assert(texts.every((a,i) => texts.slice(i+1).every(b => {
+        const x = a.getBBox(), y = b.getBBox();
+        return Math.min(x.x+x.width,y.x+y.width)-Math.max(x.x,y.x) <= 1
+          || Math.min(x.y+x.height,y.y+y.height)-Math.max(x.y,y.y) <= 1;
+      })), `${svg.id} 文字彼此無重疊`);
+    }
+    const script = [...doc.scripts].find(n => n.type === "module").textContent;
+    assert(win.getComputedStyle($("#e-compressor-enclosure")).fill === "none",
+      "壓縮機外框透明，不遮住R／S／C連線");
+    const point = (path, end) => path.getPointAtLength(end ? path.getTotalLength() : 0);
+    const samePoint = (a,b) => Math.hypot(a.x-b.x,a.y-b.y) < .01;
+    for (const [terminal,wire,winding,wireEnd,windingEnd] of [
+      ["R","#e-wire-runLink","#e-winding-run",true,false],
+      ["S","#e-wire-startLink","#e-winding-start",true,false],
+      ["C","#e-wire-commonLink","#e-winding-run",false,true],
+    ]) {
+      const marker = $(`#e-terminal-${terminal}`);
+      const position = {x:Number(marker.getAttribute("cx")),y:Number(marker.getAttribute("cy"))};
+      assert(samePoint(point($(wire),wireEnd),position)
+        && samePoint(point($(winding),windingEnd),position), `${terminal}端子與相鄰導線／繞組幾何端點一致`);
+    }
+    assert(script.includes('motorFeed: ["cFeed","m2A"]') && script.includes('motorJ: ["m2B","J"]')
+      && script.includes('btJ: ["btB","J"]') && script.includes('jTF: ["J","tfA"]'),
+      "M2接C與BT後／TF前，不是任意獨立常供電");
+    assert($("#e-wire-motorFeed").getAttribute("d") === "M185 390V1020H240"
+      && $("#e-wire-motorJ").getAttribute("d") === "M290 1020H400V900"
+      && $("#e-wire-btJ").getAttribute("d") === "M340 900H400"
+      && $("#e-wire-jTF").getAttribute("d") === "M400 900H480",
+      "實際SVG接線與M2／BT／TF節點模型一致");
+    assert(script.includes('add("run","R","CC",30)') && script.includes('add("start","S","CC",40)')
+      && script.includes('add("ptc","ptcA","ptcB"') && script.includes('commonLink: ["CC","olpA"]'),
+      "兩繞組共用C，PTC在S相關支路，OLP在共同端");
+    assert(script.includes('fanFeed: ["fanJ","ds2A"]')
+      && script.includes('fanAfterSwitch: ["ds2B","fanA"]')
+      && script.includes('add("fanDoorSwitch","ds2A","ds2B",0,!mode.door)')
+      && $("#e-wire-fanFeed").getAttribute("d") === "M410 520H430"
+      && $("#e-wire-fanAfterSwitch").getAttribute("d") === "M470 520H575",
+      "DS2在M1專用支路，與DS1照明接點電氣隔離");
+    assert(engineering.textContent.includes("原參考圖未繪DS2")
+      && [...engineering.querySelectorAll('[data-component="DS"]')].every(n => n.dataset.note.includes("新增教學配置")),
+      "新增開門停風不是冒稱原Panasonic圖接線");
+    const selected = $("#viewport").dataset.selected, playback = $("#playback").textContent;
+    const expected = {
+      cooling: { run:true, fan:true, timer:true, heater:true, lamp:false, bimetal:false, thermostat:true, doorSwitch:false },
+      standby: { run:false, fan:false, timer:false, heater:false, lamp:false, bimetal:false, thermostat:false, doorSwitch:false },
+      defrost: { run:false, fan:false, timer:false, heater:true, lamp:false, bimetal:true, thermostat:true, doorSwitch:false },
+      door: { run:true, fan:false, timer:true, heater:true, lamp:true, bimetal:false, thermostat:true, doorSwitch:true },
+    };
+    for (const name of ["cooling","standby","defrost","door","defrost","standby","cooling","door"]) {
+      mode(name);
+      const exp = expected[name], cooling = name === "cooling" || name === "door";
+      assert(engineering.dataset.mode === name && engineering.dataset.cooling === String(cooling)
+        && engineering.dataset.fan === String(name === "cooling")
+        && engineering.dataset.heating === String(name === "defrost"), `${name} 負載與模式同步、無冷凍除霜同時作動`);
+      for (const [edge,active] of Object.entries(exp)) assert(current(edge) === active, `${name} ${edge}實際電流`);
+      assert($("#e-switch-DT").getAttribute("d") === `M260 390L360 ${name === "defrost" ? 410 : 370}`,
+        `${name} 真正SPDT接點位置`);
+      assert($("#e-contact-TH").dataset.closed === String(name !== "standby")
+        && $("#e-contact-DS").dataset.closed === String(name === "door"), `${name} TH及DS接點同步`);
+      assert($("#e-contact-DS2").dataset.closed === String(name !== "door")
+        && $("#e-contact-DS2").getAttribute("d") === `M430 520L470 ${name === "door" ? 500 : 520}`
+        && current("fanDoorSwitch") === (name === "cooling"), `${name} DS2實際開閉與電流`);
+      assert(current("fanFeed") === (name === "cooling") && current("fanAfterSwitch") === (name === "cooling")
+        && current("fanN") === (name === "cooling"), `${name} 無工作電流的風扇整支路不標紅`);
+      assert(!current("lampL") === (name !== "door") && !current("lampFeed") === (name !== "door"),
+        `${name} 開路即使具有電位也不標紅`);
+      assert(!current("noBT") === (name !== "defrost"),
+        `${name} 無負載末端不標紅`);
+      assert(cooling ? limited("timer") && limited("heater") && limited("ptc") && limited("start")
+        : name === "defrost" ? !limited("heater") && !current("ptc") : !current("heater"),
+        `${name} 計時與PTC微量電流不誤標全功率`);
+      assert(!current("run") || !engineering.querySelector('[data-component="DH"].heat-on'),
+        `${name} 壓縮機運轉與正常加熱互斥`);
+      assert(win.getComputedStyle($("#e-wire-feedTH")).stroke === (name === "standby" ? "rgb(100, 116, 139)" : "rgb(220, 38, 38)"),
+        `${name} 線路色碼`);
+      assert([...engineering.querySelectorAll('[data-mode-column].current-column')].every(n => n.dataset.modeColumn === name)
+        && engineering.querySelectorAll(".current-column").length === 11, `${name} 表格高亮對應欄位`);
+      for (const key of ["TH","DT","M1","M2","COMP","PTC","DH","LP","BT","TF"]) {
+        assert($(`[data-component-row="${key}"][data-mode-column="${name}"]`).textContent === state(key),
+          `${name} ${key}狀態表與元件一致`);
+      }
+      for (const [key,on] of Object.entries({COMP:cooling,M1:name === "cooling",DH:name === "defrost",LP:name === "door"})) {
+        const row = $(`[data-dashboard-key="${key}"]`);
+        assert(row.dataset.on === String(on) && row.querySelector("dd").textContent === (on ? "通電" : "停止"),
+          `${name} 儀表板${key}與圖表同步，DH計時電流不誤稱加熱`);
+      }
+      assert([...engineering.querySelectorAll("svg [data-component] .symbol:not(.wire)")].every(n =>
+        win.getComputedStyle(n).stroke === "rgb(100, 116, 139)"
+        && win.getComputedStyle(n).strokeDasharray === "none"),
+        `${name} 兩圖元件邊框不變紅也不變虛線`);
+      assert(win.getComputedStyle($("#r-fan-blades")).animationName === (name === "cooling"
+        && !win.matchMedia("(prefers-reduced-motion: reduce)").matches ? "engineering-fan" : "none"),
+        `${name} 風扇動畫獨立於壓縮機，開門停止`);
+      assert(win.getComputedStyle($("#refrigeration-schematic .forced-air")).display === (name === "cooling" ? "inline" : "none"),
+        `${name} 強制送回風開門停止，門口逸散圖層不受影響`);
+      assert(win.getComputedStyle($("#refrigeration-schematic .flow-motion")).display === (cooling ? "inline" : "none"),
+        `${name} 冷媒動畫停止／恢復`);
+      assert(win.getComputedStyle($("#r-meltwater")).display === (name === "defrost" ? "inline" : "none")
+        && win.getComputedStyle($("#r-door-air")).display === (name === "door" ? "inline" : "none"),
+        `${name} 融水與開門熱負載圖層不殘留`);
+      assert($("#viewport").dataset.selected === selected && $("#playback").textContent === playback,
+        `${name} 不改3D選取及播放`);
+    }
+    mode("defrost"); click("#engineering-bt");
+    assert($("#e-contact-BT").dataset.closed === "false" && !current("bimetal")
+      && current("timer") && limited("heater") && engineering.dataset.heating === "false",
+      "BT正常終止切斷主加熱，M2經TF／DH恢復計時");
+    assert(!current("noBT") && !current("thC") && current("motorFeed") && current("thermostat"),
+      "BT斷開後NO支路雖有電位仍無工作電流");
+    assert(state("TF") === "完整（非正常控制）", "BT正常終止不把TF當作開關");
+    assert($('[data-dashboard-key="DH"]').dataset.on === "false"
+      && $("#engineering-mode-status").textContent.includes("定時器恢復計時"), "BT終止同步儀表板負載與說明");
+    mode("cooling"); click("#engineering-start");
+    assert(win.getComputedStyle($("#r-frost")).opacity === "1", "離開BT終止子狀態後無融霜動畫殘留");
+    assert(!limited("ptc") && !limited("start") && state("PTC").includes("低阻"), "PTC啟動瞬間低阻電流");
+    assert(win.getComputedStyle($("#e-winding-run")).fill === "none"
+      && win.getComputedStyle($("#e-winding-start")).fill === "none", "通電繞組不產生封閉填色三角形");
+    click("#engineering-start");
+    assert(limited("ptc") && limited("start") && state("PTC").includes("高阻"), "PTC升溫後保留微量電流而非斷路");
+    mode("standby");
+    assert($("#engineering-start").disabled && $("#engineering-bt").hidden, "非適用模式停用子狀態控制");
+    mode("cooling");
+    const dashboardFan = $('[data-dashboard-component="M1"]');
+    dashboardFan.dispatchEvent(new win.PointerEvent("pointerenter", {clientX:100,clientY:150}));
+    assert([...engineering.querySelectorAll('svg [data-component="M1"]')].every(n=>n.classList.contains("is-highlighted")),
+      "儀表板懸停負載即高亮兩圖");
+    dashboardFan.dispatchEvent(new win.PointerEvent("pointerleave"));
+    dashboardFan.focus();
+    dashboardFan.dispatchEvent(new win.KeyboardEvent("keydown", {key:"Enter",bubbles:true}));
+    assert($("#viewport").dataset.selected === "evaporatorFan"
+      && [...engineering.querySelectorAll('svg [data-component="M1"]')].every(n=>n.classList.contains("is-selected")),
+      "儀表板鍵盤選取同步雙圖與3D");
+    const motor = $('#electrical-schematic [data-component="COMP"]');
+    const comp = $('#refrigeration-schematic [data-component="COMP"]');
+    for (const component of engineering.querySelectorAll("svg [data-component]")) {
+      component.dispatchEvent(new win.PointerEvent("pointerenter", {clientX:100,clientY:150}));
+      assert($("#engineering-tooltip").textContent.startsWith(`${component.dataset.label}：`)
+        && !$("#engineering-tooltip").textContent.includes("教材式電氣梯形原理圖"),
+        `${component.id} 懸停僅顯示對應元件工程說明`);
+      component.dispatchEvent(new win.PointerEvent("pointerleave"));
+    }
+    motor.dispatchEvent(new win.PointerEvent("pointerenter", { clientX:100,clientY:150 }));
+    assert(comp.classList.contains("is-highlighted") && !$("#engineering-tooltip").hidden
+      && $("#engineering-tooltip").textContent.includes("目前：運轉"), "双圖懸停同步且提示含即時狀態");
+    motor.dispatchEvent(new win.PointerEvent("pointerleave"));
+    comp.focus(); comp.dispatchEvent(new win.KeyboardEvent("keydown", { key:"Enter",bubbles:true }));
+    assert($("#viewport").dataset.selected === "compressor" && motor.classList.contains("is-selected"),
+      "鍵盤反向選取兩图与3D");
+    assert(win.getComputedStyle(motor.querySelector(".hit")).stroke === "rgb(37, 99, 235)"
+      && win.getComputedStyle($("#e-winding-run")).stroke === "rgb(220, 38, 38)",
+      "藍框不覆蓋紅色通電線路");
+    click('#electrical-schematic [data-component="TH"]');
+    assert($("#viewport").dataset.selected === "compressor" && $("#engineering-selection").textContent.includes("溫度控制器"),
+      "未建模元件不错误改選3D");
+    mode("standby");
+    assert($("#engineering-selection").textContent.includes("目前：斷開"), "固定說明隨模式更新");
+    doc.querySelector('.cycle [data-cycle="evaporatorFan"]').click();
+    assert([...engineering.querySelectorAll('[data-model="evaporatorFan"]')].every(n => n.classList.contains("is-selected")),
+      "3D選取反向同步雙圖");
+    mode("cooling");
+    const animatedWire = $("#e-wire-feedTH");
+    const offset = () => win.getComputedStyle(animatedWire).strokeDashoffset;
+    if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      assert(engineering.dataset.motion === "paused" && $("#engineering-playback").disabled
+        && win.getComputedStyle($("#r-fan-blades")).animationName === "none", "減少動態效果停動畫");
+      assert(win.getComputedStyle(animatedWire).animationName === "none"
+        && win.getComputedStyle(animatedWire).strokeDasharray === "8px, 5px", "減少動態效果保留靜態通電虛線");
+    } else {
+      assert(win.getComputedStyle(animatedWire).animationName === "engineering-circuit"
+        && win.getComputedStyle(animatedWire).strokeDasharray === "8px, 5px"
+        && win.getComputedStyle($("#e-ptc-current")).strokeDasharray === "3px, 10px",
+        "通電螞蟻線與限流疏虛線區別");
+      const before = offset(), animationDeadline = Date.now() + 2500;
+      while (offset() === before && Date.now() < animationDeadline) await wait(100);
+      assert(offset() !== before, "實測通電線路dashoffset隨時間流動");
+      click("#engineering-playback");
+      assert(engineering.dataset.motion === "paused" && win.getComputedStyle($("#r-fan-blades")).animationPlayState === "paused",
+        "圖表獨立暫停");
+      await wait(60);
+      const paused = offset(); await wait(150);
+      assert(offset() === paused && win.getComputedStyle(animatedWire).animationPlayState === "paused",
+        "暫停確實凍結電路螞蟻線");
+      click("#engineering-playback");
+      assert(engineering.dataset.motion === "playing", "可恢復播放");
+    }
+    mode("standby");
+    assert(win.getComputedStyle(animatedWire).animationName === "none"
+      && win.getComputedStyle(animatedWire).strokeDasharray === "none", "待機未通電線路無流動虛線殘留");
+    for (const width of [1120,768,375,320]) {
+      frame.style.width = `${width}px`; await wait(100);
+      assert(win.getComputedStyle($(".engineering-grid")).gridTemplateColumns.split(" ").length === (width > 900 ? 2 : 1),
+        `${width}px左右或上下排版`);
+      assert(doc.documentElement.scrollWidth <= width + 1, `${width}px無頁面水平溢出`);
+      assert(width > 600 || $(".engineering-scroll").scrollWidth > $(".engineering-scroll").clientWidth,
+        `${width}px小螢幕保留圖面大小並可局部捲動`);
+      assert(win.getComputedStyle($(".engineering-dashboard")).position === (width > 600 ? "sticky" : "static"),
+        `${width}px桌面捲動保留快速切換，手機不遮擋圖面`);
+    }
+    frame.style.width = "1120px";
+    await wait(100);
+    $("#e-component-COMP").scrollIntoView({block:"center",behavior:"instant"});
+    await wait(100);
+    assert(Math.abs($(".engineering-dashboard").getBoundingClientRect().top - 76) < 2,
+      "捲至電路壓縮機時儀表板仍固定可操作，不需返回頁首");
+    assert($("#e-component-sensing-bulb").dataset.component === "TH"
+      && $("#r-component-sensing-bulb").dataset.component === "TH"
+      && !$("#e-th-sensing-tube").hasAttribute("data-edge")
+      && !$("#r-th-sensing-tube").hasAttribute("data-edge"), "兩圖補機械感溫包／管，非新增電子或冷媒支路");
+    click("#e-component-sensing-bulb");
+    assert([...engineering.querySelectorAll('svg [data-component="TH"]')].every(n=>n.classList.contains("is-selected")),
+      "感溫包與TH接點跨圖同步選取");
+    const waitForStage = async stage => {
+      const deadline = Date.now() + 6500;
+      while (Number(engineering.dataset.demoStage) !== stage) {
+        if (Date.now() > deadline) throw new Error(`自動演示階段${stage}逾時`);
+        await wait(100);
+      }
+    };
+    const demoView = $("#viewport").dataset.selected;
+    click("#engineering-demo");
+    assert(engineering.dataset.demo === "playing" && engineering.dataset.mode === "cooling"
+      && engineering.dataset.temperature === "7.0" && current("thermostat"), "主動啟動自動演示，7°C閉合TH降溫");
+    if (!win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      click("#engineering-playback");
+      assert(engineering.dataset.demo === "paused", "全圖動畫暫停也暫停演示時間");
+      click("#engineering-demo");
+      assert(engineering.dataset.demo === "playing", "全圖暫停後按繼續演示即一次恢復");
+    }
+    $("#viewer").hidden = true;
+    const hiddenTime = engineering.dataset.demoElapsed;
+    await wait(550);
+    assert(engineering.dataset.demoElapsed === hiddenTime, "離開圖鑑檢視時不在背景推進演示");
+    $("#viewer").hidden = false;
+    await wait(550);
+    assert(Number(engineering.dataset.temperature) < 7
+      && $("#e-sensed-temperature").textContent === $("#r-sensed-temperature").textContent,
+      "演示溫度連續下降且兩圖共用即時感溫值");
+    click("#engineering-demo");
+    const frozen = engineering.dataset.demoElapsed, frozenTemp = engineering.dataset.temperature;
+    await wait(600);
+    assert(engineering.dataset.demo === "paused" && engineering.dataset.demoElapsed === frozen
+      && engineering.dataset.temperature === frozenTemp, "暫停演示凍結溫度、狀態與時間");
+    click("#engineering-demo");
+    await waitForStage(1);
+    assert(engineering.dataset.mode === "standby" && engineering.dataset.thClosed === "false"
+      && Number(engineering.dataset.temperature) === 3 && !current("thermostat")
+      && !current("run") && !current("timer"), "恰到3°C感溫閾值使TH斷開而待機，M2也停轉");
+    await wait(2000);
+    assert(Number(engineering.dataset.temperature) > 3 && Number(engineering.dataset.temperature) < 5
+      && !current("thermostat"), "回溫回差區間保留待機，不在3°C附近反覆啟停");
+    await waitForStage(2);
+    assert(Number(engineering.dataset.temperature) === 5 && current("thermostat")
+      && current("run") && current("fan") && !limited("ptc"), "到5°C再啟動TH／COMP／M1，PTC初始低阻");
+    await wait(1250);
+    assert(Number(engineering.dataset.temperature) < 5 && Number(engineering.dataset.temperature) > 3
+      && current("thermostat") && limited("ptc"), "降溫回差區維持運轉，PTC自動转熱態高阻");
+    await waitForStage(3);
+    assert(engineering.dataset.mode === "defrost" && current("heater") && !limited("heater")
+      && !current("run") && !current("timer"), "累積運轉後DT切NO除霜，非達溫直接除霜");
+    await waitForStage(4);
+    assert(engineering.dataset.evaporatorTemperature === "8.0" && engineering.dataset.bt === "open"
+      && engineering.dataset.heating === "false" && current("timer") && limited("heater"),
+      "蒸發器到示例8°C由BT終止加熱並恢復M2計時，不熔斷TF");
+    await waitForStage(0);
+    assert(engineering.dataset.mode === "cooling" && current("run")
+      && $("#e-switch-DT").dataset.closed === "NC" && Number(engineering.dataset.temperature) === 4.5,
+      "除霜計時完成返回NC並連續循環，不重載頁面");
+    assert($("#viewport").dataset.selected === demoView && !$("#engineering-demo-stop").disabled,
+      "自動演示僅驅動雙SVG，不改3D選取");
+    mode("door");
+    const manualTemperature = engineering.dataset.temperature;
+    await wait(500);
+    assert(engineering.dataset.demo === "stopped" && engineering.dataset.mode === "door"
+      && engineering.dataset.temperature === manualTemperature && !current("fan"),
+      "手動切模式結束演示，不殘留計時覆寫");
+    click("#engineering-demo"); click("#engineering-demo-stop");
+    await wait(500);
+    assert(engineering.dataset.demo === "stopped" && $("#engineering-demo-stop").disabled,
+      "可重啟與結束演示，不累積重複計時器");
+    output.textContent = `PASS: ${checks} checks`;
+  } catch (error) {
+    output.textContent = `FAIL: ${error.message}\n${error.stack}`; console.error(error);
+  } finally { frame.remove(); }
+</script>
+</body>
+</html>

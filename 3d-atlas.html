@@ -46,6 +46,92 @@
     .tag { color: #1d6252; font-size: 12px; font-weight: 700; }
     .workspace { min-width: 0; }
     .visual { min-width: 0; }
+    .engineering { margin-top: 24px; padding: 18px; border: 1px solid #d7e1df; border-radius: 14px; background: #f9fcfb; }
+    .engineering-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    .engineering h2 { margin: 0; font-size: 21px; }
+    .engineering h3 { margin: 0 0 8px; font-size: 17px; }
+    .engineering p { margin: 8px 0; font-size: 13px; color: #506961; }
+    .engineering-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .engineering-dashboard { position: sticky; top: 76px; z-index: 10; margin: 12px 0 0; padding: 12px; border: 1px solid #d7e1df; border-radius: 10px; background: #fff; color: #253e3a; }
+    .engineering-dashboard .engineering-controls { gap: 4px; }
+    .engineering-dashboard [data-diagram-mode] { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 8px; background: #f4f7f6; color: #506961; font-size: 14px; font-weight: 700; }
+    .engineering-dashboard [data-diagram-mode][aria-pressed="true"] { background: #315d56; color: #fff; }
+    .engineering-dashboard [data-diagram-mode]:hover { background: #e5eeeb; color: #253e3a; }
+    .engineering-dashboard [data-diagram-mode]:focus-visible { outline: 3px solid #8cb5ff; outline-offset: 2px; }
+    .engineering-dashboard dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+    .engineering-dashboard-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #e4ece8; border-radius: 6px; font-size: 13px; }
+    .engineering-dashboard-row dt { min-width: 0; }
+    .engineering-dashboard-row dd { margin: 0; white-space: nowrap; color: #64748b; }
+    .engineering-dashboard-row[data-on="true"] dd { color: #23703a; }
+    .engineering-dashboard-row button { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: transparent; color: #253e3a; font-size: 13px; text-align: left; }
+    .engineering-dashboard-row button.is-highlighted, .engineering-dashboard-row button.is-selected,
+    .engineering-dashboard-row button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 3px; }
+    .engineering-status-icon { position: relative; flex: 0 0 20px; width: 20px; height: 20px; border: 2px solid #bbb; border-top-color: transparent; border-radius: 50%; }
+    .engineering-status-icon::before { content: ""; position: absolute; left: 7px; top: -4px; width: 2px; height: 12px; background: #bbb; }
+    [data-on="true"] .engineering-status-icon { border: 0; border-radius: 0; height: 22px; background: #23703a; clip-path: polygon(55% 0, 5% 57%, 43% 57%, 35% 100%, 95% 38%, 57% 38%); }
+    [data-on="true"] .engineering-status-icon::before { display: none; }
+    .engineering-dashboard .engineering-dashboard-summary { border-top: 1px solid #e4ece8; padding-top: 6px; margin-bottom: 0; color: #253e3a; font-size: 13px; line-height: 1.5; }
+    .engineering svg .mechanical-link { stroke: #506961; stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; pointer-events: none; }
+    .engineering-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .engineering-card { min-width: 0; padding: 12px; background: #fff; border: 1px solid #d7e1df; border-radius: 10px; }
+    .engineering-scroll { overflow: auto; border: 1px solid #e4ece8; border-radius: 6px; }
+    .engineering-scroll:focus-visible { outline: 3px solid #9ab952; }
+    .engineering svg { display: block; width: 100%; height: auto; background: #fff; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    .engineering svg text { fill: #253e3a; font-size: 18px; }
+    .engineering svg .small { font-size: 15px; }
+    .engineering svg .heading { font-size: 22px; font-weight: 700; }
+    .engineering svg .symbol { stroke: #64748b; stroke-width: 2.5; fill: #fff; }
+    .engineering svg .compressor-enclosure { fill: none; pointer-events: none; }
+    .engineering svg .wire { stroke: #64748b; stroke-width: 2.5; fill: none; }
+    .engineering svg .pipe { stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .engineering svg .hot { stroke: #d83829; }
+    .engineering svg .liquid { stroke: #bc7900; }
+    .engineering svg .wet { stroke: #079bbb; }
+    .engineering svg .suction { stroke: #2859c5; }
+    .engineering svg .optional { stroke-dasharray: 6 4; }
+    .engineering svg .air-cold { stroke: #0077dd; stroke-width: 3; fill: none; marker-end: url(#eng-cold-arrow); }
+    .engineering svg .air-warm { stroke: #dd7524; stroke-width: 3; fill: none; marker-end: url(#eng-warm-arrow); }
+    .engineering svg .flow-motion { stroke-dasharray: 8 14; stroke-width: 2; stroke: #fff; fill: none; animation: engineering-flow 2s linear infinite; pointer-events: none; }
+    .engineering[data-motion="paused"] .flow-motion { animation-play-state: paused; }
+    .engineering [data-component] { cursor: pointer; outline: none; }
+    .engineering [data-component] .hit { fill: transparent; stroke: transparent; stroke-width: 3; }
+    .engineering [data-component].is-highlighted > .hit,
+    .engineering [data-component]:focus-visible > .hit { fill: #eaf1ff80; stroke: #2563eb; }
+    .engineering [data-component].is-selected > .hit { stroke: #2563eb; stroke-dasharray: 5 3; }
+    .engineering-tooltip { position: fixed; z-index: 400; max-width: min(340px, calc(100vw - 24px)); padding: 10px 12px; border: 1px solid #bfd0ca; border-radius: 8px; background: #fffef5; color: #24453e; font-size: 13px; line-height: 1.6; box-shadow: 0 5px 18px #172b2b25; pointer-events: none; }
+    #electrical-schematic .wire.is-current { stroke: #dc2626; stroke-dasharray: 8 5; animation: engineering-circuit 1.2s linear infinite; }
+    #electrical-schematic .wire.is-current.limited-current { stroke-dasharray: 3 10; animation-duration: 2.4s; }
+    .engineering[data-motion="paused"] #electrical-schematic .wire.is-current { animation-play-state: paused; }
+    .engineering [data-component="LP"][data-running="true"] circle.load { fill: #fff2ad; }
+    .engineering .heat-halo { fill: #ffdfbd; opacity: 0; pointer-events: none; }
+    .engineering .heat-on .heat-halo { opacity: 1; }
+    .engineering .switch-blade.is-open { transform-box: fill-box; transform-origin: left center; transform: rotate(-25deg); }
+    .engineering table { width: 100%; min-width: 670px; border-collapse: collapse; font-size: 13px; }
+    .engineering td, .engineering th { border: 1px solid #d7e1df; padding: 8px; text-align: left; }
+    .engineering .current-column { background: #e8f0ff; box-shadow: inset 0 2px #2563eb; }
+    .engineering .fan-blades { transform-box: fill-box; transform-origin: center; }
+    .engineering[data-fan="true"] .fan-blades { animation: engineering-fan 3s linear infinite; }
+    .engineering[data-cooling="false"] .refrigeration-motion, .engineering[data-fan="false"] .forced-air { display: none; }
+    .engineering .door-air { display: none; }
+    .engineering[data-door="true"] .door-air { display: inline; }
+    .engineering[data-door="true"] .door-panel { transform: translateX(48px); }
+    .engineering .meltwater { display: none; }
+    .engineering[data-heating="true"] .meltwater { display: inline; animation: engineering-drain 2s linear infinite; }
+    .engineering[data-heating="true"] .frost { animation: engineering-melt 8s linear forwards; }
+    .engineering[data-bt="open"] .frost { opacity: 0; }
+    .engineering[data-motion="paused"] .fan-blades, .engineering[data-motion="paused"] .meltwater, .engineering[data-motion="paused"] .frost { animation-play-state: paused; }
+    @keyframes engineering-fan { to { transform: rotate(360deg); } }
+    @keyframes engineering-drain { to { transform: translateY(50px); } }
+    @keyframes engineering-melt { to { opacity: .12; } }
+    @keyframes engineering-circuit { to { stroke-dashoffset: -26; } }
+    @media (prefers-reduced-motion: reduce) { .engineering .fan-blades, .engineering .meltwater, .engineering .frost { animation: none !important; } }
+    @keyframes engineering-flow { to { stroke-dashoffset: -44; } }
+    @media (max-width: 900px) { .engineering-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .engineering { padding: 12px; } .engineering svg { min-width: 640px; } }
+    @media (max-width: 900px) { .engineering-dashboard dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .engineering-dashboard { position: static; padding: 10px; } .engineering-dashboard [data-diagram-mode] { padding: 6px 12px; } .engineering-dashboard-row { padding: 4px; } .engineering-dashboard-row button { gap: 4px; font-size: 12px; } .engineering-status-icon { flex-basis: 16px; width: 16px; } .engineering-status-icon::before { left: 5px; } }
+    @media (prefers-reduced-motion: reduce) { .engineering svg .flow-motion { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #electrical-schematic .wire.is-current { animation: none; } }
     .stage { position: relative; height: clamp(480px, 64vh, 700px); overflow: hidden; border: 1px solid #d7e1e3; border-radius: 16px; background: #fff; }
     .stage.enlarged { position: fixed; inset: 12px; z-index: 300; width: auto; height: auto; }
     .stage:fullscreen { width: 100%; height: 100%; border-radius: 0; }
@@ -226,6 +312,292 @@
             </div>
             <div id="load-status" role="status">正在載入 3D 模型…</div>
           </div>
+          <section id="engineering" class="engineering" data-mode="cooling" aria-labelledby="engineering-title">
+<h2 id="engineering-title">電氣控制與運轉原理｜傳統雙門無霜冰箱</h2>
+<p>依<a href="https://suriptek.blogspot.com/2018/08/wiring-diagram-kulkas-2-pintu-panasonic.html" target="_blank" rel="noopener">Panasonic 參考電路</a>的功能連接重新繪製。採 AC 220 V／50 Hz、機械溫控／除霜定時器／PTC，無電子控制板。教學用原理圖，非特定機型維修或施工圖。</p>
+<p>滑鼠懸停、Tab焦點或點選元件可跨圖對照；已有3D的元件可同步聚焦，但這四種狀態只控制下方圖表。手機可水平捲動圖面；Esc清除提示。</p>
+<p>原圖電源僅標白／黑線色，未標L／N。本教學以開關側作L、共用回路側作N呈現功能拓樸，不代表原圖線色的極性判定；實際火線、接地與端子必須依原廠文件確認。</p>
+<p>本版新增門開關第二組接點DS2：與照明接點DS1機械連動、電氣隔離，串接於蒸發器風扇M1支路。開門時DS1閉合點燈、DS2斷開停風；壓縮機仍依冷凍需求運轉。原參考圖未繪DS2，請勿視為原機型接線。</p>
+<p>TH本身具感溫功能：冷藏室感溫包經密閉毛細感溫管連接機械溫控器，感溫壓力驅動接點，不是電子感測器，也不接冷媒管路。此為典型機械式感溫構造示意，原參考電路未指定探頭構造／位置。</p>
+<p>自動演示以冷藏室感溫位置溫度≤3°C停止、≥5°C再啟動，保留2°C回差以免頻繁啟停；BT以8°C作正常除霜終止示例。這些閾值、線性溫度變化及約19秒週期均為教學假設，非原機型設定。除霜由累積運轉後的DT切換觸發，並非TH達溫就除霜；實際週期通常遠長於演示。</p>
+<div class="engineering-controls">
+<button type="button" id="engineering-playback" aria-pressed="true">暫停圖表動畫</button>
+<button type="button" id="engineering-start" aria-pressed="false">顯示PTC啟動瞬間</button>
+<button type="button" id="engineering-bt" aria-pressed="false" hidden>模擬BT升溫斷開</button>
+</div>
+<div class="engineering-dashboard" role="region" aria-label="運轉狀態儀表板">
+<div class="engineering-controls" role="group" aria-label="圖表專用運轉狀態">
+<button type="button" data-diagram-mode="cooling" aria-label="冷凍運轉" aria-pressed="true">冷凍</button>
+<button type="button" data-diagram-mode="standby" aria-label="達溫待機" aria-pressed="false">待機</button>
+<button type="button" data-diagram-mode="defrost" aria-label="自動除霜" aria-pressed="false">除霜</button>
+<button type="button" data-diagram-mode="door" aria-label="開門狀態" aria-pressed="false">開門</button>
+<button type="button" id="engineering-demo" aria-pressed="false">自動演示</button>
+<button type="button" id="engineering-demo-stop" disabled>結束演示</button>
+</div>
+<dl>
+<div class="engineering-dashboard-row" data-dashboard-key="COMP"><dt><button type="button" data-dashboard-component="COMP"><span class="engineering-status-icon" aria-hidden="true"></span>壓縮機</button></dt><dd>停止</dd></div>
+<div class="engineering-dashboard-row" data-dashboard-key="M1"><dt><button type="button" data-dashboard-component="M1"><span class="engineering-status-icon" aria-hidden="true"></span>蒸發器風扇</button></dt><dd>停止</dd></div>
+<div class="engineering-dashboard-row" data-dashboard-key="DH"><dt><button type="button" data-dashboard-component="DH"><span class="engineering-status-icon" aria-hidden="true"></span>除霜電熱器</button></dt><dd>停止</dd></div>
+<div class="engineering-dashboard-row" data-dashboard-key="LP"><dt><button type="button" data-dashboard-component="LP"><span class="engineering-status-icon" aria-hidden="true"></span>箱內照明燈</button></dt><dd>停止</dd></div>
+</dl>
+<p id="engineering-mode-status" class="engineering-dashboard-summary" role="status"></p>
+<p id="engineering-demo-status" role="status">手動情境；點選自動演示可觀看溫控與除霜週期。</p>
+</div>
+<div class="engineering-grid">
+<article class="engineering-card"><h3 id="cycle-svg-title">冰箱冷凍系統圖</h3><div class="engineering-scroll" tabindex="0" role="region" aria-label="系統圖，可水平捲動"><svg id="refrigeration-schematic" viewBox="0 0 760 1220" role="group" aria-labelledby="cycle-svg-title">
+<text x="24" y="34" class="heading">R-02　雙門無霜冰箱剖面功能圖</text>
+<text x="24" y="63" class="small">冷媒管路、空氣風道與排水互不相通；尺寸不按比例</text>
+<defs>
+<marker id="eng-cold-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M0 0L10 5L0 10Z" fill="#0077dd"/>
+</marker>
+<marker id="eng-warm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M0 0L10 5L0 10Z" fill="#dd7524"/>
+</marker>
+</defs>
+<rect x="270" y="108" width="400" height="650" rx="12" fill="#f0f7fa" stroke="#77918c" stroke-width="8"/>
+<path d="M270 404H670" stroke="#77918c" stroke-width="12"/>
+<text x="296" y="144" class="small">冷凍室 約-18°C（後方風道）</text>
+<text x="296" y="445" class="small">冷藏室 約3°C</text>
+<path d="M355 559H590M355 662H590" stroke="#a8b7b4" stroke-width="3" fill="none"/>
+<g id="r-component-door" data-component="door" data-label="雙門箱體" data-note="開門增加箱內熱負載；本版新增DS2使M1停轉，原有冷凍需求下COMP仍運轉。">
+<rect class="hit" x="647" y="113" width="60" height="641" rx="6"/>
+<path id="r-door-freezer" class="symbol door-panel" d="M675 118V392"/>
+<path id="r-door-fresh" class="symbol door-panel" d="M675 420V745"/>
+<text x="630" y="785" class="small">雙門箱體</text>
+</g>
+<path id="r-pipe-0" class="pipe hot" d="M160 874H50V210H92"/>
+<path id="r-motion-0" class="flow-motion refrigeration-motion" d="M160 874H50V210H92"/>
+<path id="r-pipe-1" class="pipe liquid" d="M150 330H184V490H146"/>
+<path id="r-motion-1" class="flow-motion refrigeration-motion" d="M150 330H184V490H146"/>
+<path id="r-pipe-2" class="pipe liquid" d="M146 535V610H210V520"/>
+<path id="r-motion-2" class="flow-motion refrigeration-motion" d="M146 535V610H210V520"/>
+<path id="r-pipe-3" class="pipe wet" d="M246 520V280H317"/>
+<path id="r-motion-3" class="flow-motion refrigeration-motion" d="M246 520V280H317"/>
+<path id="r-pipe-4" class="pipe suction" d="M587 280H708V827H225V880H200"/>
+<path id="r-motion-4" class="flow-motion refrigeration-motion" d="M587 280H708V827H225V880H200"/>
+<g id="r-component-condenser" data-component="condenser" data-label="冷凝器" data-note="背部自然散熱冷凝器向周圍環境排熱，與上方3D一致，不新增冷凝風扇。" data-model="condenser">
+<rect class="hit" x="21" y="148" width="143" height="225" rx="6"/>
+<rect class="symbol" x="90" y="195" width="61" height="135"/>
+<path class="pipe hot" d="M92 210H131V238H103V266H131"/>
+<path class="pipe liquid" d="M131 266V294H103V330H150"/>
+<text x="24" y="180" class="small">背部冷凝器</text>
+<text x="24" y="360" class="small">排熱 → 環境</text>
+</g>
+<g id="r-component-drier" data-component="drier" data-label="乾燥過濾器" data-note="吸附水分並攔截固體雜質，位於冷凝器與毛細管之間。" data-model="drier">
+<rect class="hit" x="21" y="442" width="145" height="107" rx="6"/>
+<rect class="symbol" x="130" y="490" width="32" height="45" rx="12"/>
+<text x="24" y="468" class="small">乾燥過濾器</text>
+</g>
+<g id="r-component-capillary" data-component="capillary" data-label="毛細管" data-note="固定節流阻力使冷媒降壓，出口通常為液汽兩相；與空氣風道不同。" data-model="capillary">
+<rect class="hit" x="164" y="497" width="91" height="145" rx="6"/>
+<path class="pipe liquid" d="M210 520V529H232V545H210V561H232V577H210V593H246V520"/>
+<text x="170" y="629" class="small">毛細管節流</text>
+</g>
+<g id="r-component-evaporator" data-component="evaporator" data-label="蒸發器" data-note="位於冷凍室後方，冷媒隔著管壁吸收箱內空氣熱量；除霜時停止主動冷媒循環。" data-model="evaporator">
+<rect class="hit" x="307" y="210" width="292" height="107" rx="6"/>
+<rect class="symbol" x="317" y="252" width="270" height="57"/>
+<path class="pipe wet" d="M317 280H340V265H363V298H386V265H410V298H434V265H457"/>
+<path class="pipe suction" d="M457 265V298H480V265H507V298H537V280H587"/>
+<text x="342" y="234" class="small">蒸發器　吸熱蒸發</text>
+</g>
+<g id="r-frost" class="frost" stroke="#87c8e1" stroke-width="3">
+<path d="M333 248V308M370 248V308M409 248V308M448 248V308M487 248V308M526 248V308M568 248V308"/>
+</g>
+<g id="r-component-M1" data-component="M1" data-label="蒸發器風扇 M1" data-note="由DT的NC端經新增門開關DS2供電；門開時DS2斷開，M1停轉，門關且有冷凍需求時恢復。DS2不是原參考圖接點。" data-model="evaporatorFan">
+<rect class="hit" x="357" y="327" width="209" height="78" rx="6"/>
+<circle class="symbol load" cx="449" cy="361" r="27"/>
+<g id="r-fan-blades" class="fan-blades">
+<path d="M449 361Q407 327 432 330Q468 334 449 361Q490 342 480 368Q466 391 449 361Q450 402 430 385Q418 360 449 361" fill="#8fbccc"/>
+</g>
+<text x="386" y="392" class="small">M1 蒸發器風扇</text>
+</g>
+<g id="r-component-DH" data-component="DH" data-label="除霜電熱器 DH" data-note="DT在NO且BT閉合時正常加熱。M2計時也經TF、DH回N，但僅有受M2阻抗限制的微量電流，不標示為正常加熱。" data-model="defrostHeater">
+<rect class="hit" x="286" y="309" width="136" height="57" rx="6"/>
+<rect class="heat-halo" x="315" y="311" width="98" height="31" rx="8"/>
+<path class="symbol load" d="M319 326H334V318H345V338H357V318H369V338H381V318H393V326H407"/>
+<text x="291" y="358" class="small">DH 除霜電熱器</text>
+</g>
+<g id="r-component-BT" data-component="BT" data-label="雙金屬除霜溫控器 BT" data-note="冷態閉合，除霜達終止溫度斷開DH加熱路徑，並解除M2旁路。正常終止值未指定，不等於TF熔斷值。">
+<rect class="hit" x="493" y="163" width="105" height="80" rx="6"/>
+<circle class="symbol" cx="542" cy="224" r="13"/>
+<text x="500" y="189" class="small">BT 雙金屬</text>
+</g>
+<g id="r-component-TF" data-component="TF" data-label="溫度保險絲 TF" data-note="參考圖標70°C，屬異常過熱不可復歸保護，非正常除霜開關；實機須依銘牌型號選用。">
+<rect class="hit" x="561" y="312" width="100" height="62" rx="6"/>
+<rect class="symbol" x="594" y="321" width="33" height="18"/>
+<text x="568" y="360" class="small">TF 溫度保險絲</text>
+</g>
+<g id="r-component-TH" data-component="TH" data-label="溫度控制器 TH" data-note="機械感溫包經毛細感溫管驅動TH接點。教學示例≤3°C斷開、≥5°C閉合，串在DT與M2供電前，達溫時停止冷凍負載及計時；探頭不是電子電阻感測器。">
+<rect class="hit" x="290" y="450" width="181" height="69" rx="6"/>
+<circle class="symbol" cx="377" cy="470" r="17"/>
+<path class="wire" d="M377 470L392 458"/>
+<text x="341" y="506" class="small">TH 溫度控制器</text>
+</g>
+<g id="r-component-sensing-bulb" data-component="TH" data-label="溫度控制器 TH" data-note="冷藏室感溫包與TH為同一機械感溫控制組，密閉感溫管不接電源、不接冷媒。≤3°C斷開、≥5°C閉合為教學閾值，實際探頭位置與設定依機型。">
+<rect class="hit" x="314" y="583" width="203" height="62" rx="6"/>
+<path id="r-th-sensing-tube" class="mechanical-link" d="M377 488V522H329V588"/>
+<rect class="symbol" x="323" y="588" width="12" height="33" rx="5"/>
+<text x="344" y="611" class="small">TH 感溫包</text>
+<text id="r-sensed-temperature" x="344" y="637" class="small"></text>
+</g>
+<g id="r-component-DT" data-component="DT" data-label="除霜定時器 DT" data-note="真正單刀雙擲：C接NC為冷凍，C接NO為除霜。端子僅功能代號，實機腳位須查原廠。">
+<rect class="hit" x="465" y="451" width="140" height="87" rx="6"/>
+<rect class="symbol" x="470" y="461" width="86" height="36" rx="6"/>
+<text x="478" y="486" class="small">DT／M2</text>
+<text x="478" y="526" class="small">除霜定時器</text>
+</g>
+<g id="r-component-M2" data-component="M2" data-label="定時器馬達 M2" data-note="一端接TH後的C節點，另一端接BT後、TF前。冷凍時經TF與DH計時；除霜BT閉合時被旁路停轉，BT斷開後恢復計時。">
+<rect class="hit" x="471" y="533" width="180" height="25" rx="6"/>
+<text x="480" y="550" class="small">M2 定時馬達（DT內）</text>
+</g>
+<g id="r-component-LP" data-component="LP" data-label="箱內照明燈 LP" data-note="參考圖為10W照明燈，由門開關獨立控制，不受TH及DT位置限制；此處保留原圖規格示例。">
+<rect class="hit" x="529" y="575" width="104" height="85" rx="6"/>
+<circle class="symbol load" cx="570" cy="600" r="18"/>
+<path class="symbol" d="M558 588L582 612M558 612L582 588"/>
+<text x="536" y="644" class="small">LP 照明</text>
+</g>
+<g id="r-component-DS" data-component="DS" data-label="門開關 DS" data-note="DS1控制照明，門開閉合；新增DS2串在M1支路，門開斷開而停風。兩接點機械連動但電氣隔離；原參考圖僅有DS1，DS2為新增教學配置。">
+<rect class="hit" x="583" y="596" width="88" height="99" rx="6"/>
+<rect class="symbol" x="653" y="609" width="16" height="25"/>
+<text x="556" y="685" class="small">DS1／DS2 門開關</text>
+</g>
+<g id="r-component-duct" data-component="duct" data-label="送風／回風風道" data-note="冷風分配至兩室，回風返回蒸發器；氣流為示意，非計算流場。">
+<rect class="hit" x="284" y="706" width="289" height="33" rx="6"/>
+<path class="air-cold forced-air" d="M478 362H600V347H576"/>
+<path class="air-cold forced-air" d="M478 362H621V583H450"/>
+<path class="air-warm forced-air" d="M406 682H294V310H317"/>
+<path class="air-warm forced-air" d="M318 389H297V306H317"/>
+<text x="295" y="733" class="small">藍：送風　橘：回風</text>
+</g>
+<g id="r-door-air" class="door-air">
+<path class="air-warm" d="M735 527H646"/>
+<path class="air-cold" d="M607 569H733"/>
+<text x="555" y="710" class="small">開門：暖風進入／冷風逸散</text>
+</g>
+<g id="r-component-drain" data-component="drain" data-label="排水管與集水盤" data-note="融霜水經排水管至底部集水盤，不與密閉冷媒管路相通。">
+<rect class="hit" x="363" y="934" width="226" height="79" rx="6"/>
+<path id="r-drain-pipe" d="M310 343H417M310 343V805H342V947H460" stroke="#81928e" stroke-width="2" fill="none"/>
+<path class="symbol" d="M412 947V963H548V947"/>
+<text x="382" y="998" class="small">排水管 → 底部集水盤</text>
+</g>
+<g id="r-meltwater" class="meltwater" fill="#3ea5ce">
+<circle cx="310" cy="410" r="4"/>
+<circle cx="310" cy="525" r="4"/>
+<circle cx="310" cy="646" r="4"/>
+<circle cx="342" cy="866" r="4"/>
+</g>
+<g id="r-component-COMP" data-component="COMP" data-label="全密閉壓縮機 COMP" data-note="R為運轉端、S為啟動端、C為共同端。運轉及啟動繞組共用C，OLP串在C端；PTC並非與整台壓縮機串聯。" data-model="compressor">
+<rect class="hit" x="60" y="846" width="220" height="126" rx="6"/>
+<ellipse class="symbol load" cx="174" cy="893" rx="50" ry="42"/>
+<text x="66" y="961" class="small">COMP 全密閉壓縮機</text>
+</g>
+<g id="r-component-PTC" data-component="PTC" data-label="PTC啟動器 PTC" data-note="冷態低電阻支路供應S端啟動繞組；升溫後高電阻使電流大幅降低，並非完全斷路。此圖初始顯示正常運轉，可切換啟動瞬間。">
+<rect class="hit" x="226" y="838" width="53" height="72" rx="6"/>
+<rect class="symbol load" x="235" y="877" width="35" height="26"/>
+<text x="226" y="863" class="small">PTC</text>
+</g>
+<g id="r-component-OLP" data-component="OLP" data-label="過載保護器 OLP" data-note="串聯在壓縮機C端，溫升或過流時保護兩繞組。此模組假設保護器正常閉合；不可短接。">
+<rect class="hit" x="227" y="908" width="52" height="68" rx="6"/>
+<rect class="symbol" x="233" y="919" width="35" height="23"/>
+<text x="234" y="969" class="small">OLP</text>
+</g>
+<text x="24" y="1044" class="small">冷媒：壓縮機 → 冷凝器 → 乾燥過濾器 → 毛細管</text>
+<text x="24" y="1073" class="small">→ 蒸發器 → 壓縮機（封閉迴路，不是空氣迴路）</text>
+<text x="24" y="1115" class="small">元件位置為典型示意，TH／DT／BT／TF位置依機型而異。</text>
+<text x="24" y="1145" class="small">系統圖與電路圖同代號，均不改變上方3D的運轉狀態。</text>
+<text x="24" y="1175" class="small">管徑、溫度、結霜速度均非實測；不新增選配冷凝風扇。</text>
+</svg></div></article>
+<article class="engineering-card"><h3 id="electrical-svg-title">教材式電氣梯形原理圖</h3><div class="engineering-scroll" tabindex="0" role="region" aria-label="電路圖，可水平捲動"><svg id="electrical-schematic" viewBox="0 0 760 1220" role="group" aria-labelledby="electrical-svg-title">
+<text x="24" y="34" class="small">E-03　教材式電氣梯形原理圖（Ladder Diagram）</text>
+<text x="24" y="62" class="small">AC 220 V／50 Hz；左L、右N兩條垂直母線</text>
+<text x="24" y="90" class="small">各支路橫向排列；DT切換後共用母線保留實際接線</text>
+<text x="24" y="118" class="small">紅螞蟻線＝工作電流；疏線＝限流；藍框＝選取</text>
+<text x="31" y="204" class="small">L</text>
+<text x="707" y="204" class="small">N</text>
+<path id="e-rail-L" class="wire" d="M40 220V390"/>
+<path id="e-rail-N" class="wire" d="M720 220V900"/>
+<path id="e-wire-lampL" data-edge="lampL" class="wire" d="M40 220H300"/>
+<path id="e-wire-feedTH" data-edge="feedTH" class="wire" d="M40 220V390H100"/>
+<path id="e-wire-lampFeed" data-edge="lampFeed" class="wire" d="M340 220H575"/>
+<path id="e-wire-lampN" data-edge="lampN" class="wire" d="M625 220H720"/>
+<path id="e-wire-neutral2" data-edge="neutral2" class="wire" d="M720 220V520"/>
+<path id="e-wire-neutral3" data-edge="neutral3" class="wire" d="M720 520V700"/>
+<path id="e-wire-neutralComp" data-edge="neutralComp" class="wire" d="M720 700V850"/>
+<path id="e-wire-neutral4" data-edge="neutral4" class="wire" d="M720 850V900"/>
+<path id="e-wire-thC1" data-edge="thC1" class="wire" d="M140 390H185"/>
+<path id="e-wire-thC" data-edge="thC" class="wire" d="M185 390H260"/>
+<path id="e-wire-motorFeed" data-edge="motorFeed" class="wire" d="M185 390V1020H240"/>
+<path id="e-wire-ncBus" data-edge="ncBus" class="wire" d="M360 370H410V520"/>
+<path id="e-wire-ncFan" data-edge="ncFan" class="wire" d="M410 520V640"/>
+<path id="e-wire-fanFeed" data-edge="fanFeed" class="wire" d="M410 520H430"/>
+<path id="e-wire-fanAfterSwitch" data-edge="fanAfterSwitch" class="wire" d="M470 520H575"/>
+<path id="e-wire-fanN" data-edge="fanN" class="wire" d="M625 520H720"/>
+<path id="e-wire-runFeed" data-edge="runFeed" class="wire" d="M410 640H480"/>
+<path id="e-wire-runLink" data-edge="runLink" class="wire" d="M480 640V660"/>
+<path id="e-wire-ptcFeed" data-edge="ptcFeed" class="wire" d="M410 640V690"/>
+<path id="e-wire-startLink" data-edge="startLink" class="wire" d="M410 730V760H480"/>
+<path id="e-wire-commonLink" data-edge="commonLink" class="wire" d="M620 700H660"/>
+<path id="e-wire-commonN" data-edge="commonN" class="wire" d="M700 700H720"/>
+<path id="e-wire-noBT" data-edge="noBT" class="wire" d="M360 410H270V900H300"/>
+<path id="e-wire-btJ" data-edge="btJ" class="wire" d="M340 900H400"/>
+<path id="e-wire-jTF" data-edge="jTF" class="wire" d="M400 900H480"/>
+<path id="e-wire-tfDH" data-edge="tfDH" class="wire" d="M520 900H575"/>
+<path id="e-wire-heaterN" data-edge="heaterN" class="wire" d="M655 900H720"/>
+<path id="e-wire-motorJ" data-edge="motorJ" class="wire" d="M290 1020H400V900"/>
+<circle cx="40" cy="220" r="4" fill="#64748b"/>
+<circle cx="40" cy="390" r="4" fill="#64748b"/>
+<circle cx="720" cy="220" r="4" fill="#64748b"/>
+<circle cx="720" cy="520" r="4" fill="#64748b"/>
+<circle cx="720" cy="700" r="4" fill="#64748b"/>
+<circle cx="720" cy="900" r="4" fill="#64748b"/>
+<circle cx="185" cy="390" r="4" fill="#64748b"/>
+<circle cx="410" cy="520" r="4" fill="#64748b"/>
+<circle cx="410" cy="640" r="4" fill="#64748b"/>
+<circle cx="400" cy="900" r="4" fill="#64748b"/>
+<circle cx="620" cy="700" r="4" fill="#64748b"/>
+<g id="e-component-DS" data-component="DS" data-label="門開關 DS" data-note="DS1控制照明，門開閉合；新增DS2串在M1支路，門開斷開而停風。兩接點機械連動但電氣隔離；原參考圖僅有DS1，DS2為新增教學配置。"><rect class="hit" x="285" y="175" width="75" height="75" rx="6"/><path class="symbol" d="M300 210V230M340 210V230"/><path id="e-contact-DS" data-edge="doorSwitch" data-switch="DS" class="wire" d="M300 220L340 200"/><text x="292" y="195" class="small">DS1 照明接點</text></g>
+<g id="e-component-LP" data-component="LP" data-label="箱內照明燈 LP" data-note="參考圖為10W照明燈，由門開關獨立控制，不受TH及DT位置限制；此處保留原圖規格示例。"><rect class="hit" x="555" y="182" width="123" height="87" rx="6"/><circle id="e-lamp-LP" data-edge="lamp" class="symbol load" cx="600" cy="220" r="25"/><path class="symbol" d="M583 203L617 237M583 237L617 203"/><text x="560" y="267" class="small">LP 照明10W</text></g>
+<g id="e-component-TH" data-component="TH" data-label="溫度控制器 TH" data-note="機械感溫包經毛細感溫管驅動TH接點。教學示例≤3°C斷開、≥5°C閉合，串在DT與M2供電前，達溫時停止冷凍負載及計時；探頭不是電子電阻感測器。"><rect class="hit" x="85" y="345" width="75" height="75" rx="6"/><path class="symbol" d="M100 380V400M140 380V400"/><path id="e-contact-TH" data-edge="thermostat" data-switch="TH" class="wire" d="M100 390L140 390"/><text x="92" y="365" class="small">TH 溫控接點</text></g>
+<g id="e-component-sensing-bulb" data-component="TH" data-label="溫度控制器 TH" data-note="冷藏室感溫包與TH為同一機械感溫控制組，密閉感溫管不接電源、不接冷媒。≤3°C斷開、≥5°C閉合為教學閾值，實際探頭位置與設定依機型。"><rect class="hit" x="61" y="424" width="172" height="96" rx="6"/><path id="e-th-sensing-tube" class="mechanical-link" d="M120 399V430H80V449"/><rect class="symbol" x="74" y="449" width="12" height="28" rx="5"/><text x="96" y="470" class="small">TH 感溫包</text><text x="65" y="498" class="small"><tspan id="e-sensed-temperature"></tspan></text></g>
+<g id="e-component-DT" data-component="DT" data-label="除霜定時器 DT" data-note="真正單刀雙擲：C接NC為冷凍，C接NO為除霜。端子僅功能代號，實機腳位須查原廠。"><rect class="hit" x="243" y="326" width="152" height="122" rx="6"/><rect class="symbol" x="246" y="340" width="147" height="97" rx="6"/><circle class="symbol" cx="260" cy="390" r="4"/><circle class="symbol" cx="360" cy="370" r="4"/><circle class="symbol" cx="360" cy="410" r="4"/><path id="e-switch-DT" class="wire" d="M260 390L360 370"/><text x="256" y="331" class="small">DT 單刀雙擲</text><text x="250" y="421" class="small">C</text><text x="366" y="365" class="small">NC</text><text x="366" y="430" class="small">NO</text></g>
+<g id="e-component-DS2" data-component="DS" data-label="門開關 DS" data-note="DS1控制照明，門開閉合；新增DS2串在M1支路，門開斷開而停風。兩接點機械連動但電氣隔離；原參考圖僅有DS1，DS2為新增教學配置。"><rect class="hit" x="415" y="475" width="75" height="75" rx="6"/><path class="symbol" d="M430 510V530M470 510V530"/><path id="e-contact-DS2" data-edge="fanDoorSwitch" data-switch="DS2" class="wire" d="M430 520L470 520"/><text x="422" y="495" class="small">DS2 停風接點</text></g>
+<g id="e-component-M1" data-component="M1" data-label="蒸發器風扇 M1" data-note="由DT的NC端經新增門開關DS2供電；門開時DS2斷開，M1停轉，門關且有冷凍需求時恢復。DS2不是原參考圖接點。" data-model="evaporatorFan"><rect class="hit" x="555" y="480" width="127" height="91" rx="6"/><circle id="e-motor-M1" data-edge="fan" class="symbol load" cx="600" cy="520" r="25"/><text x="589" y="526" class="small">M1</text><text x="553" y="568" class="small">蒸發器風扇</text></g>
+<g id="e-door-mechanical-link" aria-label="DS1與DS2雙聯動接點，虛線表示機械連動，不是導線"><path id="e-ds-linkage" class="mechanical-link" d="M320 230V295H450V510"/><text x="461" y="294" class="small">DS1／DS2 雙聯動接點</text><text x="461" y="320" class="small">同一推桿；機械連動，非導線</text></g>
+<g id="e-component-COMP" data-component="COMP" data-label="全密閉壓縮機 COMP" data-note="R為運轉端、S為啟動端、C為共同端。運轉及啟動繞組共用C，OLP串在C端；PTC並非與整台壓縮機串聯。" data-model="compressor">
+<rect class="hit" x="460" y="615" width="195" height="217" rx="6"/>
+<rect id="e-compressor-enclosure" class="symbol compressor-enclosure" x="466" y="623" width="182" height="175" rx="12"/>
+<path id="e-winding-run" data-edge="run" class="wire load" d="M480 660H495Q505 642 515 660Q525 642 535 660Q545 642 555 660H620V700"/>
+<path id="e-winding-start" data-edge="start" class="wire load" d="M480 760H495Q505 742 515 760Q525 742 535 760Q545 742 555 760H620V700"/>
+<circle id="e-terminal-R" cx="480" cy="660" r="4" fill="#64748b"/>
+<circle id="e-terminal-S" cx="480" cy="760" r="4" fill="#64748b"/>
+<circle id="e-terminal-C" cx="620" cy="700" r="4" fill="#64748b"/>
+<text x="480" y="698" class="small">R 運轉繞組</text>
+<text x="480" y="733" class="small">S 啟動繞組</text>
+<text x="623" y="694" class="small">C</text>
+<text x="478" y="824" class="small">COMP 壓縮機馬達</text>
+</g>
+<g id="e-component-PTC" data-component="PTC" data-label="PTC啟動器 PTC" data-note="冷態低電阻支路供應S端啟動繞組；升溫後高電阻使電流大幅降低，並非完全斷路。此圖初始顯示正常運轉，可切換啟動瞬間。"><rect class="hit" x="299" y="676" width="136" height="79" rx="6"/><rect id="e-resistor-PTC" data-edge="ptc" class="symbol" x="396" y="690" width="28" height="40"/><path class="symbol" d="M391 730L429 690"/><path id="e-ptc-current" data-edge="ptc" class="wire" d="M410 690V730"/><text x="303" y="704" class="small">PTC 啟動器</text><text x="303" y="730" class="small">R–S支路</text></g>
+<g id="e-component-OLP" data-component="OLP" data-label="過載保護器 OLP" data-note="串聯在壓縮機C端，溫升或過流時保護兩繞組。此模組假設保護器正常閉合；不可短接。"><rect class="hit" x="651" y="659" width="63" height="72" rx="6"/><rect id="e-protector-OLP" data-edge="olp" class="symbol" x="660" y="686" width="40" height="28"/><path id="e-olp-contact" data-edge="olp" class="wire" d="M660 700H674L686 697H700"/><text x="658" y="677" class="small">OLP</text></g>
+<g id="e-component-BT" data-component="BT" data-label="雙金屬除霜溫控器 BT" data-note="冷態閉合，除霜達終止溫度斷開DH加熱路徑，並解除M2旁路。正常終止值未指定，不等於TF熔斷值。"><rect class="hit" x="285" y="855" width="75" height="75" rx="6"/><path class="symbol" d="M300 890V910M340 890V910"/><path id="e-contact-BT" data-edge="bimetal" data-switch="BT" class="wire" d="M300 900L340 900"/><text x="292" y="875" class="small">BT 雙金屬</text></g>
+<g id="e-component-TF" data-component="TF" data-label="溫度保險絲 TF" data-note="參考圖標70°C，屬異常過熱不可復歸保護，非正常除霜開關；實機須依銘牌型號選用。"><rect class="hit" x="461" y="855" width="85" height="68" rx="6"/><rect id="e-protector-TF" data-edge="fuse" class="symbol" x="480" y="887" width="40" height="26"/><path id="e-fuse-link" data-edge="fuse" class="wire" d="M480 900H520"/><text x="465" y="873" class="small">TF 70°C</text></g>
+<g id="e-component-DH" data-component="DH" data-label="除霜電熱器 DH" data-note="DT在NO且BT閉合時正常加熱。M2計時也經TF、DH回N，但僅有受M2阻抗限制的微量電流，不標示為正常加熱。" data-model="defrostHeater"><rect class="hit" x="556" y="859" width="139" height="92" rx="6"/><path id="e-resistor-DH" data-edge="heater" class="wire load" d="M575 900H585V886H597V914H609V886H621V914H633V900H655"/><text x="562" y="945" class="small">DH 除霜電熱器</text></g>
+<g id="e-component-M2" data-component="M2" data-label="定時器馬達 M2" data-note="一端接TH後的C節點，另一端接BT後、TF前。冷凍時經TF與DH計時；除霜BT閉合時被旁路停轉，BT斷開後恢復計時。"><rect class="hit" x="224" y="979" width="165" height="90" rx="6"/><circle id="e-motor-M2" data-edge="timer" class="symbol load" cx="265" cy="1020" r="25"/><text x="253" y="1026" class="small">M2</text><text x="226" y="1066" class="small">DT內部定時馬達</text></g>
+<text x="24" y="1110" class="small">M2回路借用TF／DH回N，不能改為獨立常供電橫檔。</text>
+<text x="24" y="1138" class="small">DT的NC／NO互斥；分支起點為DT切換後的共用節點。</text>
+<text x="24" y="1166" class="small">實心圓＝電氣連接；虛線感溫／門聯動均非導線。</text>
+<text x="24" y="1194" class="small">L/N為教學配置；非特定機型維修／施工接線圖。</text>
+</svg></div></article>
+</div>
+<p>梯形圖左L／右N為兩條垂直電源母線，照明、溫控分配、風扇、壓縮機、除霜及計時支路分層橫向排列。TH與DT共用供電、M2借用TF／DH的原始拓樸均保留，未將各負載錯改為獨立常供電。電路：<span style="color:#DC2626">紅色流動虛線＝閉合工作電流</span>；較疏、較慢的紅虛線＝限流支路（不是完整負載功率）；灰線＝無工作電流。元件邊框不隨通電變紅，藍框僅表示選取。螞蟻線為通電提示，不表示交流電流的實際方向。</p>
+<p>系統管路：紅＝高壓吐出蒸氣、黃橘＝高壓液體、青＝節流後兩相、深藍＝低壓回氣。送回風另用箭頭，不與冷媒混合。</p>
+<p id="engineering-mode-explanation"></p>
+<p id="engineering-detail-status" role="status"></p>
+<div class="engineering-scroll" tabindex="0" role="region" aria-label="四種狀態總覽，可水平捲動"><table id="engineering-state-table"><caption>元件狀態總覽（所選情境以欄位標示）</caption><thead><tr><th scope="col">元件</th><th scope="col" data-mode-column="cooling">冷凍運轉</th><th scope="col" data-mode-column="standby">達溫待機</th><th scope="col" data-mode-column="defrost">自動除霜</th><th scope="col" data-mode-column="door">開門狀態</th></tr></thead><tbody></tbody></table></div>
+<p>四個情境假設OLP／TF完整。自動除霜初始BT冷態閉合；可另模擬BT正常終止。圖中融霜動畫只表達融水方向，非真實融霜時間；定時器返回NC由模式切換示意，不模擬真實計時。接點、額定值與端子排列須查原廠。</p>
+<p id="engineering-selection" role="status">目前未固定元件。</p>
+</section>
+          <div id="engineering-tooltip" class="engineering-tooltip" role="tooltip" hidden></div>
           <p class="stage-hint">拖曳旋轉，點選元件探索。選取時元件保持半透明並以綠框標示，其他模型淡化；返回整機後恢復半透明透視開關的設定。接管以半透明顯示，便於觀察冷媒粒子。</p>
           <details class="stage-hint"><summary>操作說明</summary><p>滑鼠：拖曳旋轉、滾輪縮放、右鍵平移；觸控：單指旋轉、雙指縮放或平移。點選設備與元件清單或模型切換視圖，壓縮機內部零件可直接聚焦。手機上可收合資訊以觀察模型；重置視角會回到冰箱整機視角。</p></details>
           <details class="legend-box">
@@ -234,7 +606,7 @@
             <p>箱內短拖尾粒子示意送回風與吸熱，並非計算所得的流場、溫度或風量；實際出回風口與流向依機型及擺放物品而異。</p>
             <p>選取元件保持半透明，其他模型淡化；綠色框線標示選取或滑鼠指向的元件。</p>
             <p>壓縮機殼內的吸、排氣通道未建模；閥片附近粒子與開閉為理想化示意，實際構造、流路與閥片動作依機型及工況而異。</p>
-            <p>除霜加熱器僅展示位置與功能；目前沒有除霜模式或控制程序，實際運作依機型而異。</p>
+            <p>3D 的除霜加熱器僅展示位置與功能，沒有模擬除霜控制；下方工程圖可獨立切換製冷／除霜示意，不控制 3D，實際運作依機型而異。</p>
             <p>本模型為教學示意，構造、管徑與尺寸非實測；冷媒粒子為辨識而放大。壓縮機內部與閥片運動採理想化簡化規則，實際閥片開閉取決於壓差、機型及工況，顏色並非實測。</p>
             <p>原理參考：<a href="https://en.wikipedia.org/wiki/Vapor-compression_refrigeration" target="_blank" rel="noopener noreferrer">蒸氣壓縮式冷凍循環</a>；壓縮機配置參考：<a href="https://patents.google.com/patent/US8601933B2/en" target="_blank" rel="noopener noreferrer">家用密閉壓縮機剖面及構造說明（圖 1、9）</a>。模型為獨立繪製的概念示意，非依特定機型拆解。</p>
           </details>
@@ -244,6 +616,427 @@
   </main>
   <script type="module">
     import { createFlowTimeMap, refrigerantFlowProfile } from "./assets/flow-distance.js?v=2";
+    const engineering = document.getElementById("engineering");
+    for (const button of engineering.querySelectorAll("[data-dashboard-component]")) {
+      const match = engineering.querySelector(`svg [data-component="${button.dataset.dashboardComponent}"]`);
+      for (const key of ["component", "label", "note", "model"]) {
+        if (match.dataset[key]) button.dataset[key] = match.dataset[key];
+      }
+    }
+    const diagramComponents = [...engineering.querySelectorAll("[data-component]")];
+    const diagramTooltip = document.getElementById("engineering-tooltip");
+    const diagramSelection = document.getElementById("engineering-selection");
+    let diagramPinned = null;
+    let diagramModelSelection = null;
+    let diagramHover = null;
+    function updateDiagramHighlights() {
+      for (const component of diagramComponents) {
+        component.classList.toggle("is-highlighted", component.dataset.component === (diagramHover || diagramPinned));
+        component.classList.toggle("is-selected", component.dataset.model === diagramModelSelection
+          || component.dataset.component === diagramPinned);
+        component.setAttribute("aria-pressed", String(component.dataset.component === diagramPinned));
+      }
+    }
+    function positionDiagramTooltip(component, event) {
+      const bounds = component.getBoundingClientRect();
+      const x = event && Number.isFinite(event.clientX) ? event.clientX : bounds.left + bounds.width / 2;
+      const y = event && Number.isFinite(event.clientY) ? event.clientY : bounds.bottom;
+      diagramTooltip.style.left = `${Math.max(12, Math.min(x + 12, window.innerWidth - diagramTooltip.offsetWidth - 12))}px`;
+      diagramTooltip.style.top = `${Math.max(12, Math.min(y + 12, window.innerHeight - diagramTooltip.offsetHeight - 12))}px`;
+    }
+    function showDiagramTooltip(component, event) {
+      diagramHover = component.dataset.component;
+      updateDiagramHighlights();
+      diagramTooltip.textContent = `${component.dataset.label}：${component.dataset.note} 目前：${component.dataset.state || "依圖表情境"}。`;
+      diagramTooltip.hidden = false;
+      component.setAttribute("aria-describedby", "engineering-tooltip");
+      positionDiagramTooltip(component, event);
+    }
+    function hideDiagramTooltip() {
+      diagramHover = null;
+      diagramTooltip.hidden = true;
+      for (const component of diagramComponents) component.removeAttribute("aria-describedby");
+      updateDiagramHighlights();
+    }
+    function pinDiagramComponent(component) {
+      let description = `${component.dataset.label}：${component.dataset.note} 目前：${component.dataset.state || "依圖表情境"}。`;
+      if (component.dataset.model) {
+        const button = document.querySelector(`.cycle [data-cycle="${component.dataset.model}"]`);
+        if (button && !document.getElementById("load-status").hidden) {
+          description += ` 3D尚未就緒：${document.getElementById("load-status").textContent}。請確認模型狀態後再點選聚焦。`;
+        } else if (button) button.click();
+      }
+      diagramSelection.textContent = description;
+      diagramPinned = component.dataset.component;
+      updateDiagramHighlights();
+    }
+    for (const component of diagramComponents) {
+      component.setAttribute("tabindex", "0");
+      component.setAttribute("role", "button");
+      component.setAttribute("aria-label", component.dataset.label);
+      component.setAttribute("aria-pressed", "false");
+      component.addEventListener("pointerenter", (event) => showDiagramTooltip(component, event));
+      component.addEventListener("pointermove", (event) => positionDiagramTooltip(component, event));
+      component.addEventListener("pointerleave", hideDiagramTooltip);
+      component.addEventListener("focus", () => showDiagramTooltip(component));
+      component.addEventListener("blur", hideDiagramTooltip);
+      component.addEventListener("click", () => pinDiagramComponent(component));
+      component.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          pinDiagramComponent(component);
+        }
+      });
+    }
+    engineering.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      diagramPinned = null;
+      hideDiagramTooltip();
+      diagramSelection.textContent = "已清除固定說明；3D選取狀態不變。";
+    });
+    function refreshDiagramTooltip() {
+      const focused = diagramComponents.includes(document.activeElement) && document.activeElement;
+      if (focused && !diagramTooltip.hidden) positionDiagramTooltip(focused);
+      else hideDiagramTooltip();
+    }
+    window.addEventListener("scroll", refreshDiagramTooltip, { passive: true });
+    window.addEventListener("resize", refreshDiagramTooltip);
+    engineering.addEventListener("scroll", refreshDiagramTooltip, true);
+    const diagramModes = {
+      cooling: { label: "冷凍運轉", th: true, dt: "NC", door: false, description: "箱溫高於設定值，TH閉合，DT的C–NC供應COMP與M1進行冷凍。M2經TF／DH計時，DH只有受M2阻抗限制的微量電流，不正常加熱。" },
+      standby: { label: "達溫待機", th: false, dt: "NC", door: false, description: "達到設定溫度，TH斷開，冷凍負載與M2均停止；DT維持NC。再有冷凍需求時恢復運轉。" },
+      defrost: { label: "自動除霜", th: true, dt: "NO", door: false, description: "TH可供電，DT切C–NO，BT冷態閉合，TF完整，DH加熱；COMP與M1停止。BT閉合時旁路M2，使M2停轉；BT正常升溫斷開後，DH停止正常加熱，M2經TF／DH恢復計時。" },
+      door: { label: "開門狀態", th: true, dt: "NC", door: true, description: "原先有冷凍需求且DT在NC。DS1閉合使LP點亮，新增DS2斷開使M1停轉；COMP仍運轉。暖空氣進入、冷氣逸散，增加熱負載。DS2為新增教學配置，非原參考圖接線。" },
+    };
+    const diagramThermalSettings = { cutOut: 3, cutIn: 5, defrostEnd: 8 };
+    const diagramDemoStages = [
+      { label: "冷凍降溫", dt: "NC", from: 7, to: 3, duration: 4000 },
+      { label: "達溫待機／回溫", dt: "NC", from: 3, to: 5, duration: 4000 },
+      { label: "回溫再啟動／DT累積運轉", dt: "NC", from: 5, to: 3.6, duration: 4000 },
+      { label: "DT切換除霜／BT感溫", dt: "NO", from: 3.6, to: 4.2, duration: 4000 },
+      { label: "BT終止加熱／M2恢復計時", dt: "NO", from: 4.2, to: 4.5, duration: 3000 },
+    ];
+    let diagramState = { mode: "cooling", btOpen: false, starting: false, temperature: 7, thClosed: true, evaporatorTemperature: -18 };
+    let diagramDemo = { active: false, paused: false, stage: 0, elapsed: 0, lastTick: 0 };
+    let diagramDemoInterval = null;
+    function senseThermostat(temperature, closed) {
+      if (temperature <= diagramThermalSettings.cutOut) return false;
+      if (temperature >= diagramThermalSettings.cutIn) return true;
+      return closed;
+    }
+    // The graph follows the reference plus an isolated door-operated fan contact.
+    // Impedances are relative teaching
+    // values only; this DC-equivalent connectivity check is not an AC current calculation.
+    const wireNodes = {
+      lampL: ["L","dsA"], feedTH: ["L","thA"],
+      lampFeed: ["dsB","lampA"], lampN: ["lampB","N"],
+      neutral2: ["N","nFan"], neutral3: ["nFan","nComp"],
+      neutralComp: ["nComp","n685"], neutral4: ["n685","nHeat"],
+      thC1: ["thB","cFeed"], thC: ["cFeed","C"], motorFeed: ["cFeed","m2A"],
+      ncBus: ["NC","fanJ"], ncFan: ["fanJ","runJ"], fanFeed: ["fanJ","ds2A"],
+      fanAfterSwitch: ["ds2B","fanA"], fanN: ["fanB","nFan"],
+      runFeed: ["runJ","runPre"], runLink: ["runPre","R"], ptcFeed: ["runJ","ptcA"],
+      startLink: ["ptcB","S"], commonLink: ["CC","olpA"], commonN: ["olpB","nComp"],
+      noBT: ["NO","btA"], btJ: ["btB","J"], jTF: ["J","tfA"], tfDH: ["tfB","heaterA"],
+      heaterN: ["heaterB","nHeat"], motorJ: ["m2B","J"],
+    };
+    function solveDiagram(state) {
+      const mode = diagramModes[state.mode];
+      const edges = Object.entries(wireNodes).map(([id,[a,b]]) => ({ id, a, b, r: 0 }));
+      const add = (id,a,b,r,closed = true) => edges.push({ id,a,b,r,closed });
+      add("thermostat","thA","thB",0,state.thClosed ?? mode.th);
+      add("dtNC","C","NC",0,mode.dt === "NC");
+      add("dtNO","C","NO",0,mode.dt === "NO");
+      add("doorSwitch","dsA","dsB",0,mode.door);
+      add("fanDoorSwitch","ds2A","ds2B",0,!mode.door);
+      add("bimetal","btA","btB",0,!state.btOpen);
+      add("fuse","tfA","tfB",0); add("olp","olpA","olpB",0);
+      add("fan","fanA","fanB",40); add("lamp","lampA","lampB",60);
+      add("run","R","CC",30); add("start","S","CC",40);
+      add("ptc","ptcA","ptcB",state.starting ? 1 : 100000);
+      add("timer","m2A","m2B",100000); add("heater","heaterA","heaterB",1);
+      const liveEdges = edges.filter(e => e.closed !== false);
+      const parents = new Map(edges.flatMap(e => [[e.a,e.a],[e.b,e.b]]));
+      const find = n => parents.get(n) === n ? n : find(parents.get(n));
+      const ideal = liveEdges.filter(e => e.r === 0);
+      for (const e of ideal) parents.set(find(e.a),find(e.b));
+      const loads = liveEdges.filter(e => e.r > 0);
+      const sourceL = find("L"), sourceN = find("N");
+      if (sourceL === sourceN) throw new Error("教學電路電源短路");
+      const reachable = new Set([sourceL,sourceN]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const e of loads) if (reachable.has(find(e.a)) || reachable.has(find(e.b))) {
+          for (const n of [find(e.a),find(e.b)]) if (!reachable.has(n)) { reachable.add(n); changed = true; }
+        }
+      }
+      const nodes = [...reachable].filter(n => n !== sourceL && n !== sourceN);
+      const index = new Map(nodes.map((n,i) => [n,i]));
+      const matrix = nodes.map(() => Array(nodes.length + 1).fill(0));
+      for (const e of loads) {
+        if (!reachable.has(find(e.a))) continue;
+        for (const [n,other] of [[find(e.a),find(e.b)],[find(e.b),find(e.a)]]) {
+          if (!index.has(n)) continue;
+          const row = matrix[index.get(n)], g = 1 / e.r;
+          row[index.get(n)] += g;
+          if (index.has(other)) row[index.get(other)] -= g;
+          else if (other === sourceL) row[nodes.length] += g;
+        }
+      }
+      for (let i=0;i<nodes.length;i++) {
+        let pivot=i;
+        for (let j=i+1;j<nodes.length;j++) if (Math.abs(matrix[j][i]) > Math.abs(matrix[pivot][i])) pivot=j;
+        [matrix[i],matrix[pivot]] = [matrix[pivot],matrix[i]];
+        if (Math.abs(matrix[i][i]) < 1e-12) throw new Error("教學電路節點求解失敗，請檢查拓樸");
+        const divisor=matrix[i][i];
+        for (let k=i;k<=nodes.length;k++) matrix[i][k] /= divisor;
+        for (let j=0;j<nodes.length;j++) if (j!==i) {
+          const factor=matrix[j][i];
+          for (let k=i;k<=nodes.length;k++) matrix[j][k] -= factor*matrix[i][k];
+        }
+      }
+      const voltage = n => {
+        const root=find(n);
+        return root === sourceL ? 1 : root === sourceN ? 0 : index.has(root) ? matrix[index.get(root)][nodes.length] : 0;
+      };
+      const currents = Object.fromEntries(edges.map(e => [e.id,0]));
+      const injections = new Map([...parents.keys()].map(n => [n,0]));
+      for (const e of loads) {
+        const current=(voltage(e.a)-voltage(e.b))/e.r;
+        currents[e.id]=Math.abs(current);
+        injections.set(e.a,injections.get(e.a)+current);
+        injections.set(e.b,injections.get(e.b)-current);
+      }
+      // Ideal wires and closed contacts form trees. Cut each edge and apply KCL
+      // on the side without the ideal supply terminal to obtain its branch current.
+      for (const cut of ideal) {
+        const side=new Set([cut.a]), pending=[cut.a];
+        while (pending.length) {
+          const n=pending.pop();
+          for (const e of ideal) if (e !== cut && (e.a === n || e.b === n)) {
+            const other=e.a === n ? e.b : e.a;
+            if (!side.has(other)) { side.add(other); pending.push(other); }
+          }
+        }
+        if (side.has(cut.b)) throw new Error("教學電路含未定義的理想導線環路");
+        const useOtherSide=side.has("L") || side.has("N");
+        currents[cut.id]=Math.abs([...injections].filter(([n]) => find(n) === find(cut.a) && side.has(n) !== useOtherSide)
+          .reduce((sum,[,current]) => sum+current,0));
+      }
+      // Working-current threshold rejects numerical noise in open-ended branches.
+      const active = id => currents[id] > 1e-8;
+      return { currents, active, cooling: active("run"), heating: currents.heater > .01,
+        timer: active("timer"), lamp: active("lamp"), fan: active("fan") };
+    }
+    function componentStatuses(state, result) {
+      const m = diagramModes[state.mode];
+      return {
+        TH: (state.thClosed ?? m.th) ? "閉合" : "斷開", DT: `C–${m.dt}`,
+        COMP: result.cooling ? "運轉" : "停止", M1: result.fan ? "運轉" : "停止",
+        M2: result.timer ? "計時（經TF／DH）" : m.th && m.dt === "NO" ? "BT旁路，停轉" : "停止",
+        PTC: result.cooling ? state.starting ? "冷態低阻，啟動支路通電" : "熱態高阻，微量電流" : "無工作電流",
+        OLP: "正常閉合", BT: state.btOpen ? "升溫斷開" : "冷態閉合", TF: "完整（非正常控制）",
+        DH: result.heating ? "正常加熱" : result.timer ? "不加熱（僅計時微量電流）" : "停止",
+        DS: m.door ? "DS1閉合／DS2斷開" : "DS1斷開／DS2閉合", LP: result.lamp ? "點亮" : "熄滅",
+        evaporator: result.heating ? "除霜融霜" : result.cooling ? "吸熱蒸發" : "停止主動循環",
+        condenser: result.cooling ? "排熱冷凝" : "停止主動循環",
+        capillary: result.cooling ? "降壓節流" : "停止主動循環",
+        drier: result.cooling ? "冷媒通過" : "停止主動循環",
+        duct: result.fan ? "強制對流" : "停止強制對流", door: m.door ? "開啟" : "關閉",
+        drain: result.heating ? "融霜水排出" : "無主動融霜",
+      };
+    }
+    const tableKeys = ["TH","DT","COMP","M1","DH","LP","M2","PTC","BT","TF"];
+    function renderDiagram() {
+      const mode = diagramModes[diagramState.mode], result = solveDiagram(diagramState);
+      const statuses = componentStatuses(diagramState,result);
+      engineering.dataset.mode = diagramState.mode;
+      engineering.dataset.cooling = String(result.cooling);
+      engineering.dataset.fan = String(result.fan);
+      engineering.dataset.heating = String(result.heating);
+      engineering.dataset.door = String(mode.door);
+      engineering.dataset.bt = diagramState.btOpen ? "open" : "closed";
+      engineering.dataset.starting = String(diagramState.starting);
+      engineering.dataset.temperature = diagramState.temperature.toFixed(1);
+      engineering.dataset.evaporatorTemperature = diagramState.evaporatorTemperature.toFixed(1);
+      engineering.dataset.thClosed = String(diagramState.thClosed);
+      for (const id of ["e-sensed-temperature", "r-sensed-temperature"]) {
+        document.getElementById(id).textContent = `感溫 ${diagramState.temperature.toFixed(1)}°C`;
+      }
+      for (const edge of engineering.querySelectorAll("[data-edge]")) {
+        const current = result.currents[edge.dataset.edge];
+        edge.dataset.current = String(current > 1e-8);
+        edge.dataset.limited = String(current > 1e-8 && current < .0001);
+        edge.classList.toggle("is-current",current > 1e-8);
+        edge.classList.toggle("limited-current",current > 1e-8 && current < .0001);
+      }
+      const dt = document.getElementById("e-switch-DT");
+      dt.setAttribute("d",`M260 390L360 ${mode.dt === "NC" ? 370 : 410}`);
+      dt.dataset.closed = mode.dt;
+      dt.classList.toggle("is-current",result.active(mode.dt === "NC" ? "dtNC" : "dtNO"));
+      dt.classList.toggle("limited-current",result.currents[mode.dt === "NC" ? "dtNC" : "dtNO"] < .0001);
+      const contactPaths = {
+        TH: closed => `M100 390L140 ${closed ? 390 : 370}`,
+        DS: closed => `M300 220L340 ${closed ? 220 : 200}`,
+        DS2: closed => `M430 520L470 ${closed ? 520 : 500}`,
+        BT: closed => `M300 900L340 ${closed ? 900 : 880}`,
+      };
+      for (const [id,closed] of [["TH",diagramState.thClosed],["DS",mode.door],["DS2",!mode.door],["BT",!diagramState.btOpen]]) {
+        const contact=document.getElementById(`e-contact-${id}`);
+        contact.dataset.closed=String(closed);
+        contact.setAttribute("d",contactPaths[id](closed));
+      }
+      for (const c of diagramComponents) {
+        c.dataset.state = statuses[c.dataset.component];
+        const edge = { TH: "thermostat", DT: mode.dt === "NC" ? "dtNC" : "dtNO",
+          COMP: "run", M1: "fan", M2: "timer", PTC: "ptc", OLP: "olp", BT: "bimetal",
+          TF: "fuse", DH: "heater", DS: "doorSwitch", LP: "lamp" }[c.dataset.component];
+        c.dataset.energized = String(Boolean(edge && result.active(edge)));
+        c.dataset.running=String(({COMP:result.cooling,M1:result.fan,M2:result.timer,LP:result.lamp,PTC:result.cooling && diagramState.starting})[c.dataset.component] || false);
+        c.classList.toggle("heat-on", c.dataset.component === "DH" && result.heating);
+      }
+      for (const b of engineering.querySelectorAll("[data-diagram-mode]")) b.setAttribute("aria-pressed",String(b.dataset.diagramMode === diagramState.mode));
+      const start=document.getElementById("engineering-start"), bt=document.getElementById("engineering-bt");
+      start.disabled=!result.cooling; start.setAttribute("aria-pressed",String(diagramState.starting));
+      start.textContent=diagramState.starting ? "返回PTC正常運轉" : "顯示PTC啟動瞬間";
+      bt.hidden=diagramState.mode !== "defrost"; bt.setAttribute("aria-pressed",String(diagramState.btOpen));
+      bt.textContent=diagramState.btOpen ? "返回BT冷態閉合" : "模擬BT升溫斷開";
+      const dashboardLoads = { COMP: result.cooling, M1: result.fan, DH: result.heating, LP: result.lamp };
+      for (const row of engineering.querySelectorAll("[data-dashboard-key]")) {
+        const on = dashboardLoads[row.dataset.dashboardKey];
+        row.dataset.on = String(on);
+        row.querySelector("dd").textContent = on ? "通電" : "停止";
+      }
+      const summaries = {
+        cooling: "溫度控制器閉合，壓縮機及蒸發器風扇運轉。",
+        standby: "已達設定溫度，冷凍負載與定時器馬達停止。",
+        defrost: diagramState.btOpen ? "BT升溫斷開，除霜加熱停止，定時器恢復計時。" : "定時器切至除霜，壓縮機及風扇停止，電熱器加熱。",
+        door: "門開點燈，DS2切斷蒸發器風扇，壓縮機維持運轉。",
+      };
+      document.getElementById("engineering-mode-status").textContent = summaries[diagramState.mode];
+      document.getElementById("engineering-mode-explanation").textContent=`${mode.label}：${mode.description}`;
+      document.getElementById("engineering-detail-status").textContent=`目前細部：M2 ${statuses.M2}；PTC ${statuses.PTC}；BT ${statuses.BT}；DH ${statuses.DH}。${diagramDemo.active ? "自動演示中，啟動／BT狀態由教學溫度與階段驅動。" : "啟動瞬間／BT升溫為手動教學子狀態。"}非實機時間模擬。`;
+      updateDiagramDemoStatus();
+      const tbody=document.querySelector("#engineering-state-table tbody");
+      tbody.replaceChildren();
+      for (const key of tableKeys) {
+        const row=document.createElement("tr"), name=document.createElement("th");
+        name.scope="row"; name.textContent=diagramComponents.find(c=>c.dataset.component===key).dataset.label;
+        row.append(name);
+        for (const m of Object.keys(diagramModes)) {
+          const st=m===diagramState.mode ? diagramState : {mode:m,btOpen:false,starting:false};
+          const td=document.createElement("td"); td.dataset.modeColumn=m; td.dataset.componentRow=key;
+          td.textContent=componentStatuses(st,solveDiagram(st))[key]; row.append(td);
+        }
+        tbody.append(row);
+      }
+      for (const cell of engineering.querySelectorAll("[data-mode-column]")) cell.classList.toggle("current-column",cell.dataset.modeColumn === diagramState.mode);
+      const focused=diagramComponents.find(c=>c.dataset.component === diagramHover);
+      if (focused && !diagramTooltip.hidden) showDiagramTooltip(focused);
+      const pinned=diagramComponents.find(c=>c.dataset.component === diagramPinned);
+      if (pinned) diagramSelection.textContent=`${pinned.dataset.label}：${pinned.dataset.note} 目前：${pinned.dataset.state}。`;
+    }
+    function setDiagramMode(mode) {
+      if (!Object.hasOwn(diagramModes,mode)) throw new Error(`未知圖表模式：${mode}`);
+      stopDiagramDemo();
+      diagramState={mode,btOpen:false,starting:false,thClosed:diagramModes[mode].th,
+        temperature:mode === "standby" ? 3 : 7,evaporatorTemperature:-18};
+      renderDiagram();
+    }
+    function updateDiagramDemoStatus() {
+      const running = diagramDemo.active && !diagramDemo.paused
+        && (engineering.dataset.motion !== "paused" || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      engineering.dataset.demo = diagramDemo.active ? running ? "playing" : "paused" : "stopped";
+      engineering.dataset.demoStage = String(diagramDemo.stage);
+      engineering.dataset.demoElapsed = String(diagramDemo.elapsed);
+      const button = document.getElementById("engineering-demo");
+      button.textContent = diagramDemo.active ? running ? "暫停演示" : "繼續演示" : "自動演示";
+      button.setAttribute("aria-pressed",String(running));
+      document.getElementById("engineering-demo-stop").disabled = !diagramDemo.active;
+      document.getElementById("engineering-demo-status").textContent = diagramDemo.active
+        ? `${running ? "演示" : "演示暫停"}：${diagramDemoStages[diagramDemo.stage].label}｜感溫 ${diagramState.temperature.toFixed(1)}°C／蒸發器 ${diagramState.evaporatorTemperature.toFixed(1)}°C；TH ${diagramState.thClosed ? "閉合" : "斷開"}（示例值）`
+        : `手動：感溫 ${diagramState.temperature.toFixed(1)}°C，TH ${diagramState.thClosed ? "閉合" : "斷開"}；可啟動自動演示。`;
+    }
+    function stopDiagramDemo() {
+      if (diagramDemoInterval !== null) window.clearInterval(diagramDemoInterval);
+      diagramDemoInterval = null;
+      diagramDemo.active = false;
+      diagramDemo.paused = false;
+    }
+    function applyDiagramDemoStage() {
+      const stage = diagramDemoStages[diagramDemo.stage];
+      const progress = Math.min(1,diagramDemo.elapsed / stage.duration);
+      diagramState.temperature = stage.from + (stage.to-stage.from) * progress;
+      diagramState.thClosed = senseThermostat(diagramState.temperature,diagramState.thClosed);
+      diagramState.mode = stage.dt === "NO" ? "defrost" : diagramState.thClosed ? "cooling" : "standby";
+      diagramState.evaporatorTemperature = diagramDemo.stage === 3 ? -18 + 26 * progress : diagramDemo.stage === 4 ? 8 : -18;
+      diagramState.btOpen = stage.dt === "NO" && diagramState.evaporatorTemperature >= diagramThermalSettings.defrostEnd;
+      diagramState.starting = diagramDemo.stage === 2 && diagramDemo.elapsed < 1000;
+      renderDiagram();
+    }
+    function tickDiagramDemo() {
+      const now = performance.now();
+      const delta = now - diagramDemo.lastTick;
+      diagramDemo.lastTick = now;
+      if (diagramDemo.paused || (engineering.dataset.motion === "paused" && !diagramReduceMotion.matches)
+        || document.hidden || document.getElementById("viewer").hidden) return;
+      diagramDemo.elapsed += delta;
+      const duration = diagramDemoStages[diagramDemo.stage].duration;
+      if (diagramDemo.elapsed >= duration) {
+        diagramDemo.elapsed = duration;
+        applyDiagramDemoStage();
+        diagramDemo.stage = (diagramDemo.stage+1) % diagramDemoStages.length;
+        diagramDemo.elapsed = 0;
+        // Return from defrost to the NC position with a continuing cooling demand.
+        if (diagramDemo.stage === 0) {
+          diagramState.thClosed = true;
+          diagramDemoStages[0].from = diagramState.temperature;
+        }
+      }
+      applyDiagramDemoStage();
+    }
+    document.getElementById("engineering-demo").addEventListener("click",()=>{
+      if (!diagramDemo.active) {
+        stopDiagramDemo();
+        diagramDemoStages[0].from = 7;
+        diagramDemo = {active:true,paused:false,stage:0,elapsed:0,lastTick:performance.now()};
+        diagramState.thClosed = true;
+        if (!diagramReduceMotion.matches) setDiagramAnimation(true);
+        applyDiagramDemoStage();
+        diagramDemoInterval = window.setInterval(tickDiagramDemo,250);
+      } else {
+        const running = !diagramDemo.paused && (engineering.dataset.motion !== "paused" || diagramReduceMotion.matches);
+        diagramDemo.paused = running;
+        diagramDemo.lastTick = performance.now();
+        if (!diagramReduceMotion.matches) setDiagramAnimation(!diagramDemo.paused);
+        updateDiagramDemoStatus();
+      }
+    });
+    document.getElementById("engineering-demo-stop").addEventListener("click",()=>{
+      stopDiagramDemo();
+      renderDiagram();
+    });
+    document.addEventListener("visibilitychange",()=>{ diagramDemo.lastTick = performance.now(); });
+    for (const button of engineering.querySelectorAll("[data-diagram-mode]")) button.addEventListener("click",()=>setDiagramMode(button.dataset.diagramMode));
+    document.getElementById("engineering-start").addEventListener("click",()=>{ stopDiagramDemo(); diagramState.starting=!diagramState.starting; renderDiagram(); });
+    document.getElementById("engineering-bt").addEventListener("click",()=>{ stopDiagramDemo(); diagramState.btOpen=!diagramState.btOpen; diagramState.evaporatorTemperature=diagramState.btOpen ? 8 : -18; renderDiagram(); });
+    setDiagramMode("cooling");
+    const diagramReduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const diagramPlayback = document.getElementById("engineering-playback");
+    function setDiagramAnimation(playing) {
+      engineering.dataset.motion = playing ? "playing" : "paused";
+      diagramPlayback.setAttribute("aria-pressed", String(playing));
+      diagramPlayback.textContent = playing ? "暫停圖表動畫" : "播放圖表動畫";
+      diagramPlayback.disabled = diagramReduceMotion.matches;
+      diagramPlayback.title = diagramReduceMotion.matches ? "已依系統減少動態效果設定停止動畫" : "僅控制SVG圖表流動，不影響3D";
+      diagramDemo.lastTick = performance.now();
+      updateDiagramDemoStatus();
+    }
+    diagramPlayback.addEventListener("click", () => setDiagramAnimation(engineering.dataset.motion !== "playing"));
+    diagramReduceMotion.addEventListener("change", () => setDiagramAnimation(false));
+    setDiagramAnimation(!diagramReduceMotion.matches);
     const ATLAS_MODELS = [
       { id: "fridge", title: "家用無霜冰箱與冷凍循環系統", status: "可互動", detail: "完整系統 · 可深入元件", action: "viewer" },
       { id: "heatpump", title: "分離式變頻冷氣熱泵系統", status: "規劃中", detail: "預計解析：系統與主要元件" },
@@ -854,6 +1647,13 @@
         viewport.dataset.selected = selected || "system";
         viewport.dataset.view = deep ? "interior" : selected ? "component" : "system";
         viewport.dataset.selectedPart = selectedPart || "";
+        diagramModelSelection = selected;
+        diagramPinned = null;
+        updateDiagramHighlights();
+        const diagramMatch = diagramComponents.find((component) => component.dataset.model === selected);
+        diagramSelection.textContent = diagramMatch
+          ? `與3D選取同步：${diagramMatch.dataset.label}。點選圖表可固定工程說明。`
+          : "目前未固定元件。可用 Tab、Enter／空白鍵探索圖表。";
         $("part-title").textContent = selectedPart ? partDescriptions[selectedPart][0] : data ? data.title : "冰箱冷凍循環";
         $("part-description").textContent = selectedPart ? partDescriptions[selectedPart][1]
           : data ? data.description : "冰箱透過冷媒循環將箱內熱量移往周圍環境。";
