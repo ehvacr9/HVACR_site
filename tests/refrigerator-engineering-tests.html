@@ -39,6 +39,28 @@
     const diagramDashboard = engineering.querySelector(".engineering-dashboard");
     assert($("#stage-view-system").checked && !$("#stage-view-circuit").checked
       && stage.dataset.stageView === "system", "模型視窗預設顯示系統");
+    for (const width of [375, 1120]) {
+      frame.style.width = `${width}px`;
+      await wait(100);
+      win.scrollTo(0, stage.getBoundingClientRect().top + win.scrollY - 100);
+      await wait(100);
+      const scrollBeforeSwitch = win.scrollY;
+      const stageTopBeforeSwitch = stage.getBoundingClientRect().top;
+      assert(scrollBeforeSwitch > 0, `${width}px 切換前頁面已向下捲動`);
+      $('label[for="stage-view-circuit"]').click();
+      await wait(350);
+      assert(stage.dataset.stageView === "circuit" && Math.abs(win.scrollY - scrollBeforeSwitch) < 1
+        && Math.abs(stage.getBoundingClientRect().top - stageTopBeforeSwitch) < 1,
+        `${width}px 向下捲動後切換電路時維持頁面位置`);
+      $('label[for="stage-view-system"]').click();
+      const deadline = Date.now() + 1500;
+      while (engineering.parentElement === stage && Date.now() < deadline) await wait(25);
+      assert(stage.dataset.stageView === "system" && engineering.parentElement !== stage
+        && Math.abs(win.scrollY - scrollBeforeSwitch) < 1,
+        `${width}px 切回系統時維持頁面位置`);
+      win.scrollTo(0, 0);
+    }
+    await wait(100);
     stageDashboard.querySelector('[data-diagram-mode="door"]').click();
     assert(engineering.dataset.mode === "door"
       && diagramDashboard.querySelector('[data-diagram-mode="door"]').getAttribute("aria-pressed") === "true",

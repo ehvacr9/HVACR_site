@@ -1039,6 +1039,7 @@
       if (stage.dataset.stageView !== "system" || engineering.parentElement !== stage) return;
       clearTimeout(circuitExitTimer);
       stage.after(engineering);
+      $("viewer").style.minHeight = "";
       engineering.inert = false;
       updateDiagramContentTop();
     }
@@ -1056,6 +1057,10 @@
         suppressDiagramClick = false;
         hideDiagramTooltip();
         if (circuit && engineering.parentElement !== stage) {
+          const viewer = $("viewer");
+          const bounds = viewer.getBoundingClientRect();
+          const belowViewer = Math.max(0, document.documentElement.scrollHeight - (bounds.bottom + window.scrollY));
+          viewer.style.minHeight = `${Math.max(0, Math.ceil(document.documentElement.clientHeight - bounds.top - belowViewer))}px`;
           stage.append(engineering);
           void engineering.offsetWidth;
         }
