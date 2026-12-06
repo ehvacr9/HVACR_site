@@ -54,7 +54,17 @@
     .educational-notice p { margin-bottom: 12px; }
     .educational-notice p:last-child { margin-bottom: 0; }
     .column-card { display: grid; max-width: 1000px; grid-template-columns: minmax(180px, .7fr) 1.3fr; gap: 26px; padding: 28px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); text-decoration: none; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
-    .column-card + .column-card { margin-top: 20px; }
+    .reading-cards { display: grid; gap: 20px; }
+    .column-card[hidden] { display: none; }
+    .reading-filter { max-width: 1000px; margin: 0 0 24px; }
+    .reading-filter[hidden] { display: none; }
+    .reading-filter-label { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+    .reading-filter-options { display: flex; flex-wrap: wrap; gap: 8px; }
+    .reading-filter button { padding: 8px 14px; border: 1px solid #aebfb4; border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+    .reading-filter button:hover { border-color: var(--green); }
+    .reading-filter button[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: white; }
+    .reading-filter button:focus-visible { outline: 3px solid #9ab952; outline-offset: 3px; }
+    .reading-filter-status { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
     .column-card:hover { transform: translateY(-2px); border-color: #a9beb0; box-shadow: 0 12px 30px rgba(23, 43, 43, .08); }
     .card-art { display: grid; height: 220px; place-items: center; overflow: hidden; border-radius: 7px; background: #fff; }
     .card-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -117,8 +127,25 @@
     <p class="eyebrow">HVACR · Selected Reading</p>
     <h1>文章選讀</h1>
     <p class="intro">選讀冷凍空調、相關科技與研究學習文章。</p>
-    <section aria-label="文章選讀">
-      <a class="column-card" href="data-center-power-equipment-thermal-guidelines.html">
+    <div class="reading-filter" hidden>
+      <p class="reading-filter-label" id="reading-filter-label">依出版形式篩選</p>
+      <div class="reading-filter-options" role="group" aria-labelledby="reading-filter-label">
+        <button type="button" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-filter="ashrae-journal" aria-pressed="false">ASHRAE Journal</button>
+        <button type="button" data-filter="guideline" aria-pressed="false">技術指引／白皮書</button>
+      </div>
+      <p class="reading-filter-status" role="status" aria-live="polite"></p>
+    </div>
+    <section class="reading-cards" aria-label="文章選讀">
+      <a class="column-card" data-publication="guideline" href="water-cooled-servers-guidelines.html">
+        <div class="card-art"><img src="assets/reading-thumbnails/water-cooled-servers.jpg" alt="" loading="lazy"></div>
+        <div class="card-copy">
+          <h2>水冷伺服器：常見設計、元件與作業程序</h2>
+          <p lang="en">ASHRAE Technical Committee (TC) 9.9, 2019, <em>Water-Cooled Servers: Common Designs, Components, and Processes</em>, White Paper, ASHRAE, Atlanta, GA.</p>
+          <span class="card-link">閱讀文章 →</span>
+        </div>
+      </a>
+      <a class="column-card" data-publication="guideline" href="data-center-power-equipment-thermal-guidelines.html">
         <div class="card-art"><img src="assets/reading-thumbnails/data-center-power-equipment.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>資料中心電力設備熱環境指引與最佳實務</h2>
@@ -126,7 +153,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="chiller-dry-cooler-proportional-control.html">
+      <a class="column-card" data-publication="other" href="chiller-dry-cooler-proportional-control.html">
         <div class="card-art"><img src="assets/reading-thumbnails/chiller-dry-cooler-control.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>冰水主機與乾式冷卻器組合的比例控制：高效率且穩健</h2>
@@ -134,7 +161,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="indirect-evaporative-cooling-tower-model.html">
+      <a class="column-card" data-publication="other" href="indirect-evaporative-cooling-tower-model.html">
         <div class="card-art"><img src="assets/reading-thumbnails/indirect-cooling-tower.svg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>間接接觸式蒸發冷卻塔性能的簡化模型</h2>
@@ -142,7 +169,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="how-to-choose-the-wrong-mentor.html">
+      <a class="column-card" data-publication="other" href="how-to-choose-the-wrong-mentor.html">
         <div class="card-art"><img src="assets/reading-thumbnails/research-mentor.svg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>如何選錯研究導師</h2>
@@ -150,7 +177,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="commercial-hvacr-gray-box-auto-calibration.html">
+      <a class="column-card" data-publication="other" href="commercial-hvacr-gray-box-auto-calibration.html">
         <div class="card-art"><img src="assets/reading-thumbnails/hvacr-gray-box-calibration.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>商業建築暖通空調與冷凍系統的灰箱建模：具自動校準功能的方法</h2>
@@ -158,7 +185,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="heat-pump-manufacturer-data-calibration.html">
+      <a class="column-card" data-publication="other" href="heat-pump-manufacturer-data-calibration.html">
         <div class="card-art"><img src="assets/reading-thumbnails/heat-pump-calibration.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>以製造商資料校準參數的熱泵建模</h2>
@@ -166,7 +193,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="eurovent-data-centre-cooling-guidebook.html">
+      <a class="column-card" data-publication="guideline" href="eurovent-data-centre-cooling-guidebook.html">
         <div class="card-art"><img src="assets/reading-thumbnails/eurovent-data-centre-cooling.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>Eurovent 資料中心冷卻指南</h2>
@@ -174,7 +201,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="dcoptest-data-center-cooling.html">
+      <a class="column-card" data-publication="other" href="dcoptest-data-center-cooling.html">
         <div class="card-art"><img src="assets/reading-thumbnails/dcoptest.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>DCOPTEST：資料中心冷卻系統的新型整合式虛擬測試平台</h2>
@@ -182,7 +209,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="data-center-thermal-guidelines-air-cooled.html">
+      <a class="column-card" data-publication="ashrae-journal" href="data-center-thermal-guidelines-air-cooled.html">
         <div class="card-art"><img src="assets/reading-thumbnails/thermal-guidelines.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>ASHRAE 資料中心熱環境指引：氣冷設備規範的演進</h2>
@@ -190,7 +217,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="data-center-external-airflow-cfd.html">
+      <a class="column-card" data-publication="ashrae-journal" href="data-center-external-airflow-cfd.html">
         <div class="card-art"><img src="assets/reading-thumbnails/external-airflow.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>以外部氣流 CFD 分析改善資料中心效能</h2>
@@ -198,7 +225,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="domestic-refrigerator-history.html">
+      <a class="column-card" data-publication="ashrae-journal" href="domestic-refrigerator-history.html">
         <div class="card-art"><img src="assets/reading-thumbnails/refrigerator-history.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>家用冰箱的成熟之路</h2>
@@ -206,7 +233,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="data-center-cooling-towers-thermal-storage.html">
+      <a class="column-card" data-publication="ashrae-journal" href="data-center-cooling-towers-thermal-storage.html">
         <div class="card-art"><img src="assets/reading-thumbnails/thermal-storage.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>資料中心、冷卻塔與蓄冷</h2>
@@ -214,7 +241,7 @@
           <span class="card-link">閱讀文章 →</span>
         </div>
       </a>
-      <a class="column-card" href="vrf-data-center-heat-recovery.html">
+      <a class="column-card" data-publication="ashrae-journal" href="vrf-data-center-heat-recovery.html">
         <div class="card-art"><img src="assets/reading-thumbnails/vrf-heat-recovery.jpg" alt="" loading="lazy"></div>
         <div class="card-copy">
           <h2>建築物內設資料中心的高效率冷卻與熱回收：變冷媒流量（VRF）系統的應用</h2>
@@ -254,5 +281,6 @@
     });
     updateScrollTopButton();
   </script>
+  <script type="module" src="assets/reading-filter.js"></script>
 </body>
 </html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>水冷伺服器白皮書測試</title></head>
+<body>
+<h1>水冷伺服器白皮書測試</h1>
+<pre id="results" role="status">Running...</pre>
+<script type="module">
+  const output = document.querySelector("#results");
+  let checks = 0, frame;
+  const assert = (condition, message) => { checks++; if (!condition) throw new Error(message); };
+  try {
+    const path = "water-cooled-servers-guidelines.html";
+    const [indexResponse, articleResponse] = await Promise.all([
+      fetch("../selected-reading.html", { cache: "no-store" }),
+      fetch(`../${path}`, { cache: "no-store" }),
+    ]);
+    assert(indexResponse.ok && articleResponse.ok, "文章與清單均可讀取");
+    const parser = new DOMParser();
+    const index = parser.parseFromString(await indexResponse.text(), "text/html");
+    const article = parser.parseFromString(await articleResponse.text(), "text/html");
+    const card = index.querySelector(`a[href="${path}"]`);
+    const title = "水冷伺服器：常見設計、元件與作業程序";
+    const citation = "ASHRAE Technical Committee (TC) 9.9, 2019, Water-Cooled Servers: Common Designs, Components, and Processes, White Paper, ASHRAE, Atlanta, GA.";
+    assert(card?.querySelector("h2")?.textContent === title
+      && article.querySelector("h1")?.textContent === title && article.querySelectorAll("h1").length === 1,
+      "清單與文章標題一致");
+    assert(article.querySelector(".article-source")?.textContent.trim() === citation
+      && card.querySelector('p[lang="en"]')?.textContent.trim() === citation
+      && card.dataset.publication === "guideline",
+      "ASME 引用與技術指引／白皮書分類正確");
+    assert(article.querySelector(".article-byline")?.textContent === "ASHRAE TC 9.9"
+      && article.documentElement.lang === "zh-Hant"
+      && article.querySelector("main").textContent.includes("2019 年 10 月 10 日勘誤表"),
+      "保留作者、繁體中文譯文與勘誤說明");
+    assert(article.querySelectorAll("main figure").length === 17
+      && article.querySelectorAll("main img").length === 21
+      && article.querySelectorAll(".equation img").length === 3
+      && article.querySelectorAll("main table").length === 6
+      && article.querySelectorAll(".article-references li").length === 10,
+      "保留17張圖、標誌、三式、六張表與十項參考文獻");
+    assert([...article.querySelectorAll("main img")].every(image =>
+      image.getAttribute("src").startsWith("data:image/") && image.alt),
+      "全部圖表內嵌且有替代文字");
+    const links = [...article.querySelectorAll('main a[href^="#"]')];
+    assert(links.length === 14 && links.every(link => article.getElementById(link.getAttribute("href").slice(1))),
+      "目錄內部連結均有對應目標");
+    assert(article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+      && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]'),
+      "網站導覽與共用排版一致");
+    frame = document.createElement("iframe");
+    frame.title = "Water-cooled servers white paper";
+    frame.style.cssText = "width:375px;height:800px;border:0";
+    frame.src = `../${path}?test=${Date.now()}`;
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    const images = [...doc.querySelectorAll("main img")];
+    images.forEach(image => { image.loading = "eager"; });
+    await Promise.all(images.map(image => image.decode()));
+    assert(images.every(image => image.naturalWidth > 0), "全部21張圖片解碼成功");
+    for (const width of [320,375,768,1440]) {
+      frame.style.width = `${width}px`;
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
+        && images.every(image => image.getBoundingClientRect().width <= doc.querySelector("main").clientWidth),
+        `${width}px 文章及圖片不溢出`);
+    }
+    assert([...doc.querySelectorAll(".table-scroll")].length === 6
+      && [...doc.querySelectorAll(".table-scroll")].every(region => region.tabIndex === 0 && region.getAttribute("aria-label"))
+      && doc.querySelector(".scroll-top-button")?.getAttribute("aria-label") === "捲動到最上方",
+      "表格支援鍵盤捲動及回頂端");
+    output.textContent = `PASS: ${checks} checks`;
+  } catch (error) {
+    output.textContent = `FAIL: ${error.message}`; throw error;
+  } finally { frame?.remove(); }
+</script>
+</body>
+</html>

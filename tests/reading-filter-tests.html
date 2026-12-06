@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>文章選讀篩選測試</title></head>
+<body>
+<h1>文章選讀篩選測試</h1>
+<pre id="results" role="status">Running...</pre>
+<script type="module">
+  const output = document.querySelector("#results");
+  let checks = 0, frame;
+  const assert = (condition, message) => { checks++; if (!condition) throw new Error(message); };
+  try {
+    frame = document.createElement("iframe");
+    frame.title = "文章選讀";
+    frame.style.cssText = "width:375px;height:700px;border:0";
+    frame.src = `../selected-reading.html?filter-test=${Date.now()}`;
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    const cards = [...doc.querySelectorAll(".column-card")];
+    const buttons = [...doc.querySelectorAll(".reading-filter button")];
+    const status = doc.querySelector(".reading-filter-status");
+    const expected = {
+      "ashrae-journal": [
+        "data-center-thermal-guidelines-air-cooled.html", "data-center-external-airflow-cfd.html",
+        "domestic-refrigerator-history.html", "data-center-cooling-towers-thermal-storage.html",
+        "vrf-data-center-heat-recovery.html",
+      ],
+      guideline: ["water-cooled-servers-guidelines.html", "data-center-power-equipment-thermal-guidelines.html", "eurovent-data-centre-cooling-guidebook.html"],
+    };
+    assert(!doc.querySelector(".reading-filter").hidden && cards.length === 14
+      && cards.every(card => !card.hidden) && status.textContent === "顯示 14 篇文章"
+      && buttons.length === 3 && buttons.map(button => button.textContent).join("|") === "全部|ASHRAE Journal|技術指引／白皮書",
+      "預設顯示所有文章");
+    for (const [category, paths] of Object.entries(expected)) {
+      const button = buttons.find(item => item.dataset.filter === category);
+      button.click();
+      const visible = cards.filter(card => !card.hidden);
+      assert(JSON.stringify(visible.map(card => card.getAttribute("href"))) === JSON.stringify(paths)
+        && cards.every(card => (doc.defaultView.getComputedStyle(card).display !== "none") === !card.hidden),
+      `${category}: 篩選結果及顯示狀態正確`);
+      assert(button.getAttribute("aria-pressed") === "true"
+        && buttons.filter(item => item.getAttribute("aria-pressed") === "true").length === 1
+        && status.textContent === (paths.length ? `顯示 ${paths.length} 篇文章` : "此分類目前沒有文章。"),
+      `${category}: 按鈕與數量狀態正確`);
+    }
+    buttons.find(button => button.dataset.filter === "all").click();
+    assert(cards.every(card => !card.hidden) && status.textContent === "顯示 14 篇文章",
+      "重複切換後可恢復全部");
+    for (const width of [320, 375, 768, 1440]) {
+      frame.style.width = `${width}px`;
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, `${width}px 不溢出`);
+    }
+    output.textContent = `PASS: ${checks} checks`;
+  } catch (error) {
+    output.textContent = `FAIL: ${error.message}`; throw error;
+  } finally { frame?.remove(); }
+</script>
+</body>
+</html>
