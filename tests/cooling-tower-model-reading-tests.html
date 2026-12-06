@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>間接蒸發冷卻塔文章測試</title></head>
+<body>
+<h1>間接蒸發冷卻塔文章測試</h1>
+<pre id="results" role="status">Running...</pre>
+<script type="module">
+  const output = document.querySelector("#results");
+  let checks = 0, frame;
+  const assert = (condition, message) => { checks++; if (!condition) throw new Error(message); };
+  try {
+    const path = "indirect-evaporative-cooling-tower-model.html";
+    const [indexResponse, articleResponse] = await Promise.all([
+      fetch("../selected-reading.html", { cache: "no-store" }),
+      fetch(`../${path}`, { cache: "no-store" }),
+    ]);
+    assert(indexResponse.ok && articleResponse.ok, "文章與清單均可讀取");
+    const parser = new DOMParser();
+    const index = parser.parseFromString(await indexResponse.text(), "text/html");
+    const article = parser.parseFromString(await articleResponse.text(), "text/html");
+    const card = index.querySelector(`a[href="${path}"]`);
+    const title = "間接接觸式蒸發冷卻塔性能的簡化模型";
+    const citation = 'Stabat, P., and Marchio, D., 2004, "Simplified Model for Indirect-Contact Evaporative Cooling-Tower Behaviour," Applied Energy, 78(4), pp. 433–451. https://doi.org/10.1016/j.apenergy.2003.09.004.';
+    assert(card?.querySelector("h2")?.textContent === title
+      && article.querySelector("h1")?.textContent === title && article.querySelectorAll("h1").length === 1,
+      "清單與文章標題一致");
+    assert(article.querySelector(".article-source")?.textContent.trim() === citation
+      && card.querySelector('p[lang="en"]')?.textContent.trim() === citation
+      && article.querySelector('.article-source a[href="https://doi.org/10.1016/j.apenergy.2003.09.004"]'),
+      "頁首與清單 ASME 引用及 DOI 一致");
+    assert(article.querySelector(".article-byline")?.textContent === "Pascal Stabat、Dominique Marchio"
+      && article.documentElement.lang === "zh-Hant"
+      && article.querySelector("#abstract")?.textContent === "摘要"
+      && article.querySelector("#abstract + p")?.textContent.includes("有效度–傳熱單元數法"),
+      "保留作者與繁體中文譯文");
+    assert(article.querySelectorAll("main figure").length === 11
+      && article.querySelectorAll("main .equation img").length === 37
+      && article.querySelectorAll("main img").length === 48
+      && article.querySelectorAll("main table").length === 4
+      && article.querySelectorAll(".article-references li").length === 18,
+      "保留十張技術圖、表1圖片、37式、四張表與18項參考文獻");
+    assert([...article.querySelectorAll("main img")].every(image =>
+      image.getAttribute("src").startsWith("data:image/") && image.alt),
+      "全部圖表與公式內嵌且有替代文字");
+    assert(article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+      && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
+      && !article.querySelector(".category, #asme-citation") && !card.querySelector(".card-kicker"),
+      "網站導覽與共用排版一致，無多餘分類及引用範例");
+    frame = document.createElement("iframe");
+    frame.title = "Cooling tower article";
+    frame.style.cssText = "width:375px;height:800px;border:0";
+    frame.src = `../${path}?test=${Date.now()}`;
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    const images = [...doc.querySelectorAll("main img")];
+    images.forEach(image => { image.loading = "eager"; });
+    await Promise.all(images.map(image => image.decode()));
+    assert(images.every(image => image.naturalWidth > 0), "全部48張圖片與公式解碼成功");
+    for (const width of [320,375,768,1440]) {
+      frame.style.width = `${width}px`;
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
+        && images.every(image => image.getBoundingClientRect().width <= doc.querySelector("main").clientWidth),
+        `${width}px 文章及圖片不溢出`);
+    }
+    assert([...doc.querySelectorAll(".table-scroll")].length === 4
+      && [...doc.querySelectorAll(".table-scroll")].every(region => region.tabIndex === 0 && region.getAttribute("aria-label"))
+      && doc.querySelector(".scroll-top-button")?.getAttribute("aria-label") === "捲動到最上方",
+      "表格支援鍵盤捲動及回頂端");
+    output.textContent = `PASS: ${checks} checks`;
+  } catch (error) {
+    output.textContent = `FAIL: ${error.message}`; throw error;
+  } finally { frame?.remove(); }
+</script>
+</body>
+</html>

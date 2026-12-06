@@ -19,7 +19,7 @@
       const frame = document.createElement("iframe");
       frame.title = "Selected reading";
       frame.style.cssText = "width:1024px;height:800px;border:0";
-      frame.src = "../selected-reading.html";
+      frame.src = `../selected-reading.html?thumbnail-test=${Date.now()}`;
       const loaded = new Promise((resolve, reject) => {
         frame.addEventListener("load", resolve, { once: true });
         frame.addEventListener("error", reject, { once: true });
@@ -37,6 +37,7 @@
         "Educational notice matches the requested text");
       const cards = Array.from(doc.querySelectorAll(".column-card"));
       const expected = [
+        ["indirect-evaporative-cooling-tower-model.html", "indirect-cooling-tower.svg"],
         ["how-to-choose-the-wrong-mentor.html", "research-mentor.svg"],
         ["commercial-hvacr-gray-box-auto-calibration.html", "hvacr-gray-box-calibration.jpg"],
         ["heat-pump-manufacturer-data-calibration.html", "heat-pump-calibration.jpg"],
@@ -61,8 +62,9 @@
       const articleResponse = await fetch("../how-to-choose-the-wrong-mentor.html", { cache: "no-store" });
       assert(articleResponse.ok, "New article loads");
       const article = new DOMParser().parseFromString(await articleResponse.text(), "text/html");
-      assert(cards[0].querySelector("h2").textContent === article.querySelector("article h1").textContent
-        && cards[0].querySelector('p[lang="en"]').textContent === article.querySelector(".article-source").textContent
+      const mentorCard = cards.find((card) => card.getAttribute("href") === "how-to-choose-the-wrong-mentor.html");
+      assert(mentorCard.querySelector("h2").textContent === article.querySelector("article h1").textContent
+        && mentorCard.querySelector('p[lang="en"]').textContent === article.querySelector(".article-source").textContent
         && article.querySelector('.breadcrumb a[href="selected-reading.html"]')
         && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]')
         && article.querySelector('article a[href="https://doi.org/10.1038/s41568-026-01010-1"]'),
