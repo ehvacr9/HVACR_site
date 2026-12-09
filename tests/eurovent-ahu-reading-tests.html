@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>Eurovent 空氣處理機組指南測試</title></head>
+<body>
+<h1>Eurovent 空氣處理機組指南測試</h1>
+<pre id="results" role="status">Running...</pre>
+<script type="module">
+  const output = document.querySelector("#results");
+  let checks = 0, frame;
+  const assert = (condition, message) => { checks++; if (!condition) throw new Error(message); };
+  try {
+    const path = "eurovent-air-handling-units-guidebook.html";
+    const [indexResponse, articleResponse] = await Promise.all([
+      fetch("../selected-reading.html", { cache: "no-store" }),
+      fetch(`../${path}`, { cache: "no-store" }),
+    ]);
+    assert(indexResponse.ok && articleResponse.ok, "文章與清單均可讀取");
+    const parser = new DOMParser();
+    const index = parser.parseFromString(await indexResponse.text(), "text/html");
+    const article = parser.parseFromString(await articleResponse.text(), "text/html");
+    const card = index.querySelector(`a[href="${path}"]`);
+    const title = "空氣處理機組：Eurovent 指南第二版";
+    const citation = "Eurovent AISBL, 2021, Eurovent Guidebook: Air Handling Units, 2nd ed., Eurovent, Brussels, Belgium.";
+    assert(card?.querySelector("h2")?.textContent === title
+      && article.querySelector("h1")?.textContent === title && article.querySelectorAll("h1").length === 1,
+      "清單與文章標題一致");
+    assert(article.querySelector(".article-source")?.textContent.trim() === citation
+      && card.querySelector('p[lang="en"]')?.textContent.trim() === citation
+      && card.dataset.publication === "guideline",
+      "ASME 引用與技術指引分類正確");
+    assert(article.querySelector(".article-byline")?.textContent === "Eurovent AISBL"
+      && article.documentElement.lang === "zh-Hant"
+      && article.querySelector("#chapter-1") && article.querySelector("#chapter-11")
+      && article.querySelector("#table-of-figures"),
+      "保留作者、繁體中文章節與圖目錄");
+    assert(article.querySelectorAll("main figure").length === 34
+      && article.querySelectorAll("main img").length === 50
+      && article.querySelectorAll("main table").length === 1
+      && article.querySelectorAll("main figcaption").length === 34,
+      "保留34組圖、50張圖片、圖說及圖目錄");
+    assert([...article.querySelectorAll("main img")].every(image =>
+      image.getAttribute("src").startsWith("data:image/") && image.hasAttribute("alt"))
+      && [...article.querySelectorAll("figure img")].every(image => image.alt),
+      "全部圖片內嵌且技術圖具有替代文字");
+    const links = [...article.querySelectorAll('main a[href^="#"]')];
+    assert(links.length === 46 && links.every(link => article.getElementById(link.getAttribute("href").slice(1))),
+      "章節及圖目錄連結均有對應目標");
+    assert(article.querySelector('.breadcrumb a[href="selected-reading.html"]')
+      && article.querySelector('nav a[href="selected-reading.html"][aria-current="location"]'),
+      "網站導覽與共用排版一致");
+    frame = document.createElement("iframe");
+    frame.title = "Eurovent AHU guidebook";
+    frame.style.cssText = "width:375px;height:800px;border:0";
+    frame.src = `../${path}?test=${Date.now()}`;
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    const images = [...doc.querySelectorAll("main img")];
+    images.forEach(image => { image.loading = "eager"; });
+    await Promise.all(images.map(image => image.decode()));
+    assert(images.every(image => image.naturalWidth > 0), "全部50張圖片解碼成功");
+    for (const width of [320,375,768,1440]) {
+      frame.style.width = `${width}px`;
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const multiple = doc.querySelector("#figure-7");
+      const pair = [...multiple.querySelectorAll("img")].map(image => image.getBoundingClientRect());
+      assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
+        && images.every(image => image.getBoundingClientRect().width <= doc.querySelector("main").clientWidth)
+        && pair[0].right <= pair[1].left
+        && Math.abs((pair[0].top + pair[0].bottom) - (pair[1].top + pair[1].bottom)) < 2,
+        `${width}px 不溢出且並列圖片正常呈現`);
+    }
+    assert(doc.querySelector(".table-scroll")?.tabIndex === 0
+      && doc.querySelector(".table-scroll")?.getAttribute("aria-label")
+      && doc.querySelector(".scroll-top-button")?.getAttribute("aria-label") === "捲動到最上方",
+      "圖目錄支援鍵盤捲動及回頂端");
+    output.textContent = `PASS: ${checks} checks`;
+  } catch (error) {
+    output.textContent = `FAIL: ${error.message}`; throw error;
+  } finally { frame?.remove(); }
+</script>
+</body>
+</html>

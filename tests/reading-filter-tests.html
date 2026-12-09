@@ -26,10 +26,10 @@
         "domestic-refrigerator-history.html", "data-center-cooling-towers-thermal-storage.html",
         "vrf-data-center-heat-recovery.html",
       ],
-      guideline: ["water-cooled-servers-guidelines.html", "data-center-power-equipment-thermal-guidelines.html", "eurovent-data-centre-cooling-guidebook.html"],
+      guideline: ["eurovent-air-handling-units-guidebook.html", "water-cooled-servers-guidelines.html", "data-center-power-equipment-thermal-guidelines.html", "eurovent-data-centre-cooling-guidebook.html"],
     };
-    assert(!doc.querySelector(".reading-filter").hidden && cards.length === 14
-      && cards.every(card => !card.hidden) && status.textContent === "顯示 14 篇文章"
+    assert(!doc.querySelector(".reading-filter").hidden && cards.length === 15
+      && cards.every(card => !card.hidden) && status.textContent === "顯示 15 篇文章"
       && buttons.length === 3 && buttons.map(button => button.textContent).join("|") === "全部|ASHRAE Journal|技術指引／白皮書",
       "預設顯示所有文章");
     for (const [category, paths] of Object.entries(expected)) {
@@ -45,7 +45,7 @@
       `${category}: 按鈕與數量狀態正確`);
     }
     buttons.find(button => button.dataset.filter === "all").click();
-    assert(cards.every(card => !card.hidden) && status.textContent === "顯示 14 篇文章",
+    assert(cards.every(card => !card.hidden) && status.textContent === "顯示 15 篇文章",
       "重複切換後可恢復全部");
     for (const width of [320, 375, 768, 1440]) {
       frame.style.width = `${width}px`;
