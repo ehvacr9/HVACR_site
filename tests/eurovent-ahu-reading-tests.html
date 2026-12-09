@@ -38,6 +38,21 @@
       && article.querySelectorAll("main table").length === 1
       && article.querySelectorAll("main figcaption").length === 34,
       "保留34組圖、50張圖片、圖說及圖目錄");
+    assert([...article.querySelectorAll("main figure")].every((figure, index) => figure.id === `figure-${index + 1}`)
+      && [...article.querySelectorAll("main img")].every(image => Number(image.getAttribute("width")) > 0 && Number(image.getAttribute("height")) > 0),
+      "圖號依順序排列且每張圖片均預留原始尺寸");
+    const expectedOrder = {
+      "figure-9": ["1183a1aeeb35138c387d075f57da118163e35cd1368f2c5e447152bdc0c2d4d7", "cf9b7836d35b0618a51837a719cc1de55e6ce10fc8e109202d8af82e9bb006db"],
+      "figure-13": ["de08cc9e991fc13a377ff7baeefe217a8e15a7b64745b328c1371b6bf86b929f", "8ba452606a6e208a66a7fe0f36ba9d5c8ce766568184c883ae2f87dcebadde5a"],
+    };
+    for (const [id, expected] of Object.entries(expectedOrder)) {
+      const hashes = await Promise.all([...article.getElementById(id).querySelectorAll("img")].map(async image => {
+        const bytes = await (await fetch(image.src)).arrayBuffer();
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+      }));
+      assert(JSON.stringify(hashes) === JSON.stringify(expected), `${id} 圖片左右順序正確`);
+    }
     assert([...article.querySelectorAll("main img")].every(image =>
       image.getAttribute("src").startsWith("data:image/") && image.hasAttribute("alt"))
       && [...article.querySelectorAll("figure img")].every(image => image.alt),
@@ -59,17 +74,26 @@
     const images = [...doc.querySelectorAll("main img")];
     images.forEach(image => { image.loading = "eager"; });
     await Promise.all(images.map(image => image.decode()));
-    assert(images.every(image => image.naturalWidth > 0), "全部50張圖片解碼成功");
+    assert(images.every(image => image.naturalWidth === Number(image.getAttribute("width"))
+      && image.naturalHeight === Number(image.getAttribute("height"))), "全部50張圖片解碼成功且尺寸正確");
     for (const width of [320,375,768,1440]) {
       frame.style.width = `${width}px`;
       await new Promise(resolve => setTimeout(resolve, 50));
       const multiple = doc.querySelector("#figure-7");
       const pair = [...multiple.querySelectorAll("img")].map(image => image.getBoundingClientRect());
+      const figures = [...doc.querySelectorAll("figure")];
       assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
         && images.every(image => image.getBoundingClientRect().width <= doc.querySelector("main").clientWidth)
         && pair[0].right <= pair[1].left
-        && Math.abs((pair[0].top + pair[0].bottom) - (pair[1].top + pair[1].bottom)) < 2,
-        `${width}px 不溢出且並列圖片正常呈現`);
+        && Math.abs((pair[0].top + pair[0].bottom) - (pair[1].top + pair[1].bottom)) < 2
+        && figures.every(figure => {
+          const caption = figure.querySelector("figcaption").getBoundingClientRect();
+          const imageRects = [...figure.querySelectorAll("img")].map(image => image.getBoundingClientRect());
+          return caption.top >= Math.max(...imageRects.map(rect => rect.bottom))
+            && caption.left >= figure.getBoundingClientRect().left - 1
+            && caption.right <= figure.getBoundingClientRect().right + 1;
+        }),
+        `${width}px 不溢出、圖說位於圖片下方且並列圖片正常呈現`);
     }
     assert(doc.querySelector(".table-scroll")?.tabIndex === 0
       && doc.querySelector(".table-scroll")?.getAttribute("aria-label")
