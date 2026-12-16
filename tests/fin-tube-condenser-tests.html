@@ -108,6 +108,18 @@ try{
     assert(!$("#go").disabled,"逾時");
   }
   await submit();
+  function checkPlots(){
+    const figures=[...doc.querySelectorAll("#plot figure")];
+    const cell=name=>[...doc.querySelectorAll(".summary tr")].find(tr=>tr.cells[0].textContent===name).cells;
+    const plot=name=>figures.find(f=>f.querySelector("h3").textContent.includes(name)).textContent;
+    assert(plot("熱阻").includes(cell("整體熱導 UA")[2].textContent+" W/K"),"熱阻圖與總表 UA");
+    for(const name of ["直管摩擦壓降","回彎壓降","冷媒側總壓降"]){
+      assert(plot("壓降組成").includes(cell(name)[2].textContent+" kPa"),name+"與圖表一致");
+    }
+    assert(plot("流路進度").includes(cell("冷媒溫度")[3].textContent+" °C"),"出口溫度回算");
+    assert(!/NaN|Infinity|undefined/.test($("#plot").innerHTML),"圖表數字有效");
+  }
+  checkPlots();
   assert($("#workspace").dataset.view==="report" && $(".summary").offsetWidth,"成功自動開啟報告");
   $('[data-page="process"]').click();
   assert($("#process").offsetWidth && !$("#results").offsetWidth && !$("#coil").offsetWidth,"計算過程獨立顯示");
@@ -149,6 +161,7 @@ try{
   $("#example").click();
   assert(!$("#plot") && !$("#calc-segment"),"範例清除舊報告及計算過程");
   await submit();
+  checkPlots();
   assert($("#sat").value==="7" && $("#plot") && doc.querySelectorAll(".plots svg").length===6 && $("#results").textContent.includes("顯熱比"),"蒸發報告");
   assert(doc.documentElement.scrollWidth<=375,"報告寬度");
   $('[data-page="process"]').click();

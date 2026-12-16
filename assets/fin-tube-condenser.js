@@ -1,9 +1,9 @@
 import {renderProcess} from "./coil-process.js?v=4";
 import {groups,fluids,fluidLabel} from "./coil-model.js?v=9";
 
-import {connectGuide} from "./coil-guide.js?v=12";
+import {connectGuide} from "./coil-guide.js?v=13";
 
-import {reportHTML} from "./coil-report.js?v=6";
+import {reportHTML} from "./coil-report.js?v=7";
 const $=id=>document.getElementById(id);
 const form=$("coil"), status=$("status"), results=$("results");
 let worker,evap=false;

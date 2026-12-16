@@ -16,8 +16,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   outline-offset: 3px;
 }
 [hidden] { display: none !important; }
-.wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; padding-block: 54px 80px; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 82px; padding: 16px max(24px, calc((100% - 1120px) / 2)); border-bottom: 1px solid var(--line); }
+.wrap { width: min(var(--content-limit,1120px), calc(100% - 48px)); margin-inline: auto; padding-block: 54px 80px; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 82px; padding: 16px max(24px, calc((100% - var(--content-limit,1120px)) / 2)); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 750; text-decoration: none; }
 .brand img { width: 34px; height: 34px; }
 nav { display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 13px; }

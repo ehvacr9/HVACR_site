@@ -1,5 +1,6 @@
-.wrap {width:min(1280px,calc(100% - 48px));padding-top:28px;--edge:#d5dadd;--surface:#fff}
-.wrap h1 {font-size:clamp(25px,3vw,34px);margin:4px 0 20px}
+body {--content-limit:1280px;--breadcrumb-inset:clamp(18px,2vw,28px)}
+.wrap {--fields:clamp(294px,29%,368px);--edge:#d5dadd;--surface:#fff}
+.wrap h1 {font-size:clamp(25px,3vw,34px);margin:4px 0 14px}
 .toolbar,.bar,.modes {display:flex;align-items:center;gap:8px}
 .toolbar,.bar {flex-wrap:wrap}
 .bar {justify-content:space-between}
@@ -15,19 +16,26 @@
 .bench {display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start;font-variant-numeric:tabular-nums}
 .bench :is(form,.output) {min-width:0;display:grid;gap:12px}
 .bench .bar {min-height:32px}
+#coil {grid-template-columns:minmax(0,1fr)}
+#inputs .bar {gap:8px 16px}
+#restore {flex:none;white-space:nowrap;margin-left:auto}
+.views {flex-wrap:wrap}
+@media(max-width:440px){
+ .views button[data-page] {flex:1;padding-inline:4px}
+}
 .bench h2,.bench h3 {margin:0;font-size:17px}
 .bench h3 {font-size:14px;color:var(--green)}
 .bench :is(section,details),.parameter-card {background:white;border:1px solid var(--edge);border-radius:7px;padding:16px;min-width:0}
 #inputs,.input-group,.card-list {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 #inputs h2 {font-size:19px;line-height:1.4}
 #inputs h2 small {display:inline-block;margin-left:6px}
-.input-group+.input-group {margin-top:12px;border-top:1px solid var(--edge);padding-top:24px}
-#inputs h3 {border-bottom:1px solid #e6eaec;font-size:13.5px;font-weight:600;line-height:1.25;margin-bottom:8px;padding-bottom:6px}
+.input-group+.input-group {margin-top:4px;border-top:1px solid var(--edge);padding-top:18px}
+#inputs h3 {border-bottom:1px solid #e6eaec;font-size:15px;font-weight:600;line-height:1.25;margin-bottom:8px;padding-bottom:6px}
 #restore,#print {background:none;color:var(--green);padding:4px;font-size:13px}
-.pair {display:grid;gap:6px}
-.pair label {display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:6px;font-weight:500;font-size:12px;line-height:1.2}
+.pair {display:grid;gap:clamp(6px,.65vw,9px)}
+.pair label {display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,44%);align-items:center;gap:6px;font-weight:500;font-size:13px;line-height:1.25}
 .entry {position:relative;min-width:0}
-.pair input,.pair select {width:112px;height:28px;min-height:28px;padding:2px 4px;border:1px solid #cdd5d9;border-radius:4px;font:inherit;font-variant-numeric:tabular-nums;background:#fcfdfd}
+.pair input,.pair select {width:100%;min-width:0;height:32px;min-height:32px;padding:2px 4px;border:1px solid #cdd5d9;border-radius:4px;font:inherit;font-variant-numeric:tabular-nums;background:#fcfdfd}
 .pair input {padding-right:45px;text-align:right;font-weight:600;appearance:textfield}
 .pair :is(#kt,#kf) {padding-right:60px}
 .pair input::-webkit-inner-spin-button {appearance:none}
@@ -35,10 +43,9 @@
 .pair input:focus {border-color:var(--green);background:#fff}
 input:user-invalid {border-color:#b33}
 .fields-column>small {display:block;font-size:11px;line-height:1.4;margin-top:4px}
-.run {position:sticky;bottom:0;background:var(--paper);padding:8px 0}
-@media(min-width:821px){
- .run {width:275px;z-index:1}
- .pair :is(input,select) {scroll-margin-bottom:100px}
+.run {padding:4px 0}
+@media(min-width:961px){
+ .run {width:var(--fields)}
 }
 #go {width:100%;padding:8px}
 #status,.notes {font-size:13px}
@@ -50,9 +57,10 @@ summary {cursor:pointer;font-weight:bold;color:var(--green)}
  .bench {grid-template-columns:minmax(0,1fr);gap:14px}
 
 }
-@media(max-width:820px){
+@media(max-width:960px){
  .bench {grid-template-columns:100%}
- .wrap {width:calc(100% - 28px)}
+ .wrap {width:calc(100% - 32px)}
+ .topbar {padding-inline:16px}
  .toolbar .modes {width:100%}
  .toolbar .modes button {flex:1;padding:6px}
  .toolbar small {display:block}
@@ -65,14 +73,14 @@ summary {cursor:pointer;font-weight:bold;color:var(--green)}
 #alerts:empty {display:none}
 #alerts {color:#923913;font-size:14px}
 #inputs {gap:18px}
-#inputs .parameter-card {display:grid;grid-template-columns:275px minmax(0,1fr);padding:0;overflow:hidden}
-.fields-column {min-width:0;padding:14px 16px;align-self:center}
+#inputs .parameter-card {display:grid;grid-template-columns:var(--fields) minmax(0,1fr);padding:0}
+.fields-column {min-width:0;padding:16px clamp(12px,1.4vw,20px);align-self:center}
 #inputs .parameter-card:focus-within {border-color:#77a99e}
-.illustration {margin:0;min-width:0;padding:8px 10px;background:white;border-left:1px solid var(--edge);display:flex;flex-direction:column;justify-content:center}
+.illustration {margin:0;min-width:0;padding:8px 10px;border-radius:0 7px 7px 0;background:white;border-left:1px solid var(--edge);display:flex;flex-direction:column;justify-content:center}
 .sheet {width:100%;min-width:0;background:radial-gradient(#dbe5e4 .8px,transparent 1px) 0 0/16px 16px,#fafcfb}
 .diagram {width:100%;max-width:none;height:auto;aspect-ratio:940/360;display:block;color:#185a4a}
-@media(min-width:821px){
- .sheet {min-height:240px;display:grid;align-items:center}
+@media(min-width:961px){
+ .sheet {flex:1;display:grid;align-items:center;grid-template-columns:minmax(0,1fr)}
 }
 .diagram :is(rect,circle,ellipse,path) {stroke-width:1.5;stroke-linejoin:round}
 .diagram :is(.bank-view,.pitch-detail) circle {stroke-width:var(--outline)}
@@ -101,17 +109,16 @@ summary {cursor:pointer;font-weight:bold;color:var(--green)}
 .diagram .accent :is(.arrow,.dimension) {stroke-width:2}
 .definition {padding:5px 4px 1px;border-top:1px solid #d7dae0;color:#1e293b;font-size:12px;line-height:1.5}
 .illustration:has(.accent) .definition b {color:#ea580c}
-@media(min-width:821px) and (max-width:1120px){
+@media(min-width:961px) and (max-width:1120px){
  .illustration {padding:8px}
 }
-#inputs .term {display:block;margin:0;font-size:10px;font-weight:400;color:#74808a;line-height:1.15}
+#inputs .term {display:block;margin:0;font-size:11px;font-weight:400;color:#62747d;line-height:1.15}
 #inputs label:is(:focus-within,:hover) {color:#ea580c}
-@media(max-width:820px){
+@media(max-width:960px){
  #inputs .parameter-card {grid-template-columns:100%}
  #inputs h2 small {display:block;margin:3px 0 0}
- .illustration {border-left:none;border-top:1px solid var(--edge);padding:10px}
+ .illustration {border-radius:0 0 7px 7px;border-left:none;border-top:1px solid var(--edge);padding:10px}
  .definition {margin-top:4px;font-size:13px;padding:7px}
- .pair :is(input,select) {scroll-margin-bottom:100px}
 }
 @media screen {
  .bench[data-view=input] .output {display:none}
@@ -131,10 +138,20 @@ summary {cursor:pointer;font-weight:bold;color:var(--green)}
 .summary tbody th {font-weight:500;background:transparent}
 .summary tbody tr:nth-child(odd) {background:#f8faf9}
 .summary th[scope=rowgroup] {background:#dfece7;color:#185747;font-weight:700;padding-block:7px}
+.summary tbody:first-of-type tr:nth-child(-n+5) td:last-child {color:#185a4a;font-weight:700}
+.summary tbody:first-of-type tr:nth-child(2) td:last-child {font-size:1.18em}
+.summary tbody th[scope=row],.summary thead th:first-child {text-align:left}
 .summary td {border-left:1px solid #e6ece9}
 .plots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
 .plots figure {margin:0;border:1px solid var(--edge);border-radius:7px;background:white;padding:16px;min-width:0;break-inside:avoid}
-.plots svg {display:block;width:100%;font-size:14px;margin:10px 0}
+.plots h3 {padding-bottom:8px;border-bottom:1px solid #dde8e6}
+.plots svg {display:block;width:100%;height:auto;font-size:15px;margin:10px 0;line-height:1.2}
+.plots figcaption {border-top:1px solid #e5edeb;padding-top:8px}
+.balance-note {margin:12px 0}
+@media screen and (min-width:821px) and (max-width:980px){
+ .plots {grid-template-columns:minmax(0,1fr)}
+ .plots svg {max-width:660px;margin-inline:auto}
+}
 .plots figcaption,.balance-note {font-size:13px;color:#506962;line-height:1.55}
 @media screen and (max-width:820px){
  .plots {grid-template-columns:1fr}
@@ -147,21 +164,29 @@ summary {cursor:pointer;font-weight:bold;color:var(--green)}
 @media print {
  .toolbar,.views,.topbar,footer,.scroll-top-button,.breadcrumb,.eyebrow,#coil,.notes,#print {display:none!important}
  body {background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body {--breadcrumb-inset:0px}
  .wrap {width:100%;padding:0}
  .wrap h1 {font-size:15pt;margin:0 0 4px}
  #workspace,#workspace .output {display:block}
- .summary,.summary thead th {font-size:8.5pt}
- .summary :is(th,td),.summary th[scope=rowgroup] {padding:0 6px;line-height:1.22}
+ .summary,.summary thead th {font-size:8pt}
+ .summary :is(th,td),.summary th[scope=rowgroup] {padding:0 6px;line-height:1.12}
  .summary caption {padding:3px 6px}
  .summary tr,.plots figure {break-inside:avoid}
  .summary tr:first-child {break-after:avoid}
  .summary thead {display:table-header-group}
- .plots {break-before:page;gap:14px;margin:0}
+ .plots {break-before:page;gap:10px;margin:0}
+ .plots svg {margin:5px 0;font-size:16px}
+ .plots h3,.plots figcaption {padding-block:3px}
+ .plots figcaption,.balance-note {line-height:1.35}
  .plots::before {content:"管鰭式盤管計算器　／　性能圖表";grid-column:1/-1;font-size:14pt;font-weight:700}
  .plots figure {padding:8px}
  .plots h3 {font-size:10pt}
  .plots figcaption,.balance-note,#alerts .warn {font-size:9pt}
- #alerts .warn {margin:3px 0;padding:2px 6px}
+ #alerts:not(:empty) {display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:4px 0}
+ #alerts .warn {margin:0;padding:2px 6px;line-height:1.25;font-size:8pt}
+ .bench .report-heading {min-height:24px}
+ .report-heading h2 {font-size:11pt}
+ .summary caption {line-height:1.25}
 }
 /* White-box calculation ledger */
 #workspace[data-view=process] #print,#workspace [hidden] {display:none!important}

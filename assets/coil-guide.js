@@ -151,8 +151,8 @@ export function connectGuide(){
       return {point,tubes:`<g class="${detail?"pitch-detail":"bank-view"}" style="--outline:${Math.min(1.1,r*.16)}px">${tubes}</g>`};
     }
     function array(){
-      const full=bank(n,m,113,175,166,201);
-      const local=bank(Math.min(n,2),2,405,177,162,164,true);
+      const full=bank(n,m,113,176,164,210);
+      const local=bank(Math.min(n,2),2,391,170,214,187,true);
       const p=local.point,first=p(0,0),below=p(0,1);
       const shown=Math.min(3,safe("paths",4)),slabs=Number($("slabs").value);
       const lines=repeat(shown,i=>{
@@ -166,11 +166,11 @@ export function connectGuide(){
         ext("M536 10V348")+
         mark("rows",label(104,56,"管排數 "+sub("N","r")+" = "+value("rows"))+arrow("M27 66H194"))+
         full.tubes+mark("across",label(111,302,"每排管數 "+sub("N","t")+" = "+value("across"))+
-          spanY(full.point(0,0),full.point(0,m-1),17))+
+          spanY(full.point(0,0),full.point(0,m-1),Math.max(16,full.point(0,0)[0]-32)))+
         mark("pattern",label(113,339,inline?"順排 Inline":"錯列 Staggered"))+
         note(393,55,"相鄰管心放大 · 風向 →")+local.tubes+
-        mark("pt",spanY(first,below,251)+
-          `<g transform="translate(235 175) rotate(-90)">${label(0,0,S.pt+" = "+value("pt")+" mm")}</g>`)+
+        mark("pt",spanY(first,below,257)+
+          `<g transform="translate(239 170) rotate(-90)">${label(0,0,S.pt+" = "+value("pt")+" mm")}</g>`)+
         mark("pl",n>1?spanX(below,p(1,1),282)+label(390,310,S.pl+" = "+value("pl")+" mm"):
           label(390,310,"單排無列距 "+sub("P","l")))+
         note(390,340,inline?"相鄰欄同高":n>1?"相鄰欄偏移 0.5 "+sub("P","t"):"單欄無偏移")+
@@ -190,7 +190,7 @@ export function connectGuide(){
         const a=polar(radius,angle),b=polar(radius,angle+Math.PI);
         return dim(`M${a}L${b}`)+ext(`M${a}L${endX} ${endY}`);
       }
-      const length=190+140*Math.sqrt(safe("length",900)/5000),left=674-length/2,right=674+length/2;
+      const length=224+114*Math.min(1,Math.sqrt(safe("length",900)/5000)),left=674-length/2,right=674+length/2;
       const plate=14;
       return heading(16,"A   單管橫截面  /  Section")+heading(430,"B   軸向側視圖  /  Tube Sheets")+
         ext("M405 10V347")+
@@ -214,10 +214,13 @@ export function connectGuide(){
         mark("surfaceType",label(676,342,$("surfaceType").value==="rifled"?"內螺紋管 · 分相熱傳與壓降修正":"光管 · 有效長不含端板及外側回彎"));
     }
     function fins(){
-      const pitch=safe("fp",2)*48,t=safe("th",.12)*48;
+      // Fit at least two fin centres, using one scale for both pitch and gauge.
+      const fp=safe("fp",2),gauge=safe("th",.12);
+      const scale=Math.min(48,396/(fp+gauge));
+      const pitch=fp*scale,t=gauge*scale;
       const style=$("styleFin").value;
-      const a=247-pitch/2,b=a+pitch,half=Math.floor(211/pitch-.5);
-      const x=719,thickness=240*safe("th",.12),u=x-thickness/2,v=x+thickness/2;
+      const a=247-pitch/2,b=a+pitch,half=Math.max(0,Math.floor((213-t/2)/pitch-.5));
+      const x=719,thickness=Math.min(96,240*gauge),u=x-thickness/2,v=x+thickness/2;
       // The datum at the cut edge is straight even for the comparison profiles.
       function fin(cx){
         const wave=style==="wave"?Math.min(7,(pitch-t)/5):0;
@@ -246,8 +249,9 @@ export function connectGuide(){
         mark("kf",arrow(`M877 285H806L${v} 270`)+label(728,335,S.kf+" = "+value("kf")+" W/m·K"));
     }
     function air(){
-      const scale=Math.min(298/safe("length",900),150/(m*pt));
+      const scale=Math.min(298/safe("length",900),166/(m*pt));
       const w=safe("length",900)*scale,h=m*pt*scale,x=188-w/2,y=169-h/2;
+      const finCount=Math.max(1,Math.min(32,Math.floor(w/6)));
       const side=bank(n,Math.min(m,5),691,171,114,158,true);
       const cool=$("mode").value==="evap";
       return heading(16,"A   迎風面  /  Front View")+heading(436,"B   氣流方向  /  Side View")+
@@ -258,7 +262,7 @@ export function connectGuide(){
         `<g class="face-opening">${rect(x,y,w,h,"#f1f5f9","#526d7a")}</g>`+
         [x-4,x+w+4].map(cx=>[y-4,y+h+4].map(cy=>circle(cx,cy,2,"#526d7a")).join("")).join("")+
         repeat(m,i=>line(`M${x} ${y+(i+.5)*h/m}h${w}`,"tube-row"))+
-        repeat(31,i=>line(`M${x+(i+1)*w/32} ${y}v${h}`,"fine"))+
+        repeat(finCount-1,i=>line(`M${x+(i+1)*w/finCount} ${y}v${h}`,"fine"))+
         spanX([x,y],[x+w,y],67)+label(188,52,"W = L = "+value("length")+" mm")+
         `<g class="face-height">${spanY([x+w,y],[x+w,y+h],361)}`+
         `<g transform="translate(384 169) rotate(-90)">${label(0,0,"H = "+fmt(H)+" mm")}</g></g>`+
@@ -307,20 +311,20 @@ export function connectGuide(){
       const curve=`M462 ${start}L617 ${evap?207:mid-3}L772 ${mid}L926 ${end}`;
       const branches=Math.min(safe("paths",4),2);
       const routing=repeat(branches,i=>{
-        const y=branches===1?183:153+i*65;
+        const y=branches===1?183:156+i*60;
         return turn?pipe(`M69 ${y-16}H321a16 16 0 0 1 0 32H132`,12)+
           arrow(`M174 ${y-16}H256`)+arrow(`M256 ${y+16}H174`):
           pipe(`M69 ${y}H340`,12)+arrow(`M159 ${y-12}H238`);
       });
       const manifold=turn?132:340;
-      const bendY=branches===1?183:218;
+      const bendY=branches===1?183:216;
       const runHeight=branches===1?48:110;
       return heading(16,"A   冷媒流路  /  Circuit Flow")+heading(470,"B   狀態變化  /  Phase Zones")+
         ext("M447 10V348")+
-        mark("fluid",label(86,61,fluidLabel($("fluid").value)))+
-        mark("mode",label(285,61,(evap?"蒸發器":"冷凝器")+" · "+$("mode").selectedOptions[0].text))+
-        mark("mass",label(216,96,S.mass+" = "+value("mass")+" kg/s")+
-          label(216,119,sub("ṁ","r,c")+" = "+S.mass+" / "+sub("N","c")+" = "+splitFlow+" kg/s")+
+        mark("fluid",label(78,58,fluidLabel($("fluid").value)))+
+        mark("mode",label(278,58,(evap?"蒸發器":"冷凝器")+" · "+$("mode").selectedOptions[0].text))+
+        mark("mass",label(216,88,S.mass+" = "+value("mass")+" kg/s")+
+          label(216,114,sub("ṁ","r,c")+" = "+S.mass+" / "+sub("N","c")+" = "+splitFlow+" kg/s")+
           arrow("M14 162H56"))+
         pipe("M12 183H69",12)+routing+
         `<path d="M${manifold} ${185-runHeight/2}v${runHeight}" style="stroke:white;stroke-width:26"/>`+
