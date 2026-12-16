@@ -4,71 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f5ef">
-  <meta name="description" content="風冷管鰭式冷凝器輸入與基本資料計算試作，性能計算尚未開放。">
+  <meta name="description" content="冷媒蒸發器與冷凝器的換熱量、出口狀態與壓降估算。">
   <link rel="icon" type="image/svg+xml" href="assets/hvacr-learning-logo.svg?v=3">
   <link rel="stylesheet" href="assets/refrigeration-cycle.css?v=2">
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=2">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <style>
-    .notice { padding: 14px 18px; border-left: 4px solid #ad7125; border-radius: 4px; background: #fff8e9; }
-    .notice p { margin: 4px 0; }
-    .workspace-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 26px 0 14px; }
-    .workspace-heading h2 { margin: 0; font-size: 20px; }
-    .workspace-heading p { margin: 0; }
-    .input-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 16px; }
-    .input-nav { display: block; min-width: 0; padding: 16px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f9faf5; font-size: 14px; }
-    .input-nav h2 { margin: 0 8px 12px; color: var(--muted); font-size: 12px; letter-spacing: .06em; }
-    .input-nav h3 { margin: 12px 0 4px; padding: 0 8px; color: var(--green); font-size: 13px; font-weight: 700; }
-    .input-nav ul { list-style: none; margin: 0 0 0 14px; padding: 0 0 0 8px; border-left: 1px solid #cbd9ce; }
-    .input-nav button { display: block; width: 100%; padding: 9px 10px; background: transparent; color: var(--ink); text-align: left; font-size: 14px; font-weight: 500; }
-    .input-nav button:hover { background: #edf2ea; }
-    .input-nav button[aria-current="true"] { background: #dcece3; color: var(--green); font-weight: 750; box-shadow: inset 3px 0 var(--green); }
-    .input-panels { min-width: 0; }
-    .input-panel { min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-    .input-panel h2 { margin: 0 0 14px; color: var(--green); font-size: 20px; }
-    .input-panel > .hint { margin: 0 0 14px; }
-    .input-panel .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
-    .input-panel .fields + .fields { margin-top: 18px; }
-    .input-panel label { min-width: 0; }
-    .input-panel input, .input-panel select { border-color: #b7c8bd; }
-    .workspace-tabs { display: flex; gap: 8px; margin: 24px 0 0; border-bottom: 1px solid var(--line); }
-    .workspace-tabs button { border-radius: 8px 8px 0 0; padding: 9px 22px; background: #e8eee8; color: var(--ink); }
-    .workspace-tabs button[aria-current="page"] { background: var(--green); color: white; }
-    .input-nav button.has-errors { outline: 2px solid #b42318; outline-offset: -2px; }
-    .input-panel [aria-invalid="true"] { border: 2px solid #b42318; background: #fff7f6; }
-    .field-error, .validation-message { color: #a33024; font-size: 13px; }
-    .form-actions { margin-top: 18px; }
-    .validation-message { min-height: 1.7em; }
-    .report-panel { padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-    .report-panel h2:first-child { margin-top: 0; }
-    .report-panel dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 18px; }
-    .report-panel dl div { padding: 8px; border-bottom: 1px solid var(--line); }
-    .report-panel dt { color: var(--muted); font-size: 13px; }
-    .report-panel dd { margin: 0; overflow-wrap: anywhere; }
-    .definition-diagram { margin: 18px 0 0; padding: 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-    .definition-diagram:focus-visible { outline: 3px solid #9ab952; outline-offset: 3px; }
-    .definition-diagram svg { display: block; width: 100%; max-width: 640px; height: auto; margin: auto; }
-    .definition-diagram figcaption { margin-top: 6px; color: var(--muted); font-size: 13px; }
-    .definition-diagram text { font: 15px "Noto Sans TC", "Microsoft JhengHei", sans-serif; fill: var(--ink); }
-    .definition-diagram .tube { fill: #e8c99a; stroke: #8d5f30; stroke-width: 2; }
-    .definition-diagram .fin { fill: #e4efea; stroke: #1d6252; stroke-width: 2; }
-    .definition-diagram .dimension { fill: none; stroke: #70638e; stroke-width: 2; }
-    .definition-diagram .air { fill: none; stroke: #287b9b; stroke-width: 3; }
-    .definition-diagram .guide { stroke: #958ba8; stroke-width: 1; stroke-dasharray: 4 3; }
-    .entry-mode { max-width: 430px; margin-bottom: 18px; }
-    @media (max-width: 760px) {
-      .input-layout { grid-template-columns: minmax(0, 1fr); }
-      .input-nav ul { display: flex; flex-wrap: wrap; gap: 2px; }
-      .input-nav li { flex: 0 1 auto; }
-    }
-    @media (max-width: 520px) {
-      .input-panel { padding: 16px; }
-      .input-panel .fields { grid-template-columns: minmax(0, 1fr); }
-      .definition-diagram::before { content: "示意圖可左右滑動"; display: block; color: var(--muted); font-size: 12px; }
-      .definition-diagram svg { min-width: 480px; }
-    }
-  </style>
+  <link rel="stylesheet" href="assets/coil.css?v=20">
 </head>
 <body>
   <header class="topbar">
@@ -81,194 +23,58 @@
     <p class="breadcrumb"><a href="index.html">首頁</a> ／ <a href="tools.html">計算工具</a> ／ <span aria-current="page">管鰭式盤管計算器</span></p>
     <p class="eyebrow">Finned-tube Coil</p>
     <h1>管鰭式盤管計算器</h1>
-    <p class="intro">風冷冷凝器輸入與基本資料計算試作。</p>
-    <div class="notice" role="note">
-      <strong>介面試作：尚無性能計算</strong>
-      <p>目前僅計算入口物性及基本管材幾何；冷凝器性能模型與驗證尚待完成，不能用於設備設計或選型。輸入不會保存。</p>
-    </div>
-    <div class="workspace-tabs" aria-label="工作區">
-      <button type="button" id="show-input" aria-controls="input-workspace" aria-current="page">輸入</button>
-      <button type="button" id="show-report" aria-controls="report-workspace">報告</button>
-    </div>
-    <form id="condenser-form" novalidate>
-      <div id="input-workspace">
-      <div class="workspace-heading">
-        <h2>冷凝器輸入工作區</h2>
-        <p class="hint">由導覽清單選擇項目；切換不會清除輸入。所有欄位先作為後續性能模型的必要資料。</p>
+    <div class="toolbar">
+      <div class="modes" aria-label="換熱模式">
+        <button id="evaporator" aria-pressed="false">蒸發器 <small>Evaporator</small></button>
+        <button id="condenser" aria-pressed="true">冷凝器 <small>Condenser</small></button>
       </div>
-      <div class="input-layout">
-        <nav class="input-nav" aria-label="冷凝器輸入分類">
-          <h2>輸入項目</h2>
-            <h3>操作條件</h3>
-            <ul>
-              <li><button type="button" aria-controls="air-panel" aria-current="true">空氣側</button></li>
-              <li><button type="button" aria-controls="refrigerant-panel">冷媒側</button></li>
-            </ul>
-            <h3>盤管幾何尺寸</h3>
-            <ul>
-              <li><button type="button" aria-controls="coil-panel">管排配置</button></li>
-              <li><button type="button" aria-controls="tube-panel">管子參數</button></li>
-              <li><button type="button" aria-controls="fin-panel">鰭片參數</button></li>
-            </ul>
-        </nav>
-        <div class="input-panels">
-        <section id="coil-panel" class="input-panel" aria-labelledby="coil-data-title" hidden>
-            <h2 id="coil-data-title">管排配置</h2>
-            <p class="hint">輸入欄位為試作，後續將依冷凝器模型調整；詳細冷媒流路尚未定義。</p>
-            <p class="hint">排數沿空氣流動方向計數；目前假設各排管數相同，迴路數指並聯冷媒流路數。</p>
-            <div class="fields">
-              <label>排數<input type="number" name="rows" step="1" min="1"></label>
-              <label>每排管數<input type="number" name="tubes-per-row" step="1" min="1"></label>
-              <label>冷媒迴路數<input type="number" name="circuits" step="1" min="1"></label>
-              <label>管排列
-                <select name="tube-arrangement"><option value="">請選擇</option><option value="inline">正列</option><option value="staggered">錯列</option></select>
-              </label>
+      <button id="example">載入標準工況範例</button>
+      <small>示範設定，非認證額定工況</small>
+    </div>
+    <div class="views" role="group" aria-label="工況工作區">
+      <button data-page="input" aria-pressed="true">輸入</button>
+      <button data-page="report" aria-pressed="false">報告</button>
+      <button data-page="process" aria-pressed="false">計算過程</button>
+    </div>
+    <div class="bench" id="workspace" data-view="input">
+      <form id="coil">
+        <div id="inputs">
+          <div class="input-group" role="group" aria-labelledby="spec-title">
+            <div class="bar"><h2 id="spec-title">一、盤管尺寸規格 <small lang="en">Coil Specifications</small></h2>
+              <button type="button" id="restore">恢復範例</button>
             </div>
-            <figure class="definition-diagram" tabindex="0">
-              <svg viewBox="0 0 640 240" role="img" aria-labelledby="coil-diagram-title coil-diagram-desc">
-                <title id="coil-diagram-title">盤管排數及每排管數示意圖</title>
-                <desc id="coil-diagram-desc">正列管束的截面示意；空氣由左至右流動，三排各有三支管；未繪製冷媒流路。</desc>
-                <path class="air" d="M28 120 H120"></path><path d="M120 114 l12 6 -12 6" fill="#287b9b"></path>
-                <text x="30" y="103">空氣流向</text>
-                <g class="tube">
-                  <circle cx="200" cy="68" r="13"></circle><circle cx="320" cy="68" r="13"></circle><circle cx="440" cy="68" r="13"></circle>
-                  <circle cx="200" cy="120" r="13"></circle><circle cx="320" cy="120" r="13"></circle><circle cx="440" cy="120" r="13"></circle>
-                  <circle cx="200" cy="172" r="13"></circle><circle cx="320" cy="172" r="13"></circle><circle cx="440" cy="172" r="13"></circle>
-                </g>
-                <text x="200" y="215" text-anchor="middle">第 1 排</text><text x="320" y="215" text-anchor="middle">第 2 排</text><text x="440" y="215" text-anchor="middle">第 3 排</text>
-                <path class="dimension" d="M500 55 h15 v130 h-15"></path><text x="525" y="116">每排</text><text x="525" y="138">3 支管</text>
-              </svg>
-              <figcaption>正列截面示意：3 排、每排 3 支管。圖示不按比例，冷媒迴路未繪出。</figcaption>
-            </figure>
-        </section>
-        <section id="tube-panel" class="input-panel" aria-labelledby="tube-data-title" hidden>
-            <h2 id="tube-data-title">管子參數</h2>
-            <div class="fields">
-              <label>單管有效長度 (mm)<input type="number" name="tube-length" step="any" min="0" aria-describedby="tube-length-hint"><small id="tube-length-hint">單支直管與翅片接觸的長度，不含彎管。</small></label>
-              <label>管內徑 (mm)<input type="number" name="tube-inner-diameter" step="any" min="0"></label>
-              <label>管外徑 (mm)<input type="number" name="tube-outer-diameter" step="any" min="0"></label>
-              <label>同排管距 (mm)<input type="number" name="tube-pitch" step="any" min="0" aria-describedby="tube-pitch-hint"><small id="tube-pitch-hint">同一排相鄰管中心的距離。</small></label>
-              <label>排距 (mm)<input type="number" name="row-pitch" step="any" min="0" aria-describedby="row-pitch-hint"><small id="row-pitch-hint">相鄰管排中心線沿空氣流向的距離。</small></label>
-              <label>管內表面
-                <select name="tube-inner-surface"><option value="">請選擇</option><option value="smooth">光滑管</option><option value="rifled">內螺紋管</option></select>
-              </label>
-              <label>管材
-                <select name="tube-material"><option value="">請選擇</option><option value="copper">銅</option><option value="aluminum">鋁</option><option value="steel">鋼</option><option value="custom">自訂</option></select>
-              </label>
-              <label>管材熱傳導係數 (W/m·K)<input type="number" name="tube-conductivity" step="any" min="0"><small>請自行輸入材料的熱傳導係數。</small></label>
-            </div>
-            <figure class="definition-diagram" tabindex="0">
-              <svg viewBox="0 0 640 300" role="img" aria-labelledby="tube-diagram-title tube-diagram-desc">
-                <title id="tube-diagram-title">管尺寸及管距示意圖</title>
-                <desc id="tube-diagram-desc">管橫截面標示內徑及外徑；正列管束截面標示同排管距及排距，直管側視圖標示有效長度。</desc>
-                <circle class="tube" cx="105" cy="90" r="48"></circle><circle cx="105" cy="90" r="31" fill="#fff" stroke="#8d5f30" stroke-width="2"></circle>
-                <path class="dimension" d="M74 90 H136 M57 158 H153"></path>
-                <path class="guide" d="M57 90 V165 M153 90 V165"></path>
-                <text x="105" y="28" text-anchor="middle">管截面</text><text x="105" y="83" text-anchor="middle">內徑</text><text x="105" y="182" text-anchor="middle">外徑</text>
-                <g class="tube"><circle cx="300" cy="70" r="15"></circle><circle cx="450" cy="70" r="15"></circle><circle cx="300" cy="150" r="15"></circle><circle cx="450" cy="150" r="15"></circle></g>
-                <path class="dimension" d="M300 37 H450 M266 70 V150"></path>
-                <path class="guide" d="M300 37 V70 M450 37 V70 M266 70 H300 M266 150 H300"></path>
-                <text x="375" y="28" text-anchor="middle">排距</text><text x="255" y="98" text-anchor="end">同排</text><text x="255" y="118" text-anchor="end">管距</text>
-                <text x="375" y="187" text-anchor="middle">管束截面（正列示意）</text>
-                <rect class="tube" x="165" y="224" width="310" height="18" rx="9"></rect>
-                <path class="dimension" d="M165 265 H475"></path><path class="guide" d="M165 240 V272 M475 240 V272"></path>
-                <text x="320" y="291" text-anchor="middle">單管有效長度（不含彎管）</text>
-              </svg>
-              <figcaption>管距以截面中心量測；圖示不按比例，直管有效長度以與翅片接觸的長度為準。</figcaption>
-            </figure>
-        </section>
-        <section id="fin-panel" class="input-panel" aria-labelledby="fin-data-title" hidden>
-            <h2 id="fin-data-title">鰭片參數</h2>
-            <div class="fields">
-              <label>翅片厚度 (mm)<input type="number" name="fin-thickness" step="any" min="0"></label>
-              <label>翅片間距 (mm)<input type="number" name="fin-pitch" step="any" min="0" aria-describedby="fin-pitch-hint"><small id="fin-pitch-hint">相鄰翅片中心至中心的距離，非淨間隙。</small></label>
-              <label>翅片型式
-                <select name="fin-type"><option value="">請選擇</option><option value="plain">平翅片</option><option value="wavy">波紋翅片</option><option value="slit">狹縫翅片</option><option value="louvered">百葉翅片</option></select>
-              </label>
-              <label>翅片材料
-                <select name="fin-material"><option value="">請選擇</option><option value="aluminum">鋁</option><option value="copper">銅</option><option value="steel">鋼</option><option value="custom">自訂</option></select>
-              </label>
-              <label>翅片熱傳導係數 (W/m·K)<input type="number" name="fin-conductivity" step="any" min="0"><small>請自行輸入材料的熱傳導係數。</small></label>
-            </div>
-            <figure class="definition-diagram" tabindex="0">
-              <svg viewBox="0 0 640 240" role="img" aria-labelledby="fin-diagram-title fin-diagram-desc">
-                <title id="fin-diagram-title">翅片厚度與間距示意圖</title>
-                <desc id="fin-diagram-desc">沿單支管側視三片翅片；間距為相鄰翅片中心距，厚度為單片翅片的厚度。</desc>
-                <rect class="tube" x="85" y="107" width="470" height="26" rx="13"></rect>
-                <g class="fin"><rect x="208" y="69" width="24" height="100"></rect><rect x="308" y="69" width="24" height="100"></rect><rect x="408" y="69" width="24" height="100"></rect></g>
-                <path class="guide" d="M220 69 V35 M320 69 V35 M208 169 V195 M232 169 V195"></path>
-                <path class="dimension" d="M220 39 H320 M208 190 H232"></path>
-                <path d="M220 35 l8 4 -8 4 M320 35 l-8 4 8 4 M208 186 l-8 4 8 4 M232 186 l8 4 -8 4" fill="#70638e"></path>
-                <text x="270" y="28" text-anchor="middle">翅片間距（中心距）</text>
-                <text x="220" y="220" text-anchor="middle">翅片厚度</text>
-                <text x="510" y="100" text-anchor="middle">管</text>
-              </svg>
-              <figcaption>以平翅片為例，間距為相鄰兩片的中心距，並非淨間隙；厚度為單片厚度。圖示不按比例，翅片厚度已放大。</figcaption>
-            </figure>
-        </section>
-        <section id="refrigerant-panel" class="input-panel" aria-labelledby="refrigerant-conditions-title" hidden>
-          <h2 id="refrigerant-conditions-title">冷媒側</h2>
-          <label class="entry-mode">選擇冷媒
-            <select id="fluid" name="fluid"><option value="">請選擇冷媒</option></select>
-          </label>
-          <label class="entry-mode">冷媒入口條件
-            <select id="inlet-mode" name="inlet-mode">
-              <option value="pressure-temperature">入口壓力與溫度</option>
-              <option value="saturation-superheat">入口飽和溫度與過熱度</option>
-            </select>
-          </label>
-          <div id="pressure-temperature" class="fields">
-            <label>入口壓力 (kPa，絕對壓力)<input type="number" name="inlet-pressure" step="any" min="0"></label>
-            <label>入口溫度 (°C)<input type="number" name="inlet-temperature" step="any"></label>
+            <div id="spec-fields" class="card-list"></div>
           </div>
-          <div id="saturation-superheat" class="fields" hidden>
-            <label>入口飽和溫度 (°C)<input type="number" name="inlet-saturation-temperature" step="any" disabled aria-describedby="saturation-hint">
-              <small id="saturation-hint">入口飽和溫度以露點（乾度 1）為基準。</small>
-            </label>
-            <label>入口過熱度 (K)<input type="number" name="inlet-superheat" step="any" min="0" disabled></label>
+          <div class="input-group" role="group" aria-labelledby="conditions-title">
+            <h2 id="conditions-title">二、操作條件 <small lang="en">Operating Conditions</small></h2>
+            <div id="condition-fields" class="card-list"></div>
           </div>
-          <div class="fields">
-            <label>冷媒質量流率 (kg/s)<input type="number" name="refrigerant-flow" step="any" min="0" aria-describedby="refrigerant-flow-hint"><small id="refrigerant-flow-hint">流入整座盤管的總質量流率。</small></label>
-          </div>
-        </section>
-        <section id="air-panel" class="input-panel" aria-labelledby="air-conditions-title">
-          <h2 id="air-conditions-title">空氣側</h2>
-          <p class="hint">空氣條件以進入盤管時的狀態為準。</p>
-          <div class="fields">
-            <label>空氣入口溫度 (°C)<input type="number" name="air-temperature" step="any"></label>
-            <label>空氣入口體積流率 (m³/s)<input type="number" name="air-volume-flow" step="any" min="0" aria-describedby="air-flow-hint"><small id="air-flow-hint">實際入口狀態下，流過整座盤管的總體積流率。</small></label>
-            <label>空氣入口壓力 (kPa，絕對壓力)<input type="number" name="air-pressure" step="any" min="0"></label>
-            <label>空氣入口相對濕度 (%)<input type="number" name="air-relative-humidity" step="any" min="0" max="100"></label>
-          </div>
-        </section>
         </div>
+        <div class="run"><button id="go">計算並產生報告</button><div role="status" id="status"></div></div>
+      </form>
+      <template id="illustration">
+        <figure class="illustration">
+          <svg class="diagram" viewBox="0 0 940 360" preserveAspectRatio="xMidYMid meet" role="img"></svg>
+          <figcaption class="definition"></figcaption>
+        </figure>
+      </template>
+      <div class="output">
+        <div class="bar report-heading"><h2 id="view-title">計算結果</h2><span id="tag"></span><button id="print" hidden>列印報告</button></div>
+        <div id="alerts" role="status"></div>
+        <section id="process" aria-label="計算過程" hidden></section>
+        <section id="results" tabindex="-1" aria-label="計算結果"></section>
+        <details class="notes"><summary>模型假設、適用範圍與公式來源</summary>
+          <p>本工具供初步選型與比較。僅適用等長、均勻分流的錯列管束。各段取相同進風，沿流路分段積分，未解析逐排混風與實際接管。風量以入口狀態計，熱量正值表示空氣吸熱。</p>
+          <p>空氣熱傳採 EVAP-COND AIRHT5 的平片、波浪片、切縫片及開窗片關聯式。氣側壓降另以平片摩擦式估算，未經 NIST 驗證。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
+          <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦採 Müller–Steinhagen–Heck，蒸發另計加速壓降。自動回彎模式假設中心距等於段距，亦可選固定 K。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合物採線性滑移近似，未經 EVAP-COND 等效驗證。</p>
+          <p>熱傳以入口壓力計算，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱及水膜對阻力的影響。UA 為顯熱基準。不含結霜、污垢、接觸熱阻及風機熱。</p>
+          <p>物性來自 <a href="https://coolprop.org/">CoolProp</a>。尚未以實測盤管校正，定案前請與廠商選型資料核對。</p>
+        </details>
       </div>
-      <div class="form-actions">
-        <button type="submit" id="prepare-report">計算基本資料並產生摘要</button>
-        <p id="validation-message" class="validation-message" role="status" aria-live="polite"></p>
-      </div>
-      </div>
-    </form>
-    <section id="report-workspace" class="report-panel" aria-labelledby="results-title" hidden>
-      <h2 id="results-title">報告</h2>
-      <p id="report-status" role="status">尚未產生報告，請先完成輸入並檢查。</p>
-      <div id="report-content" hidden>
-        <h3>輸入摘要</h3>
-        <dl id="report-inputs"></dl>
-        <h3>輸出摘要</h3>
-        <dl id="report-outputs"></dl>
-        <p>尚未計算性能。冷媒與空氣側壓降亦尚未支援。</p>
-        <h3>基本計算說明</h3>
-        <p>管總數 N = 排數 × 每排管數；直管總長度 L = N × 單管有效長度；管內面積 A = π × 管內徑 × L。以上均不含彎管。</p>
-        <p>冷媒入口壓力、溫度及比焓由 CoolProp 狀態方程求得。採飽和溫度輸入時，壓力以露點（乾度 1）為基準，入口溫度為露點溫度加過熱度。濕空氣入口比焓與比容由 CoolProp 濕空氣模型求得，均以每公斤乾空氣為基準。</p>
-        <p class="hint">這些公式僅涵蓋目前已實作的基本資料；冷凝熱傳、出口狀態與性能驗證尚未完成。</p>
-        <p class="hint">物性測試對照 CoolProp 官方範例：水在 101.325 kPa 的飽和蒸氣溫度約 99.9743 °C、比焓約 2675.529 kJ/kg。這不是冷凝器性能驗證。</p>
-        <p class="hint">參考：<a href="https://coolprop.org/coolprop/HighLevelAPI.html">CoolProp 物性 API</a>、<a href="https://coolprop.org/fluid_properties/HumidAir.html">CoolProp 濕空氣模型</a>。</p>
-      </div>
-    </section>
+    </div>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=7"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=31"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

@@ -1,0 +1,348 @@
+import {fluidLabel} from "./coil-model.js?v=4";
+
+const $=id=>document.getElementById(id);
+const definitions={
+  air:["Tdb,in","氣流接觸盤管前的乾球溫度。"],
+  rh:["RH","進風水蒸氣分壓占同溫飽和蒸氣壓的百分比。"],
+  flow:["V̇ₐ","入口實際體積流量。迎面風速為每秒風量除以迎風面積。"],
+  atm:["Patm","進風環境的絕對壓力，影響空氣密度與質量流率。"],
+  fluid:["工質","冷媒種類決定飽和溫度與壓力的對應關係。"],
+  mode:["入口條件","以露點與過熱度、壓力與溫度，或蒸發露點與乾度定義入口。"],
+  sat:["Tₛₐₜ","入口壓力對應的飽和蒸氣露點，混合冷媒泡點可能不同。"],
+  sh:["ΔTₛₕ","入口蒸氣溫度高於同壓露點的溫差。"],
+  pressure:["Pᵢₙ","冷媒進入盤管的絕對壓力，非壓力錶讀值。"],
+  temp:["Tᵢₙ","冷媒入口實際溫度，冷凝時須不低於露點。"],
+  xin:["xᵢₙ","入口蒸氣質量占兩相冷媒總質量的比例。"],
+  mass:["ṁᵣ","所有並聯迴路的冷媒總質量流率。"],
+  bendModel:["180°","自動模式依乾度選用曲率式或等效直管。固定 K 模式使用下方係數。"],
+  bend:["K","僅固定 K 模式使用。單一回彎的局部阻力係數，乘以當地動壓得到局部壓降。"],
+  rows:["管排數 · Depth Rows","沿氣流方向計數，每一垂直欄為一排。"],
+  across:["Nₜ","同一垂直欄的直管支數。迎風高度 H = Nₜ × Pₜ。"],
+  length:["L","兩端板內側面間的直管長度，不含端板及外側回彎。"],
+  pt:["段距 Pₜ","同一欄上下相鄰兩管圓心的垂直距離，垂直於氣流。"],
+  pl:["列距 Pₗ","相鄰管欄中心線沿氣流方向的投影距離，不取斜向管心距。"],
+  od:["Dₒ","管外壁直徑，決定鰭片接觸尺寸。"],
+  id:["Dᵢ","管內流通直徑。單管流通面積為 πDᵢ² / 4。"],
+  surfaceType:["管內表面","內螺紋管依相態及質量通量修正熱傳與摩擦壓降。"],
+  kt:["kₜ","管壁材料導熱係數。壁厚為外徑與內徑之差的一半。"],
+  pattern:["管陣","錯列的相鄰排偏移半個段距，順排的管心對齊。"],
+  fp:["鰭片節距 · Fin Pitch","相鄰鰭片厚度中心面間距。淨間距 s = Fₚ − δf。"],
+  th:["δf","單片鰭片兩側表面間的法向距離。"],
+  kf:["kf","鰭片材料導熱係數，影響鰭片效率。"],
+  styleFin:["片型","平片為連續平面，波浪片改變流向，開窗片以切口形成導流葉片。"],
+  paths:["Circuits","等長分流時，每路串聯管數為總管數除以迴路數，回彎數再減一。"],
+  slabs:["Slabs","示意共用進、出口集管的並聯盤管區段。區段數與迴路數不同。"]
+};
+// Each drawing uses a 940 × 360 sheet. Dimension text is independent of scale.
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join("");
+const num=id=>$(id).valueAsNumber;
+const fmt=n=>Number.isFinite(n)?String(+n.toFixed(3)):"—";
+const value=id=>fmt(num(id));
+const safe=(id,fallback)=>$(id).validity.valid?num(id):fallback;
+const sub=(letter,suffix)=>`${letter}<tspan dy="4" font-size="72%">${suffix}</tspan><tspan dy="-4"> </tspan>`;
+const label=(x,y,t,anchor="middle",cls="")=>`<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`;
+const line=(d,cls="")=>`<path class="${cls}" d="${d}"/>`;
+const arrow=d=>`<path class="arrow" d="${d}" marker-end="url(#tip)"/>`;
+const dim=d=>`<path class="dimension" d="${d}" marker-start="url(#tip)" marker-end="url(#tip)"/>`;
+const ext=d=>line(d,"extension");
+const rect=(x,y,w,h,fill,stroke="none")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;
+const circle=(x,y,r,fill,stroke="none")=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}"/>`;
+const heading=(x,t)=>label(x,26,t,"start","view-name");
+const note=(x,y,t)=>label(x,y,t,"middle","note");
+function gradient(id,colors,diagonal=false){
+  const stops=colors.map((color,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${color}"/>`);
+  return `<linearGradient id="${id}" x2="${diagonal?1:0}" y2="1">${stops.join("")}</linearGradient>`;
+}
+function resources(){
+  return `<defs>
+    ${gradient("copper",["#9a3412","#e68c51","#ffdfb2","#fdba74","#cc6936","#9a3412"])}
+    ${gradient("rim",["#b45309","#ffddae","#fdba74","#b45309"],true)}
+    ${gradient("bore",["#334155","#526d7a","#b8d3da"],true)}
+    ${gradient("alloy",["#64748b","#e2e8f0","#f1f5f9","#91a9b7","#526d7a"])}
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6">
+      <path d="M0 6L6 0" style="stroke:#9a3412;stroke-width:.7"/>
+    </pattern>
+    <marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse"><polygon points="0,0 10,3.5 0,7" fill="context-stroke"/></marker>
+    <marker id="hot" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse"><polygon points="0,0 10,3.5 0,7" fill="#ea580c"/></marker>
+  </defs>`;
+}
+function metal(d,width,colors){
+  return colors.map((stroke,i)=>`<path d="${d}" style="stroke:${stroke};stroke-width:${[width+3,width,width*.55,width*.2][i]}"/>`).join("");
+}
+function pipe(d,width=15){
+  return metal(d,width,["#9a3412","#cd6f38","#fdba74","#ffdeb1"]);
+}
+function cap(x,y,r,bore){
+  return circle(x,y,r,"url(#rim)","#9a3412")+circle(x,y,r*bore,"url(#bore)","#b45309");
+}
+const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:sub("ṁ","r"),
+  sh:sub("ΔT","sh"),sat:sub("T","sat"),pressure:sub("P","in"),temp:sub("T","in"),xin:sub("x","in"),
+  pt:"段距 "+sub("P","t"),pl:"列距 "+sub("P","l"),od:sub("D","o"),id:sub("D","i"),
+  kt:sub("k","t"),kf:sub("k","f"),th:sub("δ","f")};
+
+export function connectGuide(){
+  const cards=[...$("inputs").querySelectorAll(".parameter-card")];
+  const titles=["迎風面與氣流方向","冷媒狀態與流向","管陣、段距與列距","單管截面與有效管長","鰭片節距與厚度"];
+  let report;
+  const redraw=cards.map(card=>{
+    const index=Number(card.dataset.group);
+    card.append($("illustration").content.cloneNode(true));
+    const diagram=card.querySelector(".diagram"),caption=card.querySelector(".definition");
+    const first=card.querySelector("input,select").id;
+    let hover=null,focus=null;
+    function follow(event){
+      const field=event.target.closest("label")?.querySelector("input,select");
+      if(!field) return;
+      if(event.type==="focusin") focus=field.id;
+      if(event.type==="focusout") focus=null;
+      if(event.type==="pointerover") hover=field.id;
+      if(event.type==="pointerout") hover=null;
+      refresh();
+    }
+    for(const type of ["focusin","focusout","pointerover","pointerout"]) card.addEventListener(type,follow);
+    function refresh(){
+      const key=[hover,focus].find(id=>id && !$(id).disabled);
+      const [symbol,description]=definitions[key||first];
+      diagram.setAttribute("aria-label",titles[index]+" · "+symbol);
+      diagram.innerHTML=(resources()+draw(index,key))
+        .replaceAll('id="','id="cad'+index+'-').replaceAll('url(#','url(#cad'+index+'-');
+      caption.innerHTML=key?`<b>${symbol}</b>　${description}`:titles[index]+" · 聚焦欄位查看尺寸與工況定義";
+    }
+    return refresh;
+  });
+  function draw(index,key){
+    const mark=(k,content)=>`<g data-key="${k}" class="${k===key?"accent":""}">${k===key?content.replaceAll("url(#tip)","url(#hot)"):content}</g>`;
+    const W=num("length"),H=num("across")*num("pt"),area=W*H/1e6;
+    const n=safe("rows",4), m=safe("across",16), pt=safe("pt",25.4), pl=safe("pl",22);
+    const od=safe("od",9.52),di=safe("id",8.4),inline=$("pattern").value==="inline";
+    const bore=Math.min(1,di/od);
+    const S=symbols;
+    const nc=num("paths"),total=num("rows")*num("across");
+    const series=nc>0 && total>0 && Number.isInteger(total/nc)?total/nc:null;
+    const splitFlow=nc>0 && num("mass")>0?String(+(num("mass")/nc).toPrecision(5)):"—";
+    const result=(get,unit)=>report?fmt(get(report))+unit:"待計算";
+    const stagger=inline?0:.5;
+    const center=(j,i)=>[j*pl,(i+(j%2)*stagger)*pt];
+    // All dimension witnesses start on the projected feature itself.
+    function spanX(a,b,y){
+      return ext(`M${a[0]} ${a[1]}V${y}M${b[0]} ${b[1]}V${y}`)+
+        (b[0]-a[0]>=22?dim(`M${a[0]} ${y}H${b[0]}`):
+          arrow(`M${a[0]-20} ${y}H${a[0]}`)+arrow(`M${b[0]+20} ${y}H${b[0]}`));
+    }
+    function spanY(a,b,x){
+      return ext(`M${a[0]} ${a[1]}H${x}M${b[0]} ${b[1]}H${x}`)+
+        (b[1]-a[1]>=22?dim(`M${x} ${a[1]}V${b[1]}`):
+          arrow(`M${x} ${a[1]-20}V${a[1]}`)+arrow(`M${x} ${b[1]+20}V${b[1]}`));
+    }
+    // Full orthogonal bank and a pitch detail share a single physical lattice.
+    function bank(cols,depth,cx,cy,maxW,maxH,detail=false){
+      const w=(cols-1)*pl,h=(depth-1+(cols>1?stagger:0))*pt;
+      const scale=Math.min(maxW/(w+od),maxH/(h+od));
+      const r=od*scale/2;
+      function point(j,i){
+        const [a,b]=center(j,i);
+        return [cx+(a-w/2)*scale,cy+(b-h/2)*scale];
+      }
+      const tubes=repeat(cols,j=>repeat(depth,i=>{
+        const [x,y]=point(j,i);
+        const cross=detail?line(`M${x-r-4} ${y}h${2*r+8}M${x} ${y-r-4}v${2*r+8}`,"center"):"";
+        return cap(x,y,r,bore)+cross;
+      }));
+      return {point,tubes:`<g class="${detail?"pitch-detail":"bank-view"}" style="--outline:${Math.min(1.1,r*.16)}px">${tubes}</g>`};
+    }
+    function array(){
+      const full=bank(n,m,113,175,166,201);
+      const local=bank(Math.min(n,2),2,405,177,162,164,true);
+      const p=local.point,first=p(0,0),below=p(0,1);
+      const shown=Math.min(3,safe("paths",4)),slabs=Number($("slabs").value);
+      const lines=repeat(shown,i=>{
+        const y=127+(i-(shown-1)/2)*49;
+        if(series===1) return pipe(`M610 ${y}H852`,12)+arrow(`M864 ${y}h38`);
+        return pipe(`M610 ${y-12}H837a12 12 0 0 1 0 24H610`,12)+
+          cap(610,y-12,7,bore)+cap(610,y+12,7,bore)+
+          arrow(`M556 ${y-12}H596`)+arrow(`M596 ${y+12}H556`);
+      });
+      return heading(13,"A   正交剖面  /  Tube Bank")+heading(555,"B   並聯流路  /  Circuits")+
+        ext("M536 10V348")+
+        mark("rows",label(104,56,"管排數 "+sub("N","r")+" = "+value("rows"))+arrow("M27 66H194"))+
+        full.tubes+mark("across",label(111,302,"每排管數 "+sub("N","t")+" = "+value("across"))+
+          spanY(full.point(0,0),full.point(0,m-1),17))+
+        mark("pattern",label(113,339,inline?"順排 Inline":"錯列 Staggered"))+
+        note(393,55,"相鄰管心放大 · 風向 →")+local.tubes+
+        mark("pt",spanY(first,below,251)+
+          `<g transform="translate(235 175) rotate(-90)">${label(0,0,S.pt+" = "+value("pt")+" mm")}</g>`)+
+        mark("pl",n>1?spanX(below,p(1,1),282)+label(390,310,S.pl+" = "+value("pl")+" mm"):
+          label(390,310,"單排無列距 "+sub("P","l")))+
+        note(390,340,inline?"相鄰欄同高":n>1?"相鄰欄偏移 0.5 "+sub("P","t"):"單欄無偏移")+
+        mark("slabs",label(862,26,"Slabs = "+slabs)+
+          repeat(slabs,i=>rect(588+i*295/slabs,48,295/slabs-5,158,"#edf4f5","#91a9b7")))+
+        (series?lines:label(735,126,"請確認總管數能整除迴路數"))+
+        note(735,226,series===1?"直通管 · 無回彎":`圖示 ${shown} 路 · 各取一個 180° 回彎`)+
+        label(735,252,sub("N","total")+" = "+sub("N","r")+" × "+sub("N","t")+" = "+fmt(total)+" 支")+
+        mark("paths",label(735,280,"並聯迴路 "+sub("N","c")+" = "+value("paths"))+
+          label(735,305,sub("N","series")+" = "+sub("N","total")+" / "+sub("N","c")+" = "+(series??"—")+" 支")+
+          label(735,337,"每路 180° 回彎 = "+sub("N","series")+" − 1 = "+(series?series-1:"—")+" 個"));
+    }
+    function tube(){
+      const R=100,r=R*bore,wall=(num("od")-num("id"))/2;
+      const polar=(radius,angle)=>[204+radius*Math.cos(angle),172+radius*Math.sin(angle)];
+      function diameter(radius,angle,endX,endY){
+        const a=polar(radius,angle),b=polar(radius,angle+Math.PI);
+        return dim(`M${a}L${b}`)+ext(`M${a}L${endX} ${endY}`);
+      }
+      const length=190+140*Math.sqrt(safe("length",900)/5000),left=674-length/2,right=674+length/2;
+      const plate=14;
+      return heading(16,"A   單管橫截面  /  Section")+heading(430,"B   軸向側視圖  /  Tube Sheets")+
+        ext("M405 10V347")+
+        circle(204,172,R,"url(#rim)","#9a3412")+circle(204,172,R,"url(#hatch)")+
+        circle(204,172,r,"#f1f5f9","#b45309")+line("M88 172H320M204 58V286","center")+
+        mark("od",diameter(R,-Math.PI*.75,109,77)+label(103,57,S.od+" = "+value("od")+" mm"))+
+        mark("id",diameter(r,-Math.PI*.25,303,73)+label(307,57,S.id+" = "+value("id")+" mm"))+
+        arrow(`M207 301H276L${polar((R+r)/2,1.18)}`)+
+        label(204,334,wall>0?sub("δ","t")+" = ("+S.od+" − "+S.id+") / 2 = "+fmt(wall)+" mm":"內徑須小於外徑")+
+        repeat(15,i=>rect(left+length*(i+1)/16-2,118,4,132,"url(#alloy)","#64748b"))+
+        (series===1?"":pipe(`M${right} 151h22a33 33 0 0 1 0 66H${right}`,23))+
+        (series===1?[184]:[151,217]).map(y=>
+          rect(left-40,y-13,length+54,26,"url(#copper)","#9a3412")+
+          `<ellipse cx="${left-40}" cy="${y}" rx="6" ry="13" fill="url(#rim)" stroke="#9a3412"/>
+           <ellipse cx="${left-40}" cy="${y}" rx="${6*bore}" ry="${13*bore}" fill="url(#bore)" stroke="#9a3412"/>`+
+          line(`M${left-55} ${y}H${right+17}`,"center")).join("")+
+        rect(left-plate,106,plate,156,"url(#alloy)","#475569")+
+        rect(right,106,plate,156,"url(#alloy)","#475569")+
+        mark("length",spanX([left,106],[right,106],77)+label(674,58,"有效管長 L = "+value("length")+" mm"))+
+        mark("kt",arrow(`M576 280H638L653 ${series===1?194:227}`)+label(637,308,S.kt+" = "+value("kt")+" W/m·K"))+
+        mark("surfaceType",label(676,342,$("surfaceType").value==="rifled"?"內螺紋管 · 分相熱傳與壓降修正":"光管 · 有效長不含端板及外側回彎"));
+    }
+    function fins(){
+      const pitch=safe("fp",2)*48,t=safe("th",.12)*48;
+      const style=$("styleFin").value;
+      const a=247-pitch/2,b=a+pitch,half=Math.floor(211/pitch-.5);
+      const x=719,thickness=240*safe("th",.12),u=x-thickness/2,v=x+thickness/2;
+      // The datum at the cut edge is straight even for the comparison profiles.
+      function fin(cx){
+        const wave=style==="wave"?Math.min(7,(pitch-t)/5):0;
+        const blade=`M${cx-t/2} 96v12q${wave*2} 14 0 28t0 28h${t}q${-wave*2} -14 0 -28t0 -28V96Z`;
+        const piece=`<path d="${blade}" style="fill:url(#alloy);stroke:#526d7a;stroke-width:1"/>`+
+          rect(cx-t/2,164,Math.min(pitch,490-cx+t/2),6,"#b9cdd6","#526d7a")+
+          (style==="slit"?repeat(3,i=>line(`M${cx} ${111+i*15}h5v9h-5`,"fine")):style==="louver"?repeat(3,i=>line(`M${cx-t/2-3} ${115+i*15}l${t+6} -5`,"fine")):"");
+        return piece+`<g transform="translate(0 386) scale(1 -1)">${piece}</g>`;
+      }
+      return heading(14,"A   鰭片節距  /  Fin Pitch")+heading(520,"B   領口裝配  /  Fin Collar")+
+        ext("M500 10V350")+
+        rect(20,170,462,46,"url(#copper)","#9a3412")+
+        repeat(half*2+2,i=>fin(a+(i-half)*pitch))+
+        mark("fp",spanX([a,96],[b,96],75)+
+          line(`M${a} 87V156M${b} 87V156`,"center")+
+          label(247,55,"鰭片節距 "+sub("F","p")+" = "+value("fp")+" mm"))+
+        mark("styleFin",label(245,314,$("styleFin").selectedOptions[0].text+" · 中心至中心"))+
+        note(247,343,"淨間距 s = "+sub("F","p")+" − "+S.th+" = "+fmt(num("fp")-num("th"))+" mm")+
+        rect(535,198,365,40,"url(#copper)","#9a3412")+
+        `<path d="M${u} 102V177Q${u} 198 ${u+21} 198H872V184H${v+14}Q${v} 184 ${v} 170V102Z" style="fill:url(#alloy);stroke:#526d7a"/>`+
+        rect(u,238,872-u,14,"url(#alloy)","#526d7a")+rect(u,252,thickness,44,"url(#alloy)","#526d7a")+
+        line("M719 92V164","center")+
+        mark("th",spanX([u,102],[v,102],78)+label(719,57,"鰭片厚度 "+S.th+" = "+value("th")+" mm"))+
+        arrow("M845 145V183")+label(844,132,"鰭片領口")+
+        arrow("M585 267V237")+note(585,290,"銅管")+
+        mark("kf",arrow(`M877 285H806L${v} 270`)+label(728,335,S.kf+" = "+value("kf")+" W/m·K"));
+    }
+    function air(){
+      const scale=Math.min(298/safe("length",900),150/(m*pt));
+      const w=safe("length",900)*scale,h=m*pt*scale,x=188-w/2,y=169-h/2;
+      const side=bank(n,Math.min(m,5),691,171,114,158,true);
+      const cool=$("mode").value==="evap";
+      return heading(16,"A   迎風面  /  Front View")+heading(436,"B   氣流方向  /  Side View")+
+        ext("M410 10V347")+
+        `<path d="M${x-8} ${y-8}l10 -7h${w+16}l-10 7Z" style="fill:#d8e4ea;stroke:#526d7a"/>
+          <path d="M${x+w+8} ${y-8}l10 -7v${h+16}l-10 7Z" style="fill:#8fa6b4;stroke:#526d7a"/>`+
+        rect(x-8,y-8,w+16,h+16,"url(#alloy)","#475569")+
+        `<g class="face-opening">${rect(x,y,w,h,"#f1f5f9","#526d7a")}</g>`+
+        [x-4,x+w+4].map(cx=>[y-4,y+h+4].map(cy=>circle(cx,cy,2,"#526d7a")).join("")).join("")+
+        repeat(m,i=>line(`M${x} ${y+(i+.5)*h/m}h${w}`,"tube-row"))+
+        repeat(31,i=>line(`M${x+(i+1)*w/32} ${y}v${h}`,"fine"))+
+        spanX([x,y],[x+w,y],67)+label(188,52,"W = L = "+value("length")+" mm")+
+        `<g class="face-height">${spanY([x+w,y],[x+w,y+h],361)}`+
+        `<g transform="translate(384 169) rotate(-90)">${label(0,0,"H = "+fmt(H)+" mm")}</g></g>`+
+        label(202,298,"迎風面積 "+sub("A","fr")+" = W × H = "+fmt(area)+" m²")+
+        mark("flow",label(202,334,"迎面風速 "+sub("V","fr")+" = "+fmt(num("flow")/3600/area)+" m/s")+
+          label(536,107,S.flow+" = "+value("flow")+" m³/h")+
+          `<g class="air-in">${repeat(3,i=>arrow(`M453 ${135+i*36}q82 ${(1-i)*12} 166 0`))}</g>`+
+          `<g class="${cool?"air-cool":"air-warm"}">${repeat(3,i=>arrow(`M761 ${135+i*36}q76 ${(i-1)*12} 153 0`))}</g>`)+
+        rect(625,78,132,8,"url(#alloy)","#475569")+rect(625,256,132,8,"url(#alloy)","#475569")+
+        rect(630,86,122,170,"#edf4f6","#91a9b7")+
+        repeat(n,j=>{const cx=side.point(j,0)[0];return line(`M${cx} 87V255`,"fine")})+
+        side.tubes+note(691,64,sub("N","r")+" = "+value("rows"))+
+        mark("air",label(530,72,S.air+" = "+value("air")+" °C")+arrow("M444 82V131"))+
+        mark("rh",label(526,249,sub("RH","in")+" = "+value("rh")+" %")+arrow("M461 231V210"))+
+        mark("atm",label(527,286,S.atm+" = "+value("atm")+" kPa")+arrow("M617 271V211"))+
+        label(842,74,sub("T","db,out")+"  "+result(r=>r.airOut," °C"))+
+        label(839,246,sub("P","out")+"  "+result(r=>num("atm")-r.g.dpAir/1000," kPa"))+
+        note(523,331,"進風 IN")+note(823,331,cool?(report?(report.cond>0?"出風 OUT · 降溫除濕":"出風 OUT · 乾冷卻"):"出風 OUT · 降溫／可能除濕"):"出風 OUT · 升溫");
+    }
+    function refrigerant(){
+      const evap=$("mode").value==="evap",pressure=$("mode").value==="pt";
+      const dew=sub("T","dew"),bubble=sub("T","bubble"),sh=sub("ΔT","sh"),sc=sub("ΔT","sc");
+      const inlet=pressure?S.pressure+" = "+value("pressure")+" kPa":dew+" = "+value("sat")+" °C";
+      const second=pressure?S.temp+" = "+value("temp")+" °C":evap?S.xin+" = "+value("xin"):sh+" = "+value("sh")+" K";
+      const steps=evap?
+        [["mixed","閥後兩相混合物",S.xin+" = "+value("xin")],["mixed","兩相蒸發區",S.sat],["vapor","過熱蒸汽出口",dew+" + "+sh]]:
+        [["vapor","過熱蒸汽進口",dew+" + "+sh],["mixed","兩相冷凝區",S.sat],["liquid","過冷液體出口",bubble+" − "+sc]];
+      if(!evap && (pressure?report && Math.abs(report.tin-report.ts)<1e-6:num("sh")===0))
+        steps[0]=["vapor","飽和蒸汽進口",dew];
+      if(evap && num("xin")===0) steps[0]=["liquid","膨脹閥後 · 飽和液體",bubble];
+      if(report?.phase==="兩相") steps[2]=["mixed","兩相出口",sub("x","out")+" = "+fmt(report.quality)];
+      if(report?.phase==="過熱蒸氣" && !evap){
+        if(!report.fractions[1]) steps[1]=["vapor","去過熱區",sub("T","r")+" > "+dew];
+        steps[2]=["vapor","過熱蒸汽出口",dew+" + "+sh];
+      }
+      const zones=steps.map(([phase,title,formula],i)=>{
+        const x=462+i*155;
+        return `<g class="phase ${phase}">${rect(x,77,154,161,"currentColor")+
+          label(x+77,102,title)+label(x+77,132,formula)}</g>`;
+      }).join("");
+      const turn=series!==1;
+      // Keep the trend aligned with the schematic bands. Scaled curves are in the report.
+      const start=evap?210:steps[0][2]===dew?190:155;
+      const mid=evap?201:steps[1][0]==="vapor"?181:195;
+      const end=steps[2][0]==="mixed"?mid:evap?155:224;
+      const curve=`M462 ${start}L617 ${evap?207:mid-3}L772 ${mid}L926 ${end}`;
+      const branches=Math.min(safe("paths",4),2);
+      const routing=repeat(branches,i=>{
+        const y=branches===1?183:153+i*65;
+        return turn?pipe(`M69 ${y-16}H321a16 16 0 0 1 0 32H132`,12)+
+          arrow(`M174 ${y-16}H256`)+arrow(`M256 ${y+16}H174`):
+          pipe(`M69 ${y}H340`,12)+arrow(`M159 ${y-12}H238`);
+      });
+      const manifold=turn?132:340;
+      const bendY=branches===1?183:218;
+      const runHeight=branches===1?48:110;
+      return heading(16,"A   冷媒流路  /  Circuit Flow")+heading(470,"B   狀態變化  /  Phase Zones")+
+        ext("M447 10V348")+
+        mark("fluid",label(86,61,fluidLabel($("fluid").value)))+
+        mark("mode",label(285,61,(evap?"蒸發器":"冷凝器")+" · "+$("mode").selectedOptions[0].text))+
+        mark("mass",label(216,96,S.mass+" = "+value("mass")+" kg/s")+
+          label(216,119,sub("ṁ","r,c")+" = "+S.mass+" / "+sub("N","c")+" = "+splitFlow+" kg/s")+
+          arrow("M14 162H56"))+
+        pipe("M12 183H69",12)+routing+
+        `<path d="M${manifold} ${185-runHeight/2}v${runHeight}" style="stroke:white;stroke-width:26"/>`+
+        pipe(`M69 ${185-runHeight/2}v${runHeight}M${manifold} ${185-runHeight/2}v${runHeight}`,19)+
+        (turn?pipe(`M132 ${185+runHeight/2}V266H62`,11)+arrow("M116 278H68"):arrow("M357 183H410"))+
+        mark(key==="bendModel"?"bendModel":"bend",turn?label(278,269,"180° 回彎 K = "+value("bend"))+arrow(`M374 262H395V${bendY}H345`):
+          label(215,266,"單支直管，無回彎 · K 不計"))+
+        mark(pressure?"pressure":"sat",label(117,304,inlet))+
+        mark(pressure?"temp":evap?"xin":"sh",label(325,304,second))+
+        note(218,340,pressure?"入口露點 "+result(r=>r.ts," °C"):"入口絕壓 "+result(r=>r.pin/1000," kPa"))+
+        zones+line(curve,"temp-line")+line("M462 169Q710 178 926 206","pressure-line")+
+        line("M480 55h32","temp-line")+label(588,60,"溫度趨勢示意")+
+        line("M706 55h32","pressure-line")+label(813,60,"壓力趨勢示意")+
+        note(691,271,"分區寬度示意 · 實際相態長度比例見報告")+
+        label(691,305,"計算出口  "+result(r=>r.tout," °C")+"  /  "+result(r=>r.pout/1000," kPa"))+
+        label(691,339,report?(report.margin===null?"兩相 · 出口乾度 "+fmt(report.quality):
+          (report.phase==="液態"?"液態 · 過冷度 ":"蒸氣 · 過熱度 ")+fmt(report.margin)+" K"):"實際出口相態待計算");
+    }
+    return [air,refrigerant,array,tube,fins][index]();
+  }
+  return result=>{
+    report=result;
+    for(const refresh of redraw) refresh();
+  };
+}

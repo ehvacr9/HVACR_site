@@ -1,231 +1,183 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head><meta charset="utf-8"><title>管鰭式冷凝器介面測試</title></head>
-<body>
-<h1>管鰭式冷凝器介面測試</h1>
-<pre id="results" role="status">Running...</pre>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>盤管數值與介面測試</title>
+<pre id="log">執行中…</pre>
+<iframe src="../fin-tube-condenser.html" width="375" height="740"></iframe>
 <script type="module">
-  import { cycleFluids } from "../assets/refrigeration-cycle.js";
-  const output = document.querySelector("#results");
-  let checks = 0;
-  const assert = (condition, message) => {
-    checks++;
-    if (!condition) throw new Error(message);
-  };
-  const frame = document.createElement("iframe");
-  frame.title = "風冷冷凝器試作";
-  frame.style.cssText = "width:1100px;height:900px;border:0";
-  try {
-    const response = await fetch("../tools.html", { cache: "no-store" });
-    const tools = new DOMParser().parseFromString(await response.text(), "text/html");
-    assert(response.ok && tools.querySelector('section[aria-labelledby="engineering-title"] a[href="fin-tube-condenser.html"]'),
-      "常用工程計算包含冷凝器入口");
-    await new Promise((resolve, reject) => {
-      frame.onload = resolve;
-      frame.onerror = reject;
-      frame.src = "../fin-tube-condenser.html";
-      document.body.append(frame);
-    });
-    const doc = frame.contentDocument;
-    const $ = (selector) => doc.querySelector(selector);
-    assert([...$("#fluid").options].slice(1).map((option) => option.value).join("|") === cycleFluids.join("|"),
-      "冷媒選項與既有冷凍循環工具一致");
-    assert($(".notice").textContent.includes("尚無性能計算")
-      && $("#report-workspace").textContent.includes("尚未計算性能"),
-      "試作明確標示尚未計算性能");
-    assert($('[name="rows"]') && $('[name="tubes-per-row"]') && $('[name="circuits"]')
-      && !$('[name="slabs"]') && !doc.querySelector('[name^="tubes-row-"]')
-      && $("#coil-data-title") && $("#tube-data-title") && $("#fin-data-title"),
-      "管排配置使用排數及每排管數，沒有片數或逐排管數欄位");
-    $('[name="rows"]').value = "3";
-    $('[name="tubes-per-row"]').value = "30";
-    assert($('[name="rows"]').value === "3" && $('[name="tubes-per-row"]').value === "30"
-      && $('[name="tube-inner-surface"]')
-      && $('[name="tube-material"]') && $('[name="fin-material"]')
-      && $('[name="air-volume-flow"]') && !$('[name="fan-power"]'),
-      "可填寫管排配置並保留材料及空氣流率欄位，不顯示風扇功率");
-    const refrigerantConditions = $("#refrigerant-panel");
-    const airConditions = $("#air-panel");
-    assert(refrigerantConditions.contains($('[name="refrigerant-flow"]'))
-      && refrigerantConditions.contains($("#inlet-mode")) && refrigerantConditions.contains($("#fluid"))
-      && airConditions.contains($('[name="air-volume-flow"]'))
-      && $('[aria-controls="air-panel"]').textContent.trim() === "空氣側"
-      && !airConditions.textContent.includes("風扇"),
-      "操作條件依冷媒側與空氣側分組，空氣側不顯示風扇資料");
-    assert(["tube-length", "tube-pitch", "row-pitch", "fin-pitch", "refrigerant-flow", "air-volume-flow"]
-      .every((name) => {
-        const input = $(`[name="${name}"]`);
-        return doc.getElementById(input.getAttribute("aria-describedby"))?.textContent.trim();
-      }) && $("#fin-pitch-hint").textContent.includes("非淨間隙")
-      && $("#refrigerant-flow-hint").textContent.includes("總質量流率")
-      && $("#air-flow-hint").textContent.includes("總體積流率"),
-      "幾何尺寸與總流率說明可由對應欄位取得");
-    const panels = [...doc.querySelectorAll(".input-panel")];
-    const buttons = [...doc.querySelectorAll(".input-nav button[aria-controls]")];
-    assert(panels.length === 5 && buttons.length === panels.length
-      && buttons.every((button) => panels.some((panel) => panel.id === button.getAttribute("aria-controls")))
-      && panels.every((panel) => panel.querySelector("input, select")),
-      "各導覽項目均對應輸入面板");
-    assert([...doc.querySelectorAll(".input-nav h3")].map((heading) => heading.textContent).join("|")
-      === "操作條件|盤管幾何尺寸"
-      && buttons.map((button) => button.getAttribute("aria-controls")).join("|")
-        === "air-panel|refrigerant-panel|coil-panel|tube-panel|fin-panel",
-      "操作條件位於盤管幾何尺寸之前，冷媒種類歸入冷媒側");
-    assert(buttons.slice(2).map((button) => button.textContent.trim()).join("|")
-      === "管排配置|管子參數|鰭片參數"
-      && buttons.slice(2).every((button) => doc.getElementById(button.getAttribute("aria-controls"))
-        .querySelector("h2").textContent === button.textContent.trim()),
-      "盤管幾何尺寸的清單與面板名稱一致");
-    const diagramPanelIds = ["coil-panel", "tube-panel", "fin-panel"];
-    assert(panels.every((panel) => {
-      const svg = panel.querySelector(".definition-diagram svg");
-      return diagramPanelIds.includes(panel.id)
-        ? svg?.getAttribute("role") === "img" && svg.querySelector("title") && svg.querySelector("desc")
-        : !svg;
-    }), "盤管設計保留示意圖，冷媒及操作條件不顯示示意圖");
-    assert(!$(".input-nav details") && buttons.every((button) => button.getClientRects().length > 0),
-      "樹狀導覽分類常展開，所有選項皆可見");
-    const finPanel = $("#fin-panel");
-    const finInput = $('[name="fin-pitch"]');
-    const finButton = $('[aria-controls="fin-panel"]');
-    assert(!$("#air-panel").hidden && finPanel.hidden
-      && $('[aria-controls="air-panel"]').getAttribute("aria-current") === "true",
-      "預設顯示空氣側面板並標示目前選項");
-    assert(!$("#previous-input") && !$("#next-input"), "已移除前後切換按鈕");
-    $("#condenser-form").requestSubmit();
-    assert($('[aria-controls="air-panel"]').classList.contains("has-errors")
-      && $('[name="air-temperature"]').getAttribute("aria-invalid") === "true"
-      && $('[name="air-temperature"]').parentElement.querySelector(".field-error")
-      && !$("#saturation-superheat").querySelector('[aria-invalid="true"]'),
-      "送出缺漏輸入時，導覽與細項顯示錯誤，停用的入口模式不標示");
-    $('[name="air-temperature"]').value = "35";
-    $('[name="air-temperature"]').dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
-    assert(!$('[name="air-temperature"]').hasAttribute("aria-invalid")
-      && $('[aria-controls="air-panel"]').classList.contains("has-errors"),
-      "修正欄位後清除該紅框，其他缺項仍提示");
-    $("#fluid").value = "R32";
-    $('[aria-controls="refrigerant-panel"]').click();
-    finButton.click();
-    assert(!finPanel.hidden && finInput.getClientRects().length > 0
-      && finButton.getAttribute("aria-current") === "true"
-      && panels.filter((panel) => !panel.hidden).length === 1,
-      "選擇鰭片參數時只顯示其輸入與示意圖");
-    finInput.value = "2.5";
-    $('[aria-controls="tube-panel"]').click();
-    finButton.click();
-    assert(!finPanel.hidden && finInput.value === "2.5", "切換項目後保留輸入");
-    $('[aria-controls="refrigerant-panel"]').click();
-    assert(!refrigerantConditions.hidden && $("#fluid").value === "R32",
-      "冷媒種類可在冷媒側選擇，切換後保留選擇");
-    assert(buttons.every((button) => {
-      button.click();
-      const active = doc.getElementById(button.getAttribute("aria-controls"));
-      return !active.hidden && panels.filter((panel) => !panel.hidden).length === 1
-        && buttons.filter((item) => item.hasAttribute("aria-current")).length === 1;
-    }), "每個導覽項目皆可切換至唯一對應面板");
-    const first = $("#pressure-temperature"), second = $("#saturation-superheat");
-    assert(!first.hidden && second.hidden && [...second.querySelectorAll("input")].every((input) => input.disabled),
-      "預設使用入口壓力與溫度");
-    first.querySelector("input").value = "1200";
-    $("#inlet-mode").value = "saturation-superheat";
-    $("#inlet-mode").dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
-    assert(first.hidden && !second.hidden && [...first.querySelectorAll("input")].every((input) => input.disabled)
-      && [...second.querySelectorAll("input")].every((input) => !input.disabled),
-      "切換至飽和溫度與過熱度，僅啟用目前輸入");
-    $("#inlet-mode").value = "pressure-temperature";
-    $("#inlet-mode").dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
-    assert(!first.hidden && second.hidden && first.querySelector("input").value === "1200",
-      "切回原模式時保留輸入");
-    for (const width of [320, 768, 1100]) {
-      frame.style.width = `${width}px`;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      assert(buttons.every((button) => {
-        button.click();
-        return doc.documentElement.scrollWidth <= doc.documentElement.clientWidth;
-      }), `${width}px 各項目皆無頁面水平溢出`);
-      assert(diagramPanelIds.every((id) => {
-        $(`[aria-controls="${id}"]`).click();
-        const figure = doc.getElementById(id).querySelector(".definition-diagram");
-        const svg = figure.querySelector("svg");
-        const fields = doc.getElementById(id).querySelector(".fields");
-        figure.scrollLeft = 100;
-        return svg.getBoundingClientRect().width > 0
-          && figure.getBoundingClientRect().top >= fields.getBoundingClientRect().bottom
-          && (fields.compareDocumentPosition(figure) & frame.contentWindow.Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-          && figure.getBoundingClientRect().right <= doc.documentElement.clientWidth
-          && (figure.scrollWidth <= figure.clientWidth || figure.scrollLeft > 0);
-      }), `${width}px 示意圖位於輸入區下方且可水平捲動`);
-      const nav = $(".input-nav").getBoundingClientRect();
-      const content = $(".input-panels").getBoundingClientRect();
-      assert(width <= 760 ? content.top >= nav.bottom : content.left >= nav.right,
-        `${width}px 導覽與內容區位置正確`);
-    }
-    const example = {
-      "air-temperature": "35", "air-volume-flow": "1", "air-pressure": "101.325",
-      "air-relative-humidity": "50", fluid: "R134a", "inlet-pressure": "1200",
-      "inlet-temperature": "80", "refrigerant-flow": "0.1", rows: "3",
-      "tubes-per-row": "30", circuits: "3", "tube-arrangement": "inline",
-      "tube-length": "1000", "tube-inner-diameter": "8", "tube-outer-diameter": "10",
-      "tube-pitch": "25", "row-pitch": "25", "tube-inner-surface": "smooth",
-      "tube-material": "copper", "tube-conductivity": "380", "fin-thickness": "0.1",
-      "fin-pitch": "2.5", "fin-type": "plain", "fin-material": "aluminum",
-      "fin-conductivity": "200",
-    };
-    for (const [name, value] of Object.entries(example)) $(`[name="${name}"]`).value = value;
-    $('[name="tube-inner-diameter"]').value = "11";
-    $("#condenser-form").requestSubmit();
-    assert($('[name="tube-inner-diameter"]').getAttribute("aria-invalid") === "true"
-      && $('[aria-controls="tube-panel"]').classList.contains("has-errors"), "內徑不可大於外徑");
-    $('[name="tube-inner-diameter"]').value = "8";
-    $("#condenser-form").requestSubmit();
-    for (let i = 0; i < 300 && $("#report-content").hidden && $("#prepare-report").disabled; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    assert(!$("#report-content").hidden && !$("#report-workspace").hidden,
-      `基本資料計算產生報告：${$("#validation-message").textContent}`);
-    const outputText = $("#report-outputs").textContent;
-    assert(outputText.includes("90 支") && outputText.includes("90 m")
-      && outputText.includes("2.26195 m²") && outputText.includes("冷媒入口比焓")
-      && outputText.includes("空氣入口比容"), "報告包含正確幾何與入口物性");
-    assert($("#report-inputs dt").textContent.includes("空氣入口溫度"),
-      "報告依導覽順序整理輸入");
-    $("#show-input").click();
-    $('[name="rows"]').value = "4";
-    $('[name="rows"]').dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
-    $("#show-report").click();
-    assert($("#report-content").hidden && $("#report-status").textContent.includes("已變更"),
-      "修改輸入後舊報告失效");
-    $("#show-input").click();
-    $("#fluid").value = "Water";
-    $("#inlet-mode").value = "saturation-superheat";
-    $("#inlet-mode").dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
-    $('[name="inlet-saturation-temperature"]').value = "99.97429584766636";
-    $('[name="inlet-superheat"]').value = "0";
-    $("#condenser-form").requestSubmit();
-    for (let i = 0; i < 300 && $("#report-content").hidden && $("#prepare-report").disabled; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    const resultValue = (label) => {
-      const item = [...doc.querySelectorAll("#report-outputs div")]
-        .find((entry) => entry.querySelector("dt").textContent === label);
-      return item ? Number.parseFloat(item.querySelector("dd").textContent) : NaN;
-    };
-    assert(!$("#report-content").hidden && Math.abs(resultValue("冷媒入口壓力") - 101.325) < 0.01
-      && Math.abs(resultValue("冷媒入口比焓") - 2675.529) < 0.05,
-      "水的零過熱飽和入口物性符合 CoolProp 官方 1 atm 範例");
-    $("#show-input").click();
-    $('[name="inlet-saturation-temperature"]').value = "500";
-    $('[name="inlet-saturation-temperature"]').dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
-    $("#condenser-form").requestSubmit();
-    assert($("#report-content").hidden && $("#validation-message").textContent.includes("計算失敗"),
-      "超出物性範圍時明確回報錯誤且不保留舊結果");
-    output.textContent = `PASS: ${checks} checks`;
-  } catch (error) {
-    output.textContent = `FAIL: ${error.message}`;
-    console.error(error);
-  } finally {
-    frame.remove();
+import {run} from "./coil.test.js";
+const log=document.querySelector("#log");
+try{
+  const checks=await run();
+  const doc=document.querySelector("iframe").contentDocument;
+  const $=s=>doc.querySelector(s);
+  const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+  const tools=await (await fetch("../tools.html")).text();
+  assert(tools.includes('href="fin-tube-condenser.html"') && $('.breadcrumb a[href="tools.html"]'),"導覽");
+  assert(doc.documentElement.scrollWidth<=375,"行動版溢出");
+  assert([...doc.querySelectorAll(".views button")].map(b=>b.textContent.trim()).join("/")==="輸入/報告/計算過程","三個工作區");
+  const cards=[...doc.querySelectorAll(".parameter-card")];
+  const diagram=field=>field.closest(".parameter-card").querySelector(".diagram");
+  const ids=[...doc.querySelectorAll(".diagram defs [id]")].map(node=>node.id);
+  assert(ids.length>0 && new Set(ids).size===ids.length,"五圖獨立箭頭與剖面線");
+  assert(cards.every(card=>card.querySelectorAll(".view-name").length===2 && card.querySelector(".diagram tspan")),"視角標題與下標");
+  assert(!$("#kpi") && cards.length===5 && !$("#plot") && !$("#angles"),"五張卡片");
+  for(const card of cards){
+    const image=card.querySelector(".diagram");
+    assert(image.getBoundingClientRect().top>=card.querySelector(".fields-column").getBoundingClientRect().bottom,"手機堆疊");
   }
+  assert(!$(".illustration button") && !$(".illustration dialog"),"圖解無操作按鈕或彈窗");
+  for(const card of cards){
+    const svg=card.querySelector(".diagram"),bounds=svg.getBoundingClientRect();
+    assert(bounds.width>0 && Math.abs(bounds.height-bounds.width*360/940)<1,"固定畫布比例");
+    svg.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    assert(svg.getBoundingClientRect().width===bounds.width && !doc.querySelector("dialog[open]"),"點擊維持嵌入尺寸");
+  }
+  for(const field of doc.querySelectorAll("#inputs input:enabled,#inputs select:enabled")){
+    field.focus();
+    assert(diagram(field).querySelector(".accent")?.dataset.key===field.id,"焦點 "+field.id);
+  }
+  $("#flow").dispatchEvent(new Event("pointerover",{bubbles:true}));
+  assert(diagram($("#flow")).querySelector(".accent").dataset.key==="flow","滑鼠連動");
+  $("#length").value=1000;
+  $("#length").dispatchEvent(new Event("input",{bubbles:true}));
+  assert(diagram($("#air")).textContent.includes("0.406") && diagram($("#length")).textContent.includes("1000"),"即時更新迎風面積與管長");
+  assert(diagram($("#flow")).querySelector(".accent").dataset.key==="flow","分區高亮獨立");
+  for(const [id,v] of [["across",20],["pt",25],["flow",3600]]){
+    $("#"+id).value=v;
+    $("#"+id).dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  assert(diagram($("#air")).textContent.includes("0.5 m²") && diagram($("#air")).textContent.includes("2 m/s"),"跨組迎風面積與迎面風速");
+  $("#flow").dispatchEvent(new Event("pointerout",{bubbles:true}));
+  assert(!diagram($("#flow")).querySelector(".accent") && $(".diagram linearGradient"),"移出還原材質色");
+  assert($(".air-warm") && $(".phase.liquid") && $(".phase.mixed") && $(".phase.vapor"),"冷凝器升溫及三相態配色");
+  const close=(a,b)=>Math.abs(a-b)<.002;
+  const feature=(id,selector)=>diagram($("#"+id)).querySelector('[data-key="'+id+'"] '+selector);
+  const ends=p=>[p.getPointAtLength(0),p.getPointAtLength(p.getTotalLength())];
+  const coords=p=>p.getAttribute("d").match(/-?[\d.]+/g).map(Number);
+  function verifyBank(offset){
+    const svg=diagram($("#rows"));
+    const centers=[...svg.querySelectorAll(".pitch-detail circle")].filter((c,i)=>i%2===0)
+      .map(c=>[c.cx.baseVal.value,c.cy.baseVal.value]);
+    const [a,b,c,d]=centers;
+    assert(svg.querySelectorAll(".bank-view circle").length===2*$("#rows").value*$("#across").value,"完整管陣");
+    const witnesses=coords(feature("pt",".extension"));
+    assert([a,b].every(([x,y],i)=>close(x,witnesses[3*i]) && close(y,witnesses[3*i+1])),"段距起點為管心");
+    assert(ends(feature("pt",".dimension")).every((p,i)=>close(p.y,centers[i][1])),"段距端點");
+    if(!c){assert(!feature("pl",".dimension"),"單排不畫列距");return}
+    assert(close(c[1]-a[1],offset*(b[1]-a[1])),"半段距偏移");
+    assert(close((c[0]-a[0])/(b[1]-a[1]),$("#pl").value/$("#pt").value),"管陣等比例");
+    const pl=coords(feature("pl",".extension"));
+    assert([b,d].every(([x,y],i)=>close(x,pl[3*i]) && close(y,pl[3*i+1])),"列距起點為管心");
+    assert(ends(feature("pl",".dimension")).every((p,i)=>close(p.x,[b,d][i][0])),"列距端點");
+  }
+  verifyBank(.5);
+  const face=diagram($("#air")).querySelector(".face-opening rect");
+  const height=diagram($("#air")).querySelector(".face-height .dimension");
+  const [top,bottom]=ends(height);
+  assert(close(top.y,face.y.baseVal.value) && close(bottom.y,face.y.baseVal.value+face.height.baseVal.value)
+    && top.x>face.x.baseVal.value+face.width.baseVal.value,"迎風高度對齊框架右側有效迎風面");
+  const tube=diagram($("#od")),rings=tube.querySelectorAll("circle");
+  for(const [key,ring] of [["od",rings[0]],["id",rings[2]]]){
+    const [a,b]=ends(feature(key,".dimension"));
+    assert([a,b].every(p=>close(Math.hypot(p.x-ring.cx.baseVal.value,p.y-ring.cy.baseVal.value),ring.r.baseVal.value))
+      && close(Math.hypot(a.x-b.x,a.y-b.y),ring.r.baseVal.value*2),"直徑箭頭 "+key);
+  }
+  const plates=[...tube.querySelectorAll("rect")].filter(r=>r.width.baseVal.value===14);
+  const [start,end]=ends(feature("length",".dimension"));
+  assert(close(start.x,plates[0].x.baseVal.value+14) && close(end.x,plates[1].x.baseVal.value),"端板內面");
+  const [left,right]=ends(feature("fp",".dimension"));
+  const finCenters=coords(feature("fp",".center"));
+  assert(close(left.x,finCenters[0]) && close(right.x,finCenters[3]),"鰭片中心線");
+  const surfaces=coords(feature("th",".extension"));
+  assert(close(surfaces[3]-surfaces[0],240*$("#th").value),"鰭片兩表面");
+  $("#pattern").value="inline";
+  $("#pattern").dispatchEvent(new Event("input",{bubbles:true}));
+  assert(diagram($("#pattern")).textContent.includes("Inline"),"順排");
+  verifyBank(0);
+  $("#rows").value=1;
+  $("#rows").dispatchEvent(new Event("input",{bubbles:true}));
+  verifyBank(0);
+  $("#go").click();
+  assert($("#status").textContent.includes("比較圖"),"構型檢核");
+  $("#restore").click();
+  async function submit(){
+    $("#go").click();
+    for(let i=0;i<300 && $("#go").disabled;i++) await new Promise(r=>setTimeout(r,100));
+    assert(!$("#go").disabled,"逾時");
+  }
+  await submit();
+  assert($("#workspace").dataset.view==="report" && $(".summary").offsetWidth,"成功自動開啟報告");
+  $('[data-page="process"]').click();
+  assert($("#process").offsetWidth && !$("#results").offsetWidth && !$("#coil").offsetWidth,"計算過程獨立顯示");
+  assert($("#calc-segment").options.length>=128 && $("#process").textContent.includes("Shah"),"逐段冷凝");
+  assert($("#process").firstElementChild.matches(".calc-block") && !$("#process").textContent.includes("報告核對"),"計算過程直接顯示幾何推導");
+  assert(!$("#process details, #process summary, #process button, #process nav, #process code"),"固定顯示推導");
+  assert([...doc.querySelectorAll("#process .calc-line")].every(el=>el.querySelector("math")?.namespaceURI==="http://www.w3.org/1998/Math/MathML"),"原生 MathML");
+  assert([...doc.querySelectorAll("#process .calc-line strong")].every(el=>el.nextElementSibling.querySelector(":scope > math") && !/[a-zA-Z]/.test(el.textContent)),"中文項目與工程符號");
+  assert($("#process .calc-legend").textContent.includes("Do") && !$("#process .calc-legend").textContent.includes("face"),"幾何圖例與公式符號");
+  assert($(".calc-equation").querySelectorAll(".calc-equals").length===3 && $(".calc-equation b").textContent.includes("64"),"連續等式");
+  assert($("#process mfrac") && $("#process msup") && $("#process msqrt") && $("#process msub"),"分式、上下標及根號");
+  $("#calc-segment").value="1";
+  $("#calc-segment").dispatchEvent(new Event("change"));
+  assert($("#process").textContent.includes("紊流") && !$("#process").textContent.includes("undefined"),"單相逐段");
+  $('[data-page="report"]').click();
+  $('[data-page="input"]').click();
+  assert($("#plot") && $("#results").textContent.includes("液態"),"冷媒報告");
+  function choose(value){
+    $("#fluid").value=value;
+    $("#fluid").dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  choose("R410A");
+  await submit();
+  assert($("#tag").textContent.includes("R-410A") && $("#results").textContent.includes("溫度滑移"),"R-410A 報告");
+  $('[data-page="input"]').click();
+  assert(!$("#coil .modes") && !$('#fluid option[value="Water"]'),"僅保留冷媒");
+  $("#paths").value=3;
+  await submit();
+  assert($("#status").textContent.includes("整除") && !$("#plot"),"無效迴路");
+  assert($("#workspace").dataset.view==="input","錯誤保留輸入");
+  $("#restore").click();
+  await submit();
+  assert($("#fluid").value==="R134a" && $("#plot"),"恢復冷凝範例");
+  $('[data-page="input"]').click();
+  choose("R410A");
+  $("#evaporator").click();
+  assert($(".air-cool") && !$(".air-warm") && !$(".phase.liquid") && $(".phase.mixed") && $(".phase.vapor"),"蒸發器降溫及相態配色");
+  $("#sat").value=4;
+  $("#example").click();
+  assert(!$("#plot") && !$("#calc-segment"),"範例清除舊報告及計算過程");
+  await submit();
+  assert($("#sat").value==="7" && $("#plot") && doc.querySelectorAll(".plots svg").length===6 && $("#results").textContent.includes("顯熱比"),"蒸發報告");
+  assert(doc.documentElement.scrollWidth<=375,"報告寬度");
+  $('[data-page="process"]').click();
+  assert(doc.documentElement.scrollWidth<=375 && $("#process").textContent.includes("沸騰數"),"手機蒸發計算過程");
+  assert($("#process").textContent.includes("二分搜尋"),"濕面迭代");
+  $('[data-page="report"]').click();
+  assert([...doc.querySelectorAll("#inputs h3")].map(h=>h.firstChild.textContent.trim()).join("/")==="管排配置/熱傳管資料/鰭片資料/空氣側/冷媒側","卡片標題與順序");
+  assert($("#spec-fields").children.length===3 && $("#condition-fields").children.length===2,"輸入分組");
+  assert($(".summary").textContent.includes("管排數"),"報告管排數");
+  $('[data-page="report"]').click();
+  assert($("#results").offsetWidth && !$("#coil").offsetWidth && $(".summary + .plots").offsetWidth,"報告頁");
+  assert(doc.querySelectorAll(".summary tbody").length===4 && !$("#print").hidden,"完整報告");
+  assert($(".summary").textContent.includes("凝結水量") && $(".summary").textContent.includes("通過"),"除濕與熱平衡");
+  assert([...doc.querySelectorAll(".plots svg")].every(svg=>svg.getBoundingClientRect().width>0) && $(".plots").textContent.includes("管排剖面"),"結果圖表同頁");
+  $('[data-page="input"]').click();
+  assert($("#coil").offsetWidth && $("#sat").value==="7" && $("#plot"),"切頁保留工況");
+  for(const [key,name,term] of [["rows","管排數","Depth Rows"],["pt","段距","Transverse Tube Pitch (Pt)"],["pl","列距","Longitudinal Row Pitch (Pl)"],["fp","鰭片節距","Fin Pitch"]]){
+    const field=$("#"+key);
+    field.focus();
+    assert(field.closest("label").querySelector(".term").textContent===term && diagram(field).querySelector(".accent").textContent.includes(name),name);
+  }
+  $("#sat").focus();
+  assert(diagram($("#sat")).textContent.includes("kPa") && !diagram($("#sat")).textContent.includes("待計算"),"回填冷媒壓力");
+  $("#condenser").click();
+  assert($("#fluid").value==="R410A" && $("#sat").value==="45","保留主模式設定");
+  $("#go").click();
+  $("#air").dispatchEvent(new Event("input",{bubbles:true}));
+  assert(!$("#plot") && !$("#go").disabled,"取消過期計算");
+  log.textContent="PASS "+checks+" 項數值檢查及介面流程";
+}catch(e){log.textContent="FAIL "+e.stack;throw e}
 </script>
-</body>
 </html>

@@ -1318,6 +1318,7 @@
               <div class="result-row"><dt>比熱 cp (kJ/kg·K)</dt><dd id="liquid-cp">—</dd></div>
               <div class="result-row"><dt>比熱 cv (kJ/kg·K)</dt><dd id="liquid-cv">—</dd></div>
               <div class="result-row"><dt>Viscosity 黏度 μ (μPa·s)</dt><dd id="liquid-viscosity">—</dd></div>
+              <div class="result-row"><dt>Thermal Conductivity 熱傳導係數 k (W/(m·K))</dt><dd id="liquid-conductivity">—</dd></div>
             </dl>
           </section>
           <section class="phase-card" aria-labelledby="vapor-title">
@@ -1330,6 +1331,7 @@
               <div class="result-row"><dt>比熱 cp (kJ/kg·K)</dt><dd id="vapor-cp">—</dd></div>
               <div class="result-row"><dt>比熱 cv (kJ/kg·K)</dt><dd id="vapor-cv">—</dd></div>
               <div class="result-row"><dt>Viscosity 黏度 μ (μPa·s)</dt><dd id="vapor-viscosity">—</dd></div>
+              <div class="result-row"><dt>Thermal Conductivity 熱傳導係數 k (W/(m·K))</dt><dd id="vapor-conductivity">—</dd></div>
             </dl>
           </section>
         </div>
@@ -1347,6 +1349,7 @@
             <div class="state-output"><dt>比熱 cp (kJ/kg·K)</dt><dd id="state-cp">—</dd></div>
             <div class="state-output"><dt>比熱 cv (kJ/kg·K)</dt><dd id="state-cv">—</dd></div>
             <div class="state-output"><dt>Viscosity 黏度 μ (μPa·s)</dt><dd id="state-viscosity">—</dd></div>
+            <div class="state-output"><dt>Thermal Conductivity 熱傳導係數 k (W/(m·K))</dt><dd id="state-conductivity">—</dd></div>
             <div class="state-output"><dt>乾度 x</dt><dd id="state-q">—</dd></div>
           </dl>
         </section>
@@ -1605,6 +1608,7 @@
       cp: document.querySelector("#state-cp"),
       cv: document.querySelector("#state-cv"),
       viscosity: document.querySelector("#state-viscosity"),
+      conductivity: document.querySelector("#state-conductivity"),
       q: document.querySelector("#state-q"),
     };
     const resultFields = {
@@ -1616,6 +1620,7 @@
         cp: document.querySelector("#liquid-cp"),
         cv: document.querySelector("#liquid-cv"),
         viscosity: document.querySelector("#liquid-viscosity"),
+        conductivity: document.querySelector("#liquid-conductivity"),
       },
       vapor: {
         rho: document.querySelector("#vapor-rho"),
@@ -1625,6 +1630,7 @@
         cp: document.querySelector("#vapor-cp"),
         cv: document.querySelector("#vapor-cv"),
         viscosity: document.querySelector("#vapor-viscosity"),
+        conductivity: document.querySelector("#vapor-conductivity"),
       },
     };
     const formatNumber = (value) => Number(value.toPrecision(6)).toString();
@@ -1634,19 +1640,19 @@
         "T (°C)", "P (kPa)", "ρf (kg/m³)", "ρg (kg/m³)", "vf (m³/kg)", "vg (m³/kg)",
         "hf (kJ/kg)", "hg (kJ/kg)", "hfg (kJ/kg)", "sf (kJ/kg·K)", "sg (kJ/kg·K)",
         "uf (kJ/kg)", "ug (kJ/kg)", "cp,f (kJ/kg·K)", "cp,g (kJ/kg·K)",
-        "cv,f (kJ/kg·K)", "cv,g (kJ/kg·K)", "μf (μPa·s)", "μg (μPa·s)",
+        "cv,f (kJ/kg·K)", "cv,g (kJ/kg·K)", "μf (μPa·s)", "μg (μPa·s)", "kf (W/(m·K))", "kg (W/(m·K))",
       ],
       TP_GLIDE: [
         "Tf (°C)", "Tg (°C)", "Pf (kPa)", "Pg (kPa)",
         "ρf (kg/m³)", "ρg (kg/m³)", "vf (m³/kg)", "vg (m³/kg)",
         "hf (kJ/kg)", "hg (kJ/kg)", "hfg (kJ/kg)", "sf (kJ/kg·K)", "sg (kJ/kg·K)",
         "uf (kJ/kg)", "ug (kJ/kg)", "cp,f (kJ/kg·K)", "cp,g (kJ/kg·K)",
-        "cv,f (kJ/kg·K)", "cv,g (kJ/kg·K)", "μf (μPa·s)", "μg (μPa·s)",
+        "cv,f (kJ/kg·K)", "cv,g (kJ/kg·K)", "μf (μPa·s)", "μg (μPa·s)", "kf (W/(m·K))", "kg (W/(m·K))",
       ],
       Q: [
         "x", "T (°C)", "P (kPa)", "ρ (kg/m³)", "v (m³/kg)", "h (kJ/kg)",
         "s (kJ/kg·K)", "u (kJ/kg)", "cp (kJ/kg·K)", "cv (kJ/kg·K)",
-        "μf (μPa·s)", "μg (μPa·s)",
+        "μf (μPa·s)", "μg (μPa·s)", "kf (W/(m·K))", "kg (W/(m·K))",
       ],
     };
 
@@ -1701,6 +1707,7 @@
       ["cp", "C", (value) => value / 1000],
       ["cv", "O", (value) => value / 1000],
       ["viscosity", "V", (value) => value * 1e6],
+      ["conductivity", "L", (value) => value],
       ["q", "Q", (value) => value],
     ];
     const phaseNames = {
@@ -2699,6 +2706,16 @@
       }
     }
 
+    // CoolProp L is already W/(m·K). Missing transport models must not hide other properties.
+    async function conductivity(...inputs) {
+      try {
+        const k = await coolprop.PropsSI("L", ...inputs, activeFluid);
+        return Number.isFinite(k) && k > 0 && k < 1e30 ? k : NaN;
+      } catch {
+        return NaN;
+      }
+    }
+
     async function saturationEndpoint(key, value, quality) {
       const props = Object.fromEntries(
         await Promise.all([["T", "T"], ["P", "P"], ["D", "D"], ["H", "H"], ["S", "S"], ["U", "U"], ["cp", "C"], ["cv", "O"], ["viscosity", "V"]]
@@ -2710,6 +2727,7 @@
       if (activeFluid === "Water" && Object.values(props).some((value) => !Number.isFinite(value))) {
         throw new Error("無法取得完整的水飽和物性，請調整範圍或遠離臨界點。");
       }
+      props.conductivity = await conductivity(key, value, "Q", quality);
       return props;
     }
 
@@ -2720,7 +2738,7 @@
         1 / liquid.D, 1 / vapor.D, liquid.H / 1000, vapor.H / 1000,
         (vapor.H - liquid.H) / 1000, liquid.S / 1000, vapor.S / 1000,
         liquid.U / 1000, vapor.U / 1000, liquid.cp / 1000, vapor.cp / 1000,
-        liquid.cv / 1000, vapor.cv / 1000, liquid.viscosity * 1e6, vapor.viscosity * 1e6,
+        liquid.cv / 1000, vapor.cv / 1000, liquid.viscosity * 1e6, vapor.viscosity * 1e6, liquid.conductivity, vapor.conductivity,
       ];
       return mixtureMetadata[activeFluid]
         ? [liquid.T - 273.15, vapor.T - 273.15, liquid.P / 1000, vapor.P / 1000, ...endpoints]
@@ -2748,7 +2766,7 @@
         properties[1] / 1000, properties[2] / 1000, properties[3] / 1000,
         quality === 0 ? liquid.cp / 1000 : quality === 1 ? vapor.cp / 1000 : NaN,
         quality === 0 ? liquid.cv / 1000 : quality === 1 ? vapor.cv / 1000 : NaN,
-        liquid.viscosity * 1e6, vapor.viscosity * 1e6,
+        liquid.viscosity * 1e6, vapor.viscosity * 1e6, liquid.conductivity, vapor.conductivity,
       ];
     }
 
@@ -2940,6 +2958,8 @@
             cv: await coolprop.PropsSI("O", saturationKey, saturationValue, "Q", quality, activeFluid) / 1000,
             viscosity: await coolprop.PropsSI("V", saturationKey, saturationValue, "Q", quality, activeFluid) * 1e6,
           };
+          const k = await conductivity(saturationKey, saturationValue, "Q", quality);
+          resultFields[phase].conductivity.textContent = Number.isFinite(k) ? formatNumber(k) : "—";
           for (const [key, value] of Object.entries(properties)) {
             if (!Number.isFinite(value)) {
               throw new Error("無法取得有效的物性值，請改用較遠離臨界點的狀態。");
@@ -3064,17 +3084,22 @@
         const isTwoPhaseMixture = phase === 6 && quality > 0 && quality < 1;
         const values = {};
         for (const [field, output, convert] of outputProperties) {
-          if (isTwoPhaseMixture && ["cp", "cv", "viscosity"].includes(field)) {
+          if (isTwoPhaseMixture && ["cp", "cv", "viscosity", "conductivity"].includes(field)) {
             values[field] = "—（兩相無定義）";
             continue;
           }
-          if (phase === 4 && ["cp", "cv"].includes(field)) {
+          if (phase === 4 && ["cp", "cv", "conductivity"].includes(field)) {
             values[field] = "—（臨界點發散）";
             continue;
           }
           if (activeFluid === "Water" && field === "viscosity"
             && !waterViscosityInRange(Math.max(modelMinimumTemperature, solvedTemperature), solvedPressure)) {
             values[field] = "—（超出黏度公式有效範圍）";
+            continue;
+          }
+          if (field === "conductivity") {
+            const k = await conductivity(...stateInputs);
+            values[field] = Number.isFinite(k) ? formatNumber(k) : "—（無可用資料）";
             continue;
           }
           const raw = await stateProperty(output);

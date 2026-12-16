@@ -1,0 +1,108 @@
+// Render the solver's expression notation without evaluating it.
+const symbols={
+  turns:"N_b",height:"H_h",ac:"A_c,h",tout:"T_out",hinL:"h_f,in",hinV:"h_g,in",
+  speedIn:"u_in",speedOut:"u_out",velocity:"V_fr",flow:"V̇_a",vol:"v_a",mass:"ṁ_r",dry:"ṁ_da",
+  flux:"G_max",heatFlux:"q″",ratio:"r_eq",capacityRatio:"C_r",zDry:"z_f",zWet:"z_w",surfaceEfficiency:"η_o",
+  dpAir:"ΔP_a",dx:"Δx",base:"h_LO",q:"x_b",X:"X_tt",pool:"h_SA",smooth:"h_s",factor:"E",
+  boiling:"h_b",vap:"h_g",shah:"h_Shah",hlFilm:"h_f",contact:"h_c",conductance:"UA_ref",
+  bypass:"BF",trial:"T_s,0",wet:"F_w",area:"A_eff,w",wetBypass:"BF_w",hSat:"h_sat",
+  heat:"Q̇_ref",moisture:"ṁ_cond,ref",next:"h_out,seg",correction:"φ_f",K:"L/D",bend:"K_b",
+  straight:"ΔP_f",momentum:"ΔP_acc",multiplier:"Λ",bendDrop:"ΔP_b",segmentDrop:"ΔP_seg",
+  ua:"UA",wo:"ω_out",ho:"h_a,out",sensible:"Q̇_s",latent:"Q̇_l",errorPct:"ε_bal",
+  atm:"P_atm",cpMass:"c_p",densityGap:"Δρ",fpi:"FPI",w:"ω",wTrial:"ω_s,0",wSat:"ω_sat",
+  cond:"ṁ_cond",hDryIn:"h_a,in*",total:"L_tot",id:"D_i,mm",friction:"ΔP_f",acceleration:"ΔP_acc",
+  local:"ΔP_b",bendRatio:"2R/D",bendF:"ψ_b",endF:"f_end",endRho:"ρ_end",endVolume:"v_end",
+  endCorrection:"φ_end",residual:"ε_T",gap:"s",n:"N_r",
+  rows:"N_r",across:"N_t",paths:"N_c",count:"N_total",tubes:"N_series",
+  d:"D_o",i:"D_i",a:"P_t",b:"P_l",p:"F_p",t:"δ_f",l:"L",dc:"D_c",dh:"D_h",
+  face:"A_fr",open:"A_c",fins:"A_f",outer:"A_o",inner:"A_i",apo:"A_po",apm:"A_pm",
+  effective:"A_eff",diagonal:"P_diag",rho:"ρ",rhoIn:"ρ_in",rhoOut:"ρ_out",mu:"μ",
+  cp:"c_p",ca:"c_a",kf:"k_f",kt:"k_t",eta:"η_f",re:"Re",pr:"Pr",ha:"h_a",htc:"h_i",
+  reL:"Re_l",reV:"Re_v",prL:"Pr_l",rhoL:"ρ_l",rhoV:"ρ_v",kL:"k_l",muL:"μ_l",muV:"μ_v",
+  fL:"f_l",fV:"f_v",pin:"P_in",pout:"P_out",tin:"T_in",hin:"h_in",hl:"h_l",hv:"h_v",
+  xin:"x_in",xe:"x_e",avg:"x_avg",pressure:"P",critical:"P_crit",reduced:"P_r",
+  steps:"N_seg",perTube:"N_sub",nu:"Nu",bo:"Bo",ntu:"NTU",eff:"ε",shr:"SHF",
+  hAir:"h_a,in",hSolved:"h_a,out",air:"T_a,in",airOut:"T_a,out",cmin:"C_min",
+  surface:"T_s",temp:"T_r",ra:"R_a",ri:"R_i",wall:"R_wall",dp:"ΔP",delta:"ΔQ",
+  airDuty:"Q_a",refDuty:"Q_r",energy:"Q",qKW:"Q_kW",sigma:"σ",db:"D_b",
+  vIn:"v_in",vOut:"v_out",Fp:"F_p",Pt:"P_t",Pl:"P_l",Dc:"D_c",Dh:"D_h",Nr:"N_r"
+};
+const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const op=s=>`<mo>${esc(s)}</mo>`;
+const group=s=>`<mrow>${s}</mrow>`;
+const fence=(a,s,b)=>group(op(a)+s+op(b));
+function variable(name){
+  const [base,sub]=(symbols[name]||name.replace(/^([BE])(\d+)$/,"$1_$2")).split("_");
+  if(name==="K") return group(variable("L")+op("/")+variable("i"));
+  if(name==="bendRatio") return fence("(","<mn>2</mn><mi>R</mi>"+op("/")+variable("i"),")");
+  const mi=`<mi>${esc(base)}</mi>`;
+  return sub?`<msub>${mi}<mtext>${esc(sub)}</mtext></msub>`:mi;
+}
+function numeric(v){
+  if(!Number.isFinite(v)) return "<mtext>—</mtext>";
+  const [mantissa,power]=String(+Math.abs(v).toPrecision(7)).split("e");
+  const result=`<mn>${mantissa}</mn>`+(power?`<mo>×</mo><msup><mn>10</mn><mn>${Number(power)}</mn></msup>`:"");
+  return v<0?fence("(",op("−")+result,")"):group(result);
+}
+export function math(expression,bindings,wrap=false){
+  const parts=[];
+  const tokens=expression.replaceAll("-","−").replaceAll("⁻¹²","^(−12)").replaceAll("²","^2").replaceAll("³","^3").replaceAll("⁸","^8")
+    .match(/\d+(?:\.\d+)?|[a-zA-ZΔ]+[0-9]*ᵢ?|\S/gu)||[];
+  let pos=0;
+  function atom(unfenced=false){
+    const token=tokens[pos++];
+    if(token==="("||token==="["||token==="|"){
+      const end=token==="("?")":token==="["?"]":"|";
+      const body=sequence(end);
+      return unfenced && token!=="|"?group(body):fence(token,body,end);
+    }
+    if(token==="√") return `<msqrt>${atom(true)}</msqrt>`;
+    if(token==="Σ") return group(op("∑")+atom());
+    if(token==="−") return group(op(token)+atom());
+    if(/^\d/.test(token)) return `<mn>${token}</mn>`;
+    if(token.endsWith("ᵢ")) return `<msub>${variable(token.slice(0,-1))}<mi>i</mi></msub>`;
+    if(tokens[pos]==="(") return group(variable(token)+atom());
+    if(bindings && tokens[pos]!=="=" && Object.hasOwn(bindings,token)) return numeric(bindings[token]);
+    return variable(token);
+  }
+  function power(denominator=false){
+    // Fraction bars and radicals already group their contents. Keep a
+    // powered base fenced, e.g. (1 − x)⁰·⁸.
+    let skip=false;
+    if(tokens[pos]==="(" || tokens[pos]==="["){
+      let depth=0;
+      for(let j=pos;j<tokens.length;j++){
+        if(["(","["].includes(tokens[j])) depth++;
+        if([")","]"].includes(tokens[j]) && --depth===0){
+          skip=tokens[j+1]==="/" || (denominator && tokens[j+1]!=="^");
+          break;
+        }
+      }
+    }
+    const base=atom(skip);
+    if(tokens[pos]!=="^") return base;
+    pos++;
+    return `<msup>${base}${atom(true)}</msup>`;
+  }
+  function sequence(end){
+    let body="";
+    while(pos<tokens.length && tokens[pos]!==end){
+      // Only split between complete terms, never inside a fraction or radical.
+      if(wrap && !end && body && ["+","−","×"].includes(tokens[pos])){
+        parts.push(body);
+        body="";
+      }
+      if(["+","−","×",",","="].includes(tokens[pos])){body+=op(tokens[pos++]);continue;}
+      let term=power();
+      while(tokens[pos]==="/"){
+        pos++;
+        term=`<mfrac>${term}${power(true)}</mfrac>`;
+      }
+      body+=term;
+    }
+    if(end) pos++;
+    return body;
+  }
+  const body=/[\u3400-\u9fff]/.test(expression)?`<mtext>${esc(expression)}</mtext>`:sequence();
+  return [...parts,body].map(part=>`<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">${group(part)}</math>`).join("");
+}

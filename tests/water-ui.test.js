@@ -93,7 +93,7 @@ export async function runWaterUiTests() {
       close(Number(q("#pressure").value), props("P", "T", temperature, "Q", 0) / 1000, `Saturation pressure ${temperature}`);
       for (const [phase, quality] of [["liquid", 0], ["vapor", 1]]) {
         for (const [field, output, scale] of [["rho", "D", 1], ["h", "H", 0.001], ["u", "U", 0.001],
-          ["cp", "C", 0.001], ["cv", "O", 0.001], ["viscosity", "V", 1e6]]) {
+          ["cp", "C", 0.001], ["cv", "O", 0.001], ["viscosity", "V", 1e6], ["conductivity", "L", 1]]) {
           close(Number(q(`#${phase}-${field}`).textContent), props(output, "T", temperature, "Q", quality) * scale,
             `Saturation ${field} units ${temperature}/${quality}`);
         }
@@ -176,7 +176,7 @@ export async function runWaterUiTests() {
               `Solved ${field} ${one}/${two}`);
           }
           close(Number(q("#state-v").textContent), 1 / inputs.D, `State specific volume ${one}/${two}`);
-          for (const [field, output, scale] of [["cp", "C", 0.001], ["cv", "O", 0.001], ["viscosity", "V", 1e6]]) {
+          for (const [field, output, scale] of [["cp", "C", 0.001], ["cv", "O", 0.001], ["viscosity", "V", 1e6], ["conductivity", "L", 1]]) {
             if (saturated) assert(q(`#state-${field}`).textContent.includes("兩相無定義"), `No invented two-phase ${field}`);
             else close(Number(q(`#state-${field}`).textContent), props(output, "T", temperature, "P", pressure) * scale,
               `State ${field} conversion ${one}/${two}`);
@@ -229,12 +229,14 @@ export async function runWaterUiTests() {
       const end = variation === "T" ? 100 : 101.325;
       await table(start, end, variation === "T" ? 25 : 30);
       assert(q("#table-status").dataset.kind === "success", `VLE table ${variation} including triple endpoint`);
-      assert(q("#saturation-table thead tr").cells.length === 19, "VLE table header count");
+      assert(q("#saturation-table thead tr").cells.length === 21, "VLE table header count");
       for (const row of cells()) {
         const temperature = variation === "T" ? row[0] + 273.15 : row[1] + 273.15;
         const pressure = variation === "T" ? row[1] * 1000 : row[0] * 1000;
         close(pressure, props("P", "T", temperature, "Q", 0), "VLE table temperature/pressure order");
         close(row[8], row[7] - row[6], "Latent heat equals hg minus hf");
+        close(row[19], props("L", "T", temperature, "Q", 0), "Liquid conductivity");
+        close(row[20], props("L", "T", temperature, "Q", 1), "Vapor conductivity");
         assert(row.every(Number.isFinite), "VLE table complete numeric cells");
       }
     }
