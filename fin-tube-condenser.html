@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=22">
+  <link rel="stylesheet" href="assets/coil.css?v=26">
 </head>
 <body>
   <header class="topbar">
@@ -38,6 +38,43 @@
     </div>
     <div class="bench" id="workspace" data-view="input">
       <form id="coil">
+        <div id="network-panel" class="model-grid">
+          <div>
+            <label>冷凝器流路模型<select id="routing">
+              <option value="uniform">代表迴路 · 等長均分</option>
+              <option value="network">實體接管 · 支路平衡與逐排風場</option>
+            </select></label>
+            <small id="network-note">實體模式限露點＋過熱度、乾面錯列管束，各支路一次匯入共同尾管。</small>
+            <div class="network-examples">
+              <button id="cond12" type="button">COND12n · 固定流量</button>
+              <button id="cond12-target" type="button">COND12n · 反求 5 K</button>
+            </div>
+            <label id="balance-field" hidden>支路流量平衡
+              <select id="balance">
+                <option value="balfl6">EVAP-COND · BALFL1 / BALFL6</option>
+                <option value="quadratic">平方根法 · 舊版對照</option>
+              </select>
+            </label>
+            <label id="control-field" hidden>求解條件
+              <select id="control"><option value="fixed">固定冷媒流量</option><option value="target">固定入口露點 · 反求流量</option><option id="iter4a-choice" value="iter4a">出口過冷度 · ITER4A</option><option id="outlet-choice" value="outlet" hidden>出口露點＋過熱度 · RUNEV3</option></select>
+            </label>
+            <label id="target-field" hidden><span id="target-label">出口過冷度 K</span>
+              <input id="target" name="target" type="number" step="any" min="0" value="5" disabled required>
+            </label>
+            <small id="target-note" hidden><span id="boundary">固定入口露點</span>，以冷媒側總質量流率為初值。每輪重算全盤管，修改輸入可停止反求。蒸發器從每管 1 段切入反求時自動改為 4 段，可再調整。</small>
+          </div>
+          <div id="routing-editor" hidden>
+            <label><span id="route-label">實體管號 · 每行一條支路，最後一行為共同尾管</span>
+              <textarea id="routes" rows="5" spellcheck="false" maxlength="6000"></textarea>
+            </label>
+            <small>從迎風第一排起，依排、由上至下編號。依冷媒方向輸入管號，以空格或逗號分隔，每支管只填一次。</small>
+            <label>進風分布 · 選填
+              <textarea id="airProfile" rows="5" spellcheck="false" maxlength="800" placeholder="留空採均勻進風" aria-describedby="air-profile-help"></textarea>
+            </label>
+            <small id="air-profile-help">依 .dat 原始尺寸，首行填框高及首管中心距框邊距離（mm）。接著由第一支管側起，每行填位置（mm）與風速（m/s），以空格分隔。程式自動扣除兩側各 3 mm，總風量依空氣側設定。</small>
+            <output id="route-info" aria-live="polite"></output>
+          </div>
+        </div>
         <div id="inputs">
           <div class="input-group" role="group" aria-labelledby="spec-title">
             <div class="bar"><h2 id="spec-title">一、盤管尺寸規格 <small lang="en">Coil Specifications</small></h2>
@@ -49,8 +86,53 @@
             <h2 id="conditions-title">二、操作條件 <small lang="en">Operating Conditions</small></h2>
             <div id="condition-fields" class="card-list"></div>
           </div>
+          <div class="input-group" role="group" aria-labelledby="models-title">
+            <h2 id="models-title">三、關聯式模型 <small lang="en">Correlation Models</small></h2>
+            <div class="model-grid">
+              <div>
+                <label>空氣側熱傳係數關聯式<select id="airHeat"><option value="auto">EVAP-COND · 依鰭片型式</option><option value="power">自訂 Colburn j 冪律</option></select></label>
+                <div id="jParams" class="coefficients" hidden>
+                  <label>係數 C<input name="jC" id="jC" type="number" step="any" min="0.00000001" required disabled></label>
+                  <label>指數 m<input name="jM" id="jM" type="number" step="any" required disabled></label>
+                </div>
+                <small id="jHint"></small>
+              </div>
+              <div>
+                <label>空氣側壓降關聯式<select id="airDrop"><option value="wang">Wang · 平片估算</option><option value="power">自訂摩擦因子 f 冪律</option></select></label>
+                <div id="fParams" class="coefficients" hidden>
+                  <label>係數 C<input name="fC" id="fC" type="number" step="any" min="0.00000001" required disabled></label>
+                  <label>指數 m<input name="fM" id="fM" type="number" step="any" required disabled></label>
+                </div>
+                <small id="fHint"></small>
+              </div>
+              <div>
+                <label>冷媒側熱傳係數關聯式<select id="refHeat"></select></label>
+                <small id="refHint"></small>
+              </div>
+              <div>
+                <label>冷媒側壓降關聯式<select id="refDrop"><option value="msh">Müller-Steinhagen &amp; Heck (1986)</option><option value="homogeneous">均相流 · McAdams 黏度 / Blasius</option></select></label>
+                <small>適用於兩相直管摩擦。回彎採 EVAP-COND，加速項僅計入蒸發器。</small>
+              </div>
+            </div>
+          </div>
+          <div class="input-group" role="group" aria-labelledby="grid-title">
+            <h2 id="grid-title">四、求解設定 <small lang="en">Discretization</small></h2>
+            <div class="model-grid">
+              <div>
+                <label>每管基礎分段數 · Segments per Tube
+                  <input id="ncuts" name="ncuts" type="number" min="1" max="99" step="1" placeholder="自動 · 每迴路至少 128 段">
+                </label>
+                <small>留空自動設定基礎段數。邊界可細分至基礎段長的 1/256，逐管冷凝模式為 1/1024。</small>
+              </div>
+              <div>
+                <strong id="grid-label">代表迴路</strong>
+                <output id="grid-info" for="rows across paths length ncuts" style="display:block"></output>
+                <small>每路最多 2,048 段。管號依冷媒流向編號，切段不增加實體回彎。</small>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="run"><button id="go">計算並產生報告</button><div role="status" id="status"></div></div>
+        <div class="run"><button id="go">計算並產生報告</button><button type="button" id="stop-run" hidden>停止反求</button><div role="status" id="status"></div></div>
       </form>
       <template id="illustration">
         <figure class="illustration">
@@ -64,9 +146,9 @@
         <section id="process" aria-label="計算過程" hidden></section>
         <section id="results" tabindex="-1" aria-label="計算結果"></section>
         <details class="notes"><summary>模型假設、適用範圍與公式來源</summary>
-          <p>本工具供初步選型與比較。僅適用等長、均勻分流的錯列管束。各段取相同進風，沿流路分段積分，未解析逐排混風與實際接管。風量以入口狀態計，熱量正值表示空氣吸熱。</p>
+          <p>本工具供初步選型與比較。代表迴路採等長均分與相同進風，實體接管支援一次分流或匯流。相界及乾濕轉換採局部細分，建議加倍基礎段數檢查結果。風量以入口狀態計，推導中帶號熱量以空氣吸熱為正。</p>
           <p>空氣熱傳採 EVAP-COND AIRHT5 的平片、波浪片、切縫片及開窗片關聯式。氣側壓降另以平片摩擦式估算，未經 NIST 驗證。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
-          <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦採 Müller–Steinhagen–Heck，蒸發另計加速壓降。自動回彎模式假設中心距等於段距，亦可選固定 K。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合物採線性滑移近似，未經 EVAP-COND 等效驗證。</p>
+          <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。預設冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦預設採 Müller–Steinhagen–Heck，蒸發另計加速壓降。回彎採 EVAP-COND，代表迴路假設中心距等於段距，實體模式依管心座標計算。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合物採線性滑移近似，未經 EVAP-COND 等效驗證。</p>
           <p>熱傳以入口壓力計算，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱及水膜對阻力的影響。UA 為顯熱基準。不含結霜、污垢、接觸熱阻及風機熱。</p>
           <p>物性來自 <a href="https://coolprop.org/">CoolProp</a>。尚未以實測盤管校正，定案前請與廠商選型資料核對。</p>
         </details>
@@ -74,7 +156,7 @@
     </div>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=33"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=51"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

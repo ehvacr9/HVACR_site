@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=3";
+import {math} from "./coil-math.js?v=7";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -45,7 +45,7 @@ function overview(r,s){
   const b={...s,...g,...t,...r,zDry:g.z,hinL:t.saturatedIn.liquid,hinV:t.saturatedIn.vapor,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho};
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
   return block("01　管排幾何與有效面積","錯列管束幾何 · EVAP-COND · ridhx1.for / Hp7.for · HYDDIA / Airhtc.for",
-    `<div class="calc-legend">${[["rows","管排數"],["across","每排管數"],["paths","並聯迴路"],["d","管外徑"],["i","管內徑"],["a","段距"],["b","列距"],["p","鰭片節距"],["t","鰭片厚度"],["l","單管有效長"]].map(([key,name])=>`<span>${math(key)} ${name}</span>`).join("")}<small>長度單位 m</small></div>`+
+    `<div class="calc-legend">${[["rows","管排數"],["across","每排管數"],["paths","迴路數"],["d","管外徑"],["i","管內徑"],["a","段距"],["b","列距"],["p","鰭片節距"],["t","鰭片厚度"],["l","單管有效長"]].map(([key,name])=>`<span>${math(key)} ${name}</span>`).join("")}<small>長度單位 m</small></div>`+
     row("count","總管數","rows × across",g.count,"支")+
     row("tubes","每迴路串聯管數","count / paths",t.tubes,"支")+
     row("turns","每迴路回彎數","tubes − 1",t.turns,"個")+
@@ -59,7 +59,7 @@ function overview(r,s){
     row("height","水力計算高度",g.n===5?"(across + 0.25) × a":"(across − 0.25) × a",g.height,"m")+
     row("ac","水力截面","l × (1 − t/p) × (height − across × d)",g.ac,"m²")+
     row("dh","水力直徑","(4 × ac × n × b) / (outer + 2 × l/p × n × b × (height − across × a))",g.dh,"m"))+
-  block("02　進出口狀態與物性基準","CoolProp · HAPropsSI / PropsSI · coil-properties.js · EVAP-COND SETUP / AIRPR",
+  block("02　進出口狀態與物性基準","CoolProp · HAPropsSI / PropsSI · coil-properties.js · EVAP-COND SETUP",
     `<p>${escape(s.fluid)} · ${r.basis}。冷媒焓以 J/kg 表示，空氣焓以 J/kg 乾空氣表示。壓力為絕壓。</p>`+
     table(["位置","溫度 °C","壓力 Pa","比焓 J/kg","密度 kg/m³","速度 m/s"],[
       ["冷媒入口",r.tin,r.pin,r.hin,t.rhoIn,r.speedIn],["冷媒出口",r.tout,r.pout,r.h,t.rhoOut,r.speedOut]])+
@@ -68,13 +68,13 @@ function overview(r,s){
     row("pin","入口壓力",s.mode==="pt"?"pressure × 1000":"P(T = sat + 273.15, Q = 1)",r.pin,"Pa")+
     row("hinL","入口飽和液焓","H(P=pin,Q=0)",t.saturatedIn.liquid,"J/kg")+
     row("hinV","入口飽和氣焓","H(P=pin,Q=1)",t.saturatedIn.vapor,"J/kg")+
-    row("hin","入口比焓",s.mode==="evap"?"hinL + xin × (hinV − hinL)":r.hin===t.saturatedIn.vapor?"hinV":"H(P=pin,T=tin + 273.15)",r.hin,"J/kg")+
+    row("hin","入口比焓",s.mode==="evap"?"H(P=pin,Q=xin)":r.hin===t.saturatedIn.vapor?"hinV":"H(P=pin,T=tin + 273.15)",r.hin,"J/kg")+
     row("tout","出口溫度","T(P=pout,H=h) − 273.15",r.tout,"°C")+
     row("dry","乾空氣流率","flow / (3600 × vol)",r.dry,"kg/s")+
     row("G","冷媒質量通量","4 × mass / (π × i² × paths)",r.G,"kg/(m²·s)")+
     row("speedIn","入口流速","G / rhoIn",r.speedIn,"m/s")+row("speedOut","出口流速","G / rhoOut",r.speedOut,"m/s")+
     row("velocity","迎面風速","flow / (3600 × face)",g.velocity,"m/s"))+
-  block("03　空氣側熱傳與壓降",`Airhtc.for · ${escape(j.branch)} / Hp7.for · FINEF2。壓降為本站 Wang 平片估算，非 NIST 基準輸出。`,
+  block("03　空氣側熱傳與壓降",`熱傳 · ${escape(j.branch)}，壓降 · ${r.models[1]}。壓降非 NIST 基準輸出。`,
     table(["ρ kg/m³","μ Pa·s","k W/(m·K)","cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.rho,g.air.mu,g.air.k,g.air.cp,t.ca]])+
     row("flux","最大質量通量","(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
     row("re","雷諾數","flux × dc / mu",g.re)+row("pr","普朗特數","cp × mu / k",g.pr)+
@@ -88,7 +88,7 @@ function overview(r,s){
     row("zDry","鰭片參數","√(2 × ha/(kf × t)) × d/2 × (ratio − 1) × (1 + 0.35 × ln(ratio))",g.z)+
     row("eta","乾鰭效率","tanh(zDry)/zDry",g.eta)+row("effective","有效面積","outer − fins × (1 − eta)",g.effective,"m²")+
     row("surfaceEfficiency","總表面效率","effective / outer",g.surfaceEfficiency)+
-    row("f","摩擦因子","0.0267 × re^(−0.764 + 0.739 × a/b + 0.177 × p/dc − 0.00758/n) × (a/b)^(−15.689 + 64.021/ln(re)) × (p/dc)^(1.696 − 15.695/ln(re))",g.f)+
+    row("f","摩擦因子",s.airDrop==="power"?"fC × re^fM":"0.0267 × re^(−0.764 + 0.739 × a/b + 0.177 × p/dc − 0.00758/n) × (a/b)^(−15.689 + 64.021/ln(re)) × (p/dc)^(1.696 − 15.695/ln(re))",g.f)+
     row("dpAir","空氣壓降","f × outer/open × flux² / (2 × rho)",g.dpAir,"Pa"));
 }
 
@@ -101,7 +101,9 @@ function segment(r,s,m){
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
   const phase=m.state ? (m.state.re<2000?"層流 · Re < 2000":"紊流 · Re ≥ 2000"):
     evaporator?(m.avg>.8?"乾度 > 0.8 · 插值":"乾度 ≤ 0.8 · 沸騰"):m.blend;
-  const fluids=m.state?[["單相",m.state]]:[["飽和液",m.liquid],["飽和氣",m.vapor]];
+  const fluids=m.state?[[m.phase+" · P, h",m.state]]:[["飽和液 · P, Q = 0",m.liquid],["飽和氣 · P, Q = 1",m.vapor]];
+  const sampling=m.state?"單相以物性參考壓力及本段入口焓取值。":
+    "兩相以物性參考壓力分別取飽和液與飽和氣物性。平均乾度以"+(m.index===1?"初估":"前段")+"熱通量預測。";
   let htc;
   if(m.state){
     htc=row("re","雷諾數","G × i / mu",m.state.re)+row("pr","普朗特數","cpMass × mu / k",m.state.pr)+
@@ -109,65 +111,87 @@ function segment(r,s,m){
       row("htc","管內熱傳係數","nu × k / i",m.htc,filmUnit);
   }else{
     htc=row("dx","預測單管乾度差","heatFlux × inner / (mass × tubes × (hv − hl))",m.dx)+
-      row("avg","平均乾度","(x + clamp(x "+(evaporator?"+":"−")+" dx/perTube,0,1))/2",m.avg)+
+      row("avg","平均乾度","(x + clamp(x "+(evaporator?"+":"−")+" dx × part/perTube,0,1))/2",m.avg)+
       row("base","全液基準熱傳係數","0.023 × reL^0.8 × prL^0.4 × kL/i",m.base,filmUnit);
     if(evaporator){
-      htc+=row("db","入口氣泡直徑","0.0146 × 35 × √(2 × sigma/(9.81 × densityGap))",t.db,"m")+row("q","沸騰計算乾度","min(avg,0.8)",m.q);
+      htc+=row("db","局部氣泡直徑","0.0146 × 35 × √(2 × sigma/(9.81 × densityGap))",m.db,"m")+row("q","沸騰計算乾度","min(avg,0.8)",m.q);
       if(m.X!==undefined) htc+=row("X","馬丁內利參數","((1 − q)/q)^0.9 × √(rhoV/rhoL) × (muL/muV)^0.1",m.X);
-      if(m.bo!==undefined) htc+=row("bo","沸騰數","max(10⁻¹², heatFlux/(G × (hv − hl)))",m.bo)+
+      if(s.refHeat==="gw") htc+=row("bo","沸騰數","heatFlux/(G × (hv − hl))",m.bo)+
+        row("Fr","福祿數","G²/(9.81 × i × rhoL²)",m.Fr)+
+        row("E","增強因子","1 + 3000 × bo^0.86 + 1.12 × (q/(1 − q))^0.75 × (rhoL/rhoV)^0.41",m.E);
+      else if(m.bo!==undefined) htc+=row("bo","沸騰數","max(10⁻¹², heatFlux/(G × (hv − hl)))",m.bo)+
         row("S","抑制因子",m.X<1?"4048 × X^1.22 × bo^1.13":"2 − 0.1 × X^(−0.28) × bo^(−0.33)",m.S)+
         row("pool","核沸騰項","207 × kL/db × (heatFlux × db/(kL × T))^0.745 × (rhoV/rhoL)^0.581 × prL^0.533",m.pool,filmUnit)+
         row("F","對流增強","2.37 × (0.29 + 1/X)^0.85",m.F);
-      htc+=row("smooth","光管沸騰",m.q<=0?"base":m.dx<.001?"3.22 × base/X^0.3":"S × pool + F × base × (1 − q)^0.8",m.smooth,filmUnit)+
+      htc+=row("smooth","光管沸騰",s.refHeat==="gw"?"base × (1 − q)^0.8 × E":m.q<=0?"base":m.dx<.001?"3.22 × base/X^0.3":"S × pool + F × base × (1 − q)^0.8",m.smooth,filmUnit)+
         row("factor","強化倍率",s.rifled?"1.9 × (G/350)^(−0.32)":"1",m.factor)+
         row("boiling","沸騰係數","smooth × factor",m.boiling,filmUnit)+
         row("htc","管內熱傳係數",m.avg>.8?"boiling + (vap − boiling) × (avg − 0.8)/0.2":"boiling",m.htc,filmUnit);
     }else{
-      htc+=row("reduced","對比壓力","pressure / critical",m.reduced)+
-        row("shah","冷凝熱傳係數","base × [(1 − avg)^0.8 + 3.8 × avg^0.76 × (1 − avg)^0.04/reduced^0.38]",m.shah,filmUnit)+
-        row("smooth","端點插值",m.avg<.1?"[(0.1 − avg) × hlFilm + avg × shah]/0.1":m.avg>.95?"[(avg − 0.95) × vap + (1 − avg) × shah]/0.05":"shah",m.smooth,filmUnit)+
+      if(s.refHeat==="traviss") htc+=row("q","限制乾度","clamp(avg,0.1,0.95)",m.q)+
+        row("rel","液相雷諾數","reL × (1 − q)",m.rel)+
+        row("X","馬丁內利參數","((1 − q)/q)^0.9 × √(rhoV/rhoL) × (muL/muV)^0.1",m.X)+
+        row("F1","流型因子","0.15 × (1/X + 2.85/X^0.476)",m.F1)+
+        row("beta","修正指數",m.F1>2?"1.15":"1",m.beta)+
+        row("F2","液膜因子",m.rel<50?"0.707 × prL × √(rel)":m.rel<1125?"5 × prL + 5 × ln(1 + prL × (0.09636 × rel^0.585 − 1))":"5 × prL + 5 × ln(1 + 5 × prL) + 2.5 × ln(0.0031 × rel^0.812)",m.F2)+
+        row("traviss","冷凝熱傳係數","kL × prL × rel^0.9 × F1^beta/(i × F2)",m.traviss,filmUnit);
+      else htc+=row("reduced","對比壓力","pressure / critical",m.reduced)+
+        row("shah","冷凝熱傳係數","base × [(1 − avg)^0.8 + 3.8 × avg^0.76 × (1 − avg)^0.04/reduced^0.38]",m.shah,filmUnit);
+      htc+=row("smooth","端點插值",(m.avg<.1?"[(0.1 − avg) × hlFilm + avg × shah]/0.1":m.avg>.95?"[(avg − 0.95) × vap + (1 − avg) × shah]/0.05":"shah").replaceAll("shah",s.refHeat==="traviss"?"traviss":"shah"),m.smooth,filmUnit)+
         row("factor","強化倍率",s.rifled?"CDMFIN(G,avg)":"1",m.factor)+row("htc","管內熱傳係數","smooth × factor",m.htc,filmUnit);
     }
   }
-  const mode=m.wet?"濕面 · 表面低於露點":"乾面 · 表面不低於露點";
-  return block("04A　冷媒熱傳 · "+phase,"Hp7.for · SPHTC / HTEVJU，EV3ph.for，Condsub.for · Shah HTCCON2 / CDMFIN。平均乾度由前段熱通量預測。",
-    table(["管段","入口壓力 Pa","溫度 °C","入口焓 J/kg","飽和液焓","飽和氣焓","預估熱通量 W/m²"],
+  const mode=m.wet?"濕面 · 表面低於露點":m.dewError<0?"乾面 · 露點端檢核":"乾面 · 表面不低於露點";
+  return block("04A　冷媒熱傳 · "+phase,`CoolProp · ${m.state?"單相 SPHTC":r.models[2]}。${sampling}${r.trace.networkCondenser?"每個基礎段入口":"每支管入口"}或累計壓力變化超過 0.2% 時更新物性。`,
+    table(["實算段","基礎段","段長 mm","長度權重","段入口 Pa","邊界"],[[m.index,m.cut,m.length,m.weight,m.pIn,m.boundary||"—"]])+
+    row("weight","實算段長度權重","part / baseSteps",m.weight)+
+    table(["管段","物性參考壓力 Pa","段入口 °C","段入口焓 J/kg","飽和液焓 J/kg","飽和氣焓 J/kg","預估熱通量 W/m²"],
       [[m.index,m.pressure,m.temp,m.h,m.hl,m.hv,m.flux]])+
     table(["取值","ρ kg/m³","cp J/(kg·K)","μ Pa·s","k W/(m·K)","Pr","Re","Nu","Darcy f"],fluids.map(([name,a])=>[name,a.rho,a.cpMass,a.mu,a.k,a.pr,a.re,a.nu,a.f]))+
     row("x","相區判斷","(h − hl)/(hv − hl)",m.x)+
     '<p>x 低於 0 為過冷，超過 1 為過熱。僅 0 至 1 代表實際乾度。</p>'+htc)+
-  block("04B　熱阻與換熱 · "+mode,"Hp7.for · FINCON / OVLWET / EFFNES，EV July 27, 2015.for · HFGWT。本站濕面採 16 次二分法。",
+  block("04B　熱阻與換熱 · "+mode,"Hp7.for · FINCON / OVLWET / EFFNES"+(m.wet?"，CoolProp · Water / PropsSI。本站濕面採 "+m.iterations.length+" 次割線與二分混合迭代。":""),
     row("contact","接觸熱傳係數",evaporator?"10⁸":"exp(6.902 + 2.889 × (0.009 × fpi × 44.2 × 0.0254/d)^0.75 × (t/p)^1.25) × 5.678263 × 1.6",g.contact,filmUnit)+
     row("apm","管壁平均面積","π × (i + d) × l × count / 2",g.apm,"m²")+
     row("wall","管壁與接觸熱阻","(d − i)/(2 × kt × apm) + 1/(contact × apo)",g.wall,"K/W")+
     row("ri","內側合併熱阻","wall + 1/(htc × inner)",m.ri,"K/W")+
     row("ra","外側熱阻","1/(effective × ha)",g.ra,"K/W")+
     row("conductance","全管面積基準熱導","1/(ri + ra)",m.conductance,"W/K")+
+    table(["CoolProp 濕空氣 °C","含濕量 kg/kg","ρ kg/m³","μ Pa·s","k W/(m·K)","濕基 cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.temp,g.air.w,g.air.rho,g.air.mu,g.air.k,g.air.cp,t.ca]])+
     row("C","空氣熱容量率","dry × ca",t.C,"W/K")+
     row("bypass","旁通因子","exp(−1/(ra × C))",t.bypass)+
     row("trial","初估表面溫度","temp + (air − temp) × ri/(ri + 1/(C × (1 − bypass)))",m.trial,"°C")+
-    (m.wet?row("wet","濕面倍率","1 + max(0,(2501000 − 2360 × trial) × (w − wTrial)/(0.85 × ca × (air − trial)))",m.wet)+
+    (m.dewError==null?"":row("dewError","露點端殘差","dew − temp + dry × (1 − wetBypass) × (hDew − hAir) × ri",m.dewError,"K")+
+      (m.dewError<0?"<p>濕面解超出露點，改以乾面有效度核算。乾面溫度達露點以上，凝結水量為零。</p>":""))+
+    (m.wet?row("waterL","水飽和液焓","H(T=trial + 273.15,Q=0)",m.waterL,"J/kg")+
+      row("waterV","水飽和蒸汽焓","H(T=trial + 273.15,Q=1)",m.waterV,"J/kg")+
+      row("waterHfg","水汽化潛熱","waterV − waterL",m.waterHfg,"J/kg")+
+      row("wet","濕面倍率","1 + max(0,waterHfg × (w − wTrial)/(0.85 × ca × (air − trial)))",m.wet)+
       line("zWet","濕鰭參數","zDry × √wet",{zDry:g.z,wet:m.wet},m.z)+
       row("area","濕面有效面積","outer − fins × (1 − tanh(zWet)/zWet)",m.area,"m²")+
       row("wetBypass","濕面旁通因子","exp(−area × ha/C)",m.wetBypass)+
       row("hSat","飽和表面焓","HAPropsSI(T=surface, RH=1, P=atm × 1000)",m.hSat,"J/kg")+
       row("heat","濕面熱量","dry × (1 − wetBypass) × (hSat − hAir)",m.heat,"W")+
       row("moisture","除濕量","dry × (1 − wetBypass) × max(0,w − wSat)",m.moisture,"kg/s")+
-      block("表面溫度二分搜尋",math("residual = surface − temp + heat × ri"),table(["次數","下界 °C","上界 °C","表面 °C","飽和焓 J/kg","熱量 W","殘差 K"],m.iterations)):
+      block("表面溫度求解 · 容差 10⁻⁷ K",math("residual = surface − temp + heat × ri"),table(["次數","下界 °C","上界 °C","表面 °C","飽和焓 J/kg","熱量 W","殘差 K"],m.iterations)):
       row("ntu","傳熱單元數","conductance / cmin",m.ntu)+
       row("eff","有效度",!m.state?"1 − exp(−ntu)":m.airMin?"[1 − exp(−capacityRatio × (1 − exp(−ntu)))]/capacityRatio":"1 − exp((exp(−ntu × capacityRatio) − 1)/capacityRatio)",m.eff)+
       row("heat","乾面熱量","eff × cmin × (temp − air)",m.heat,"W"))+
-    row("delta","本段熱量","heat / steps",m.delta,"W")+row("next","本段出口比焓","h − delta/mass",m.next,"J/kg"))+
-  block("04C　直管、加速與回彎","DPHX1-June 27 2006.FOR · DPF_1X / DPF_2X / DPAC，DPHX_Bends-2014.FOR · DPFbd / DPB_2PB。固定 K 為手動模型。",
+    row("delta","本段熱量","heat × weight",m.delta,"W")+row("next","本段出口比焓","h − delta/mass",m.next,"J/kg"))+
+  block("04C　直管、加速與回彎","兩相直管 · "+r.models[3]+"。DPHX_Bends-2014.FOR · DPFbd / DPB_2PB。回彎一律採 EVAP-COND。",
     (m.state?row("f","達西摩擦因子","0.316 × re^(−0.25)",m.f):
-      row("rho","均相密度","1/(avg/rhoV + (1 − avg)/rhoL)",m.rho,"kg/m³")+
-      row("f","兩相等效摩擦因子","rho × [(fL/rhoL + 2 × avg × (fV/rhoV − fL/rhoL)) × (1 − avg)^(1/3) + fV/rhoV × avg³]",m.f))+
+      row("rho","兩相密度","D(P=pressure,Q=avg)",m.rho,"kg/m³")+
+      (s.refDrop==="homogeneous"?
+        row("mixMu","均相黏度（壓降模型等效值）","1/(avg/muV + (1 − avg)/muL)",m.mixMu,"Pa·s")+
+        row("mixRe","均相雷諾數","G × i/mixMu",m.mixRe)+
+        row("f","均相摩擦因子","0.316 × mixRe^(−0.25)",m.f):
+      row("f","兩相等效摩擦因子","rho × [(fL/rhoL + 2 × avg × (fV/rhoV − fL/rhoL)) × (1 − avg)^(1/3) + fV/rhoV × avg³]",m.f)))+
     row("correction","壓降倍率",!s.rifled?"1":m.state?"max(1,0.83 × (id/(0.629 × (id + 0.2) − 0.162))^1.25)":"(id/(0.629 × (id + 0.2) − 0.162))^1.25",m.correction)+
     row("K","迴路長徑比","total / (i × paths)",t.K)+
-    row("straight","直管壓降","f × K × G²/(2 × rho × steps) × correction",m.straight,"Pa")+
+    row("straight","直管壓降","f × K × G² × weight/(2 × rho) × correction",m.straight,"Pa")+
     row("momentum","加速壓降",evaporator?"G² × (vOut − vIn)":"冷凝模式未計入",m.momentum,"Pa")+
     (m.multiplier!==undefined?row("multiplier","曲率倍率","0.0065 × (reV × xe)^0.54 × (1/clamp(xe,0.01,0.995) − 1)^0.21 × (rhoL/rhoV)^0.34 × bendRatio^(−0.67)",m.multiplier):"")+
-    row("bendDrop","回彎壓降",m.bendRatio===undefined?"無回彎":m.end?"endF × bendRatio × G²/(2 × endRho) × endCorrection":m.multiplier!==undefined?"bendF × G²/2 × π × bendRatio/2 × multiplier":"bend × G²/2 × endVolume",m.bendDrop,"Pa")+
+    row("bendDrop","回彎壓降",m.bendRatio===undefined?"無回彎":m.end?"endF × bendRatio × G²/(2 × endRho) × endCorrection":"bendF × G²/2 × π × bendRatio/2 × multiplier",m.bendDrop,"Pa")+
     row("segmentDrop","本段總壓降","straight + momentum + bendDrop",m.segment.drop,"Pa"));
 }
 
@@ -178,7 +202,7 @@ function balance(r,s){
   return block("05　全盤管積分與熱平衡","coil-model.js · solveCore。兩側能量均以空氣吸熱為正，報告以絕對值列出負荷。",
     table(["分項","直管 Pa","加速 Pa","回彎 Pa","冷媒總壓降 Pa"],[["全迴路",r.friction,r.acceleration,r.local,r.dp]])+
     row("energy","帶號總換熱量","Σ ΔQᵢ",r.energy,"W")+
-    row("ua","整體熱導","Σ UAᵢ / steps",r.ua,"W/K")+
+    row("ua","整體熱導","Σ UAᵢ × weightᵢ",r.ua,"W/K")+
     row("dp","冷媒總壓降","friction + acceleration + local",r.dp,"Pa")+
     row("pout","出口絕壓","pin − dp",r.pout,"Pa")+
     row("wo","出口含濕量","max(0,w − cond/dry)",r.wo,"kg/kg")+
@@ -194,6 +218,30 @@ function balance(r,s){
     '<p>容許相對誤差 ≤ 0.1%。此項只檢查模型內部能量守恆。</p>');
 }
 
+export function renderNetworkProcess(root,r,s,overview){
+  root.innerHTML=overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
+    <div class="calc-tools"><label>實體管號<select id="physical-tube"></select></label>
+    <label>管內段號<select id="physical-cut"></select></label></div></section><div class="calc-sections"></div>`;
+  const tubes=root.querySelector("#physical-tube"),cuts=root.querySelector("#physical-cut"),detail=root.querySelector(".calc-sections");
+  for(const t of r.tubeStates) tubes.add(new Option(`第 ${t.tubeId} 管 · 第 ${t.row} 排 · ${t.branch?"支路 "+t.branch:s.mode==="evap"?"共用入口":"共同尾管"}`,t.tubeId));
+  let selected;
+  function show(){
+    const t=r.tubeStates[tubes.selectedIndex];
+    if(selected!==t){
+      const prev=cuts.selectedIndex;
+      cuts.replaceChildren(...t.detail.trace.records.map(m=>new Option(`第 ${m.index} 段 · ${number(m.length)} mm · ${m.phase}`,m.index)));
+      cuts.selectedIndex=Math.max(0,Math.min(prev,cuts.length-1));
+      selected=t;
+    }
+    detail.innerHTML=segment({...t.detail,models:r.models},{...s,paths:1,mass:t.mass,air:t.airIn},t.detail.trace.records[cuts.selectedIndex]);
+    fitMath(detail);
+  }
+  tubes.onchange=cuts.onchange=show;
+  show();
+  delete root.dataset.formulaWidth;
+  layout.observe(root);
+}
+
 export function renderProcess(root,r,s){
   const {records,zoneStats,dew}=r.trace;
   const first=records.find(m=>m.zone===1)||records[0];
@@ -201,9 +249,10 @@ export function renderProcess(root,r,s){
     <section class="calc-picker"><h3>04　逐段運算</h3>
     <p>依管段入口相態歸類。長度比例另按跨相界的焓差分配。進風露點 ${Number.isFinite(dew)?number(dew)+" °C":"無水氣"}。</p>
     ${table(["相區","段數","長度比例","熱量 W","UA W/K","直管 Pa","加速 Pa","回彎 Pa"],zoneStats.map((z,i)=>[z.name,z.count,r.fractions[i],r.zones[i],z.ua,z.straight,z.momentum,z.bend]))}
-    <div class="calc-tools"><label>查看管段 <select id="calc-segment">${records.map(m=>`<option value="${m.index}">第 ${m.tube} 管 · 全程第 ${m.index} 段 · ${m.phase}</option>`).join("")}</select></label>
+    <p>每路 ${r.trace.tubes} 管，每管 ${r.trace.perTube} 基礎段，每段 ${number(r.trace.cutLength)} mm。局部細分 ${r.trace.refinements} 次，共 ${r.trace.steps} 實算段。</p>
+    <div class="calc-tools"><label>查看管段 <select id="calc-segment">${records.map(m=>`<option value="${m.index}">第 ${m.tube} 管 · 管內第 ${m.cut} 段 · 全程第 ${m.index} 段 · ${m.phase}</option>`).join("")}</select></label>
     </div>
-    <p>直管長徑比與固定回彎阻力係數分別以 ${math("K")} 和 ${math("bend")} 表示。熱阻採全管面積，熱量按段數分攤。</p></section>
+    <p>直管長徑比以 ${math("K")} 表示。熱阻採全管面積，熱量按實際段長加權。</p></section>
     <div class="calc-sections"></div>${balance(r,s)}`;
   const select=root.querySelector("select"),detail=root.querySelector(".calc-sections");
   const show=index=>{

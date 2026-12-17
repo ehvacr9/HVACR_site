@@ -34,7 +34,7 @@ try{
     svg.dispatchEvent(new MouseEvent("click",{bubbles:true}));
     assert(svg.getBoundingClientRect().width===bounds.width && !doc.querySelector("dialog[open]"),"點擊維持嵌入尺寸");
   }
-  for(const field of doc.querySelectorAll("#inputs input:enabled,#inputs select:enabled")){
+  for(const field of doc.querySelectorAll(".parameter-card input:enabled,.parameter-card select:enabled")){
     field.focus();
     assert(diagram(field).querySelector(".accent")?.dataset.key===field.id,"焦點 "+field.id);
   }
@@ -133,7 +133,7 @@ try{
   assert($("#process mfrac") && $("#process msup") && $("#process msqrt") && $("#process msub"),"分式、上下標及根號");
   $("#calc-segment").value="1";
   $("#calc-segment").dispatchEvent(new Event("change"));
-  assert($("#process").textContent.includes("紊流") && !$("#process").textContent.includes("undefined"),"單相逐段");
+  assert($("#process").textContent.includes("物性參考壓力及本段入口焓") && $("#process").textContent.includes("紊流") && !$("#process").textContent.includes("undefined"),"單相逐段");
   $('[data-page="report"]').click();
   $('[data-page="input"]').click();
   assert($("#plot") && $("#results").textContent.includes("液態"),"冷媒報告");
@@ -166,7 +166,7 @@ try{
   assert(doc.documentElement.scrollWidth<=375,"報告寬度");
   $('[data-page="process"]').click();
   assert(doc.documentElement.scrollWidth<=375 && $("#process").textContent.includes("沸騰數"),"手機蒸發計算過程");
-  assert($("#process").textContent.includes("二分搜尋"),"濕面迭代");
+  assert($("#process").textContent.includes("表面溫度求解"),"濕面迭代");
   $('[data-page="report"]').click();
   assert([...doc.querySelectorAll("#inputs h3")].map(h=>h.firstChild.textContent.trim()).join("/")==="管排配置/熱傳管資料/鰭片資料/空氣側/冷媒側","卡片標題與順序");
   assert($("#spec-fields").children.length===3 && $("#condition-fields").children.length===2,"輸入分組");
@@ -190,6 +190,75 @@ try{
   $("#go").click();
   $("#air").dispatchEvent(new Event("input",{bubbles:true}));
   assert(!$("#plot") && !$("#go").disabled,"取消過期計算");
+  for(const [mode,choice,caption] of [["condenser","traviss","液膜因子"],["evaporator","gw","增強因子"]]){
+    $("#"+mode).click();
+    $("#restore").click();
+    for(const [id,v] of Object.entries({airHeat:"power",airDrop:"power",refHeat:choice,refDrop:"homogeneous"})){
+      $("#"+id).value=v;
+      $("#"+id).dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    for(const [id,v] of Object.entries({jC:.009,jM:0,fC:.04,fM:0})) $("#"+id).value=v;
+    await submit();
+    assert($(".balance-note").textContent.includes("自訂 f") && $("#process").textContent.includes(caption) && $("#process").textContent.includes("均相黏度"),"四項關聯式連動");
+    $('[data-page="input"]').click();
+  }
+  $("#condenser").click();
+  assert($("#refHeat").value==="traviss","保留冷凝關聯式");
+  $("#restore").click();
+  assert($("#refHeat").value==="shah" && $("#jC").disabled && $("#fC").disabled,"恢復預設關聯式");
+  $("#ncuts").value=2;
+  $("#ncuts").dispatchEvent(new Event("input",{bubbles:true}));
+  assert($("#grid-info").textContent.includes("450 mm"),"即時段長");
+  await submit();
+  assert($("#calc-segment").options.length>=32 && $("#calc-segment").textContent.includes("第 2 管 · 管內第 1 段"),"手動切段");
+  $('[data-page="input"]').click();
+  $("#restore").click();
+  assert(!$("#ncuts").value && $("#grid-info").textContent.includes("128 段"),"恢復自動切段");
+  $("#cond12-target").click();
+  assert($("#control").value==="iter4a" && Math.abs($("#mass").value*3600-250)<1e-6 && $("#target").value==="5","COND12n 原始反求條件");
+  $("#cond12").click();
+  assert($("#route-info").textContent.includes("匯入第 19 管"),"實體接管匯流");
+  $("#routes").value+=" 40";
+  await submit();
+  assert($("#status").textContent.includes("重複"),"禁止重複管號");
+  $("#cond12").click();
+  await submit();
+  assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
+  $('[data-page="process"]').click();
+  $("#physical-tube").value="19";
+  $("#physical-cut").value="8";
+  $("#physical-cut").dispatchEvent(new Event("change"));
+  assert($("#physical-tube").selectedOptions[0].textContent.includes("共同尾管") && $(".calc-sections math") &&
+    !/undefined|NaN/.test($("#process").textContent),"共同尾管分段推導");
+  $('[data-page="input"]').click();
+  $("#evaporator").click();
+  $("#cond12").click();
+  $("#control").value="target";
+  $("#control").dispatchEvent(new Event("input",{bubbles:true}));
+  assert(!$("#target").disabled && $("#ncuts").value==="4","蒸發器反求分段");
+  $("#control").value="outlet";
+  $("#control").dispatchEvent(new Event("input",{bubbles:true}));
+  assert($("#sat").closest("label").textContent.includes("目標出口露點") && !$("#outlet-choice").hidden,"RUNEV3 出口工況");
+  $("#go").click();
+  assert(!$("#stop-run").hidden,"反求可中止");
+  $("#stop-run").click();
+  assert(!$("#go").disabled && $("#control").value==="outlet","停止保留輸入");
+  $("#target").value="0";
+  await submit();
+  assert($("#status").textContent.includes("大於 0"),"出口目標檢查");
+  $("#cond12").click();
+  assert($("#target").disabled && $("#control").value==="fixed","恢復固定流量");
+  assert($("#airProfile").value.includes("205.2 0.79") && $("#balance").value==="balfl2","EVAP6n 分流");
+  await submit();
+  assert($(".network-map")?.children.length===48 && $("#results").textContent.includes("凝結水"),"蒸發器逐管除濕");
+  $('[data-page="process"]').click();
+  $("#physical-tube").value="24";
+  $("#physical-tube").dispatchEvent(new Event("change"));
+  assert($("#process").textContent.includes("P, Q = 0") && $("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"共用入口推導");
+  $('[data-page="input"]').click();
+  $("#condenser").click();
+  assert($("#routing").value==="network" && $("#routes").value.includes("19 39 20 40"),"接管快照");
+  $("#restore").click();
   log.textContent="PASS "+checks+" 項數值檢查及介面流程";
 }catch(e){log.textContent="FAIL "+e.stack;throw e}
 </script>

@@ -1,4 +1,4 @@
-import {fluidLabel} from "./coil-model.js?v=4";
+import {fluidLabel} from "./coil-model.js?v=23";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -13,9 +13,7 @@ const definitions={
   pressure:["Pᵢₙ","冷媒進入盤管的絕對壓力，非壓力錶讀值。"],
   temp:["Tᵢₙ","冷媒入口實際溫度，冷凝時須不低於露點。"],
   xin:["xᵢₙ","入口蒸氣質量占兩相冷媒總質量的比例。"],
-  mass:["ṁᵣ","所有並聯迴路的冷媒總質量流率。"],
-  bendModel:["180°","自動模式依乾度選用曲率式或等效直管。固定 K 模式使用下方係數。"],
-  bend:["K","僅固定 K 模式使用。單一回彎的局部阻力係數，乘以當地動壓得到局部壓降。"],
+  mass:["ṁᵣ","所有迴路的冷媒質量流率總和。"],
   rows:["管排數 · Depth Rows","沿氣流方向計數，每一垂直欄為一排。"],
   across:["Nₜ","同一垂直欄的直管支數。迎風高度 H = Nₜ × Pₜ。"],
   length:["L","兩端板內側面間的直管長度，不含端板及外側回彎。"],
@@ -30,7 +28,7 @@ const definitions={
   th:["δf","單片鰭片兩側表面間的法向距離。"],
   kf:["kf","鰭片材料導熱係數，影響鰭片效率。"],
   styleFin:["片型","平片為連續平面，波浪片改變流向，開窗片以切口形成導流葉片。"],
-  paths:["Circuits","等長分流時，每路串聯管數為總管數除以迴路數，回彎數再減一。"],
+  paths:["迴路數","冷媒從入口分流到出口匯合的並聯流路總數。等長配管時，每路串聯管數＝總管數 ÷ 迴路數，每路回彎數＝每路串聯管數 − 1。"],
   slabs:["Slabs","示意共用進、出口集管的並聯盤管區段。區段數與迴路數不同。"]
 };
 // Each drawing uses a 940 × 360 sheet. Dimension text is independent of scale.
@@ -102,7 +100,9 @@ export function connectGuide(){
     for(const type of ["focusin","focusout","pointerover","pointerout"]) card.addEventListener(type,follow);
     function refresh(){
       const key=[hover,focus].find(id=>id && !$(id).disabled);
-      const [symbol,description]=definitions[key||first];
+      const [symbol,description]=key==="sat" && $("routing").value==="network" && $("control").value==="outlet"?
+        ["出口露點","指定出口飽和蒸氣露點，入口壓力由逐管壓降反求。"]:key==="paths" && $("routing").value==="network"?
+        ["迴路數",$("mode").value==="evap"?"共用入口分流後的出口支路數。":"匯入共同尾管前的入口支路數。每行一條支路，尾管不另計迴路。"]:definitions[key||first];
       diagram.setAttribute("aria-label",titles[index]+" · "+symbol);
       diagram.innerHTML=(resources()+draw(index,key))
         .replaceAll('id="','id="cad'+index+'-').replaceAll('url(#','url(#cad'+index+'-');
@@ -118,6 +118,7 @@ export function connectGuide(){
     const bore=Math.min(1,di/od);
     const S=symbols;
     const nc=num("paths"),total=num("rows")*num("across");
+    const network=$("routing").value==="network";
     const series=nc>0 && total>0 && Number.isInteger(total/nc)?total/nc:null;
     const splitFlow=nc>0 && num("mass")>0?String(+(num("mass")/nc).toPrecision(5)):"—";
     const result=(get,unit)=>report?fmt(get(report))+unit:"待計算";
@@ -154,15 +155,16 @@ export function connectGuide(){
       const full=bank(n,m,113,176,164,210);
       const local=bank(Math.min(n,2),2,391,170,214,187,true);
       const p=local.point,first=p(0,0),below=p(0,1);
-      const shown=Math.min(3,safe("paths",4)),slabs=Number($("slabs").value);
+      const shown=Math.min(4,safe("paths",4)),slabs=Number($("slabs").value);
       const lines=repeat(shown,i=>{
-        const y=127+(i-(shown-1)/2)*49;
-        if(series===1) return pipe(`M610 ${y}H852`,12)+arrow(`M864 ${y}h38`);
-        return pipe(`M610 ${y-12}H837a12 12 0 0 1 0 24H610`,12)+
-          cap(610,y-12,7,bore)+cap(610,y+12,7,bore)+
-          arrow(`M556 ${y-12}H596`)+arrow(`M596 ${y+12}H556`);
+        const y=127+(i-(shown-1)/2)*(shown===4?39:49);
+        const tag=label(889,y+5,`第 ${i+1} 路`);
+        if(series===1) return tag+pipe(`M610 ${y}H795`,10)+arrow(`M805 ${y}h34`);
+        return tag+pipe(`M610 ${y-9}H815a9 9 0 0 1 0 18H610`,9)+
+          cap(610,y-9,5,bore)+cap(610,y+9,5,bore)+
+          arrow(`M556 ${y-9}H596`)+arrow(`M596 ${y+9}H556`);
       });
-      return heading(13,"A   正交剖面  /  Tube Bank")+heading(555,"B   並聯流路  /  Circuits")+
+      return heading(13,"A   正交剖面  /  Tube Bank")+heading(555,"B   迴路數  /  Number of Circuits")+
         ext("M536 10V348")+
         mark("rows",label(104,56,"管排數 "+sub("N","r")+" = "+value("rows"))+arrow("M27 66H194"))+
         full.tubes+mark("across",label(111,302,"每排管數 "+sub("N","t")+" = "+value("across"))+
@@ -175,13 +177,15 @@ export function connectGuide(){
           label(390,310,"單排無列距 "+sub("P","l")))+
         note(390,340,inline?"相鄰欄同高":n>1?"相鄰欄偏移 0.5 "+sub("P","t"):"單欄無偏移")+
         mark("slabs",label(862,26,"Slabs = "+slabs)+
-          repeat(slabs,i=>rect(588+i*295/slabs,48,295/slabs-5,158,"#edf4f5","#91a9b7")))+
-        (series?lines:label(735,126,"請確認總管數能整除迴路數"))+
-        note(735,226,series===1?"直通管 · 無回彎":`圖示 ${shown} 路 · 各取一個 180° 回彎`)+
-        label(735,252,sub("N","total")+" = "+sub("N","r")+" × "+sub("N","t")+" = "+fmt(total)+" 支")+
-        mark("paths",label(735,280,"並聯迴路 "+sub("N","c")+" = "+value("paths"))+
+          repeat(slabs,i=>rect(588+i*258/slabs,48,258/slabs-5,158,"#edf4f5","#91a9b7")))+
+        (network?mark("paths",lines+label(735,235, "並聯支路 "+value("paths")+" 路 · 示意前 "+shown+" 路")+label(735,273,"實體管數 "+fmt(total)+" 支")+note(735,313,$("mode").value==="evap"?"共用入口後分流，接管順序見報告":"支路匯合後共用尾管，接管順序見報告")):
+        mark("paths",(series?lines:label(735,126,"總管數須可被迴路數整除"))+
+          note(735,226,"迴路數＝冷媒並聯流路總數")+
+          label(735,252,sub("N","c")+" = "+value("paths")+" 路"+(series?` · ${nc>shown?"僅示前 4 路":"全部示出"} · ${series===1?"直通管":"每路示一回彎"}`:"")))+
+        label(735,280,sub("N","total")+" = "+sub("N","r")+" × "+sub("N","t")+" = "+fmt(total)+" 支")+
+        mark("paths",
           label(735,305,sub("N","series")+" = "+sub("N","total")+" / "+sub("N","c")+" = "+(series??"—")+" 支")+
-          label(735,337,"每路 180° 回彎 = "+sub("N","series")+" − 1 = "+(series?series-1:"—")+" 個"));
+          label(735,337,"每路 180° 回彎 = "+sub("N","series")+" − 1 = "+(series?series-1:"—")+" 個")));
     }
     function tube(){
       const R=100,r=R*bore,wall=(num("od")-num("id"))/2;
@@ -285,7 +289,7 @@ export function connectGuide(){
     function refrigerant(){
       const evap=$("mode").value==="evap",pressure=$("mode").value==="pt";
       const dew=sub("T","dew"),bubble=sub("T","bubble"),sh=sub("ΔT","sh"),sc=sub("ΔT","sc");
-      const inlet=pressure?S.pressure+" = "+value("pressure")+" kPa":dew+" = "+value("sat")+" °C";
+      const inlet=network && $("control").value==="outlet"?"入口露點 "+result(r=>r.ts," °C"):pressure?S.pressure+" = "+value("pressure")+" kPa":dew+" = "+value("sat")+" °C";
       const second=pressure?S.temp+" = "+value("temp")+" °C":evap?S.xin+" = "+value("xin"):sh+" = "+value("sh")+" K";
       const steps=evap?
         [["mixed","閥後兩相混合物",S.xin+" = "+value("xin")],["mixed","兩相蒸發區",S.sat],["vapor","過熱蒸汽出口",dew+" + "+sh]]:
@@ -295,7 +299,7 @@ export function connectGuide(){
       if(evap && num("xin")===0) steps[0]=["liquid","膨脹閥後 · 飽和液體",bubble];
       if(report?.phase==="兩相") steps[2]=["mixed","兩相出口",sub("x","out")+" = "+fmt(report.quality)];
       if(report?.phase==="過熱蒸氣" && !evap){
-        if(!report.fractions[1]) steps[1]=["vapor","去過熱區",sub("T","r")+" > "+dew];
+        if(network||!report.fractions[1]) steps[1]=["vapor","去過熱區",sub("T","r")+" > "+dew];
         steps[2]=["vapor","過熱蒸汽出口",dew+" + "+sh];
       }
       const zones=steps.map(([phase,title,formula],i)=>{
@@ -323,22 +327,22 @@ export function connectGuide(){
         ext("M447 10V348")+
         mark("fluid",label(78,58,fluidLabel($("fluid").value)))+
         mark("mode",label(278,58,(evap?"蒸發器":"冷凝器")+" · "+$("mode").selectedOptions[0].text))+
-        mark("mass",label(216,88,S.mass+" = "+value("mass")+" kg/s")+
-          label(216,114,sub("ṁ","r,c")+" = "+S.mass+" / "+sub("N","c")+" = "+splitFlow+" kg/s")+
+        mark("mass",label(216,88,S.mass+" = "+(report?.control?Number(report.mass.toPrecision(6)):value("mass"))+" kg/s")+
+          label(216,114,network?"各支路依末端壓力平衡分流":sub("ṁ","r,c")+" = "+S.mass+" / "+sub("N","c")+" = "+splitFlow+" kg/s")+
           arrow("M14 162H56"))+
         pipe("M12 183H69",12)+routing+
         `<path d="M${manifold} ${185-runHeight/2}v${runHeight}" style="stroke:white;stroke-width:26"/>`+
         pipe(`M69 ${185-runHeight/2}v${runHeight}M${manifold} ${185-runHeight/2}v${runHeight}`,19)+
         (turn?pipe(`M132 ${185+runHeight/2}V266H62`,11)+arrow("M116 278H68"):arrow("M357 183H410"))+
-        mark(key==="bendModel"?"bendModel":"bend",turn?label(278,269,"180° 回彎 K = "+value("bend"))+arrow(`M374 262H395V${bendY}H345`):
-          label(215,266,"單支直管，無回彎 · K 不計"))+
+        (turn?label(263,269,"180° 回彎 · EVAP-COND")+arrow(`M374 262H395V${bendY}H345`):
+          label(215,266,"單支直管，無回彎"))+
         mark(pressure?"pressure":"sat",label(117,304,inlet))+
         mark(pressure?"temp":evap?"xin":"sh",label(325,304,second))+
         note(218,340,pressure?"入口露點 "+result(r=>r.ts," °C"):"入口絕壓 "+result(r=>r.pin/1000," kPa"))+
         zones+line(curve,"temp-line")+line("M462 169Q710 178 926 206","pressure-line")+
         line("M480 55h32","temp-line")+label(588,60,"溫度趨勢示意")+
         line("M706 55h32","pressure-line")+label(813,60,"壓力趨勢示意")+
-        note(691,271,"分區寬度示意 · 實際相態長度比例見報告")+
+        note(691,271,network && $("control").value==="outlet"?"目標出口露點 "+value("sat")+" °C · 過熱度 "+value("target")+" K":network?"分區為示意，實際出口依網路求解":"分區寬度示意 · 實際相態長度比例見報告")+
         label(691,305,"計算出口  "+result(r=>r.tout," °C")+"  /  "+result(r=>r.pout/1000," kPa"))+
         label(691,339,report?(report.margin===null?"兩相 · 出口乾度 "+fmt(report.quality):
           (report.phase==="液態"?"液態 · 過冷度 ":"蒸氣 · 過熱度 ")+fmt(report.margin)+" K"):"實際出口相態待計算");

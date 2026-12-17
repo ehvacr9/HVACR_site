@@ -47,6 +47,24 @@ def point(fluid, z, mw, p_kpa, temperature=None, kph=None):
 
 rp.SETUPdll(ref(I(-1)),b' '*10000,b' '*255,b'ASH',ref(err),msg,10000,255,3,255)
 result = dict(version=err.value, states=[])
+if '--r32-transport' in sys.argv:
+    # Offline paired transport evaluation at the browser model's T and rho.
+    z,mw = setup(['R32'],[1])
+    for line in sys.stdin:
+        temperature,density = json.loads(line)
+        eta,tcx = F(),F()
+        call('TRNPRP',F(temperature),F(density/mw),z,eta,tcx)
+        print(json.dumps([eta.value*1e-6,tcx.value,result['version']]),flush=True)
+    sys.exit(0)
+if '--cond12' in sys.argv:
+    z,mw = setup(['R32'],[1])
+    for pressure in (2658.8,2726.85,2794.9):
+        for kph in (1,2):
+            result['states'].append(point('R32',z,mw,pressure,kph=kph))
+        for t in (311.05,338.65):
+            result['states'].append(point('R32',z,mw,pressure,temperature=t))
+    print(json.dumps(result))
+    sys.exit(0)
 for fluid, files, fractions in [('R32',['R32'],[1]),('R134a',['R134A'],[1]),
                                 ('R410A',['R32','R125'],[.5,.5])]:
     z,mw = setup(files,fractions)

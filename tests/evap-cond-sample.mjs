@@ -22,7 +22,7 @@ const cp=await init();
 for(const fluid of new Set([read("TABLE/table.evp")[1].trim(),"R32"])){
   const sat=cp.PropsSI("T","P",pin*1000,"Q",1,fluid)-273.15;
   const s={...defaults,mode:"evap",fluid,rows:3,across:16,paths:2,id,od,pt,pl,length,fp,th,
-    kt:kt*1000,kf:kf*1000,air,atm,rh:rh*100,xin,mass:mass/3600,sat,bendModel:"hermes",
+    kt:kt*1000,kf:kf*1000,air,atm,rh:rh*100,xin,mass:mass/3600,sat,
     flow:Number(dat.find(l=>l.startsWith("Air vol.")).split(":")[1])*60};
   const r=solve(cp,s);
   console.log({fluid,sat,kW:-r.energy/1000,target,deltaPct:100*(-r.energy/1000/target-1),

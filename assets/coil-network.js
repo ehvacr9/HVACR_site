@@ -1,0 +1,138 @@
+// COND12n.dat / .opc, Results/COND.RES fixed mass. 89.2 standard m³/min
+// ridhx1.for: use input density 1.199782, not the printed 1.204 basis.
+// converted to actual m³/h at this inlet with CoolProp dry-air specific volume.
+export const cond12={
+  mode:"dew",fluid:"R32",rows:2,across:20,paths:3,id:7.72,od:8.33001,pt:25.4,pl:15.875,
+  length:2045,fp:1.1545,th:.1143,kf:221.569,kt:386.013,styleFin:"slit",
+  air:27.611099,atm:101.419998,rh:60,sat:45,sh:20.5,mass:305.27428/3600,flow:5586.65540977625,
+  routing:"network",ncuts:8,routes:`26 25 24 23 22 21 1 2 3 4 5 6
+32 31 30 29 28 27 7 8 9 10 11 12
+33 34 35 36 37 38 18 17 16 15 14 13
+19 39 20 40`
+};
+
+// EVAP6n.dat / .opc. Enter paths in flow order, store IFROM upstream links.
+export const evap6={
+  mode:"evap",fluid:"R32",rows:3,across:16,paths:2,id:9.22,od:10.01,pt:25.4,pl:22.23,
+  length:454,fp:2.004,th:.2032,kf:221.6,kt:386.001,styleFin:"wave",
+  air:26.6667,atm:101.324997,rh:50,sat:8,xin:.21,mass:150/3600,flow:932.9762606447857,
+  airProfile:"413.709991 10.005\n0.7 1.87\n205.2 0.79\n298.5 1.37\n412.4 1.69",
+  routing:"network",balance:"balfl2",ncuts:1,routes:`24 40 39 23 7 8 9 25
+42 41 38 37 21 22 6 5 4 20 36 35 34 33 17 18 19 3 2 1
+10 11 26 43 44 45 28 27 12 13 29 46 47 48 32 31 30 14 15 16`
+};
+
+export function parseRoutes(text,s){
+  if(!["dew","evap"].includes(s.mode)) throw new RangeError("請選擇冷凝器的露點＋過熱度入口條件。");
+  const count=s.rows*s.across;
+  if(!Number.isInteger(count)||count<3||count>600) throw new RangeError("請檢查管排數和每排管數。");
+  const paths=text.trim().split(/\r?\n/).filter(v=>v.trim()).map(v=>v.trim().split(/[\s,，]+/).map(Number));
+  if(paths.length<3||paths.length!==s.paths+1) throw new RangeError("至少兩條支路，支路行數須等於迴路數，另填一行共用管。");
+  if(s.mode==="evap"){
+    paths.push(paths.shift());
+    for(const ids of paths) ids.reverse();
+  }
+  const tail=paths.pop(),links=Array(count).fill(null);
+  // Solver branch IDs follow increasing condenser inlet or evaporator outlet tube ID.
+  paths.sort((a,b)=>a[0]-b[0]);
+  for(const ids of [...paths,tail]){
+    ids.forEach((id,i)=>{
+      if(!Number.isInteger(id)||id<1||id>count) throw new RangeError("管號須為 1 至 "+count+" 的整數。");
+      if(links[id-1]!==null) throw new RangeError("第 "+id+" 管重複接入。");
+      links[id-1]=ids[i+1]??(ids===tail?0:tail[0]);
+    });
+  }
+  if(links.includes(null)) throw new RangeError("缺少第 "+(links.indexOf(null)+1)+" 管，請填入所有管號。");
+  if(!Number.isInteger(s.ncuts??8)||(s.ncuts??8)<1||(s.ncuts??8)>99||count*(s.ncuts??8)>2048)
+    throw new RangeError("每管 1 至 99 段，實體網路合計最多 2,048 段。");
+  return {links,paths,tail};
+}
+
+const n=(v,d=3)=>v==null?"—":Number(v.toFixed(d));
+const table=(title,heads,rows)=>`<div class="network-table"><table><caption>${title}</caption>
+  <thead><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map(cells=>`<tr>${cells.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+
+
+export function networkViews(r,s){
+  const iter4a=r.control?.method==="ITER4A";
+  const dual=r.control?.pTarget!=null;
+  const states=r.tubeStates,evap=s.mode==="evap",sign=evap?-1:1;
+  const branch=i=>i?"支路 "+i:evap?"共用入口":"共同尾管";
+  const order=evap?"出口":"入口";
+  const pathRows=[...r.branches,r.tail].map((ids,index)=>{
+    const first=states[ids[0]-1],last=states[ids.at(-1)-1];
+    return [branch(first.branch),ids.join(" → "),n(100*(r.shares[index]??1),2),n(first.mass*1000),
+      n((first.pIn-last.pOut)/1000),n(ids.reduce((sum,id)=>sum+sign*states[id-1].heat,0)/1000)];
+  });
+  const temps=states.map(t=>t.airOut),lo=Math.min(...temps),hi=Math.max(...temps);
+  const map=Array.from({length:s.across},(_,slot)=>Array.from({length:s.rows},(_,row)=>{
+    const t=states[row*s.across+slot],ratio=(t.airOut-lo)/(hi-lo||1);
+    return `<span style="background:hsl(${195-168*ratio} 65% 88%)"><b>#${t.tubeId} · ${t.branch?"B"+t.branch:evap?"入":"尾"}</b>${n(t.airOut,2)} °C</span>`;
+  }).join("")).join("");
+  const report=`<p>實際風量 ${n(s.flow)} m³/h · ${s.rows} 排 × ${s.across} 支 · 每管 ${s.length} mm · ${r.models.join(" ／ ")}</p>`+table("Output Summary · 實體接管"+(evap?"蒸發器":"冷凝器"),["項目","數值","項目","數值"],[
+    [evap?"冷媒吸熱 kW":"冷媒放熱 kW",(sign*r.energy/1000).toFixed(3),evap?"空氣放熱 kW":"空氣吸熱 kW",(sign*r.airDuty/1000).toFixed(3)],
+    ...(evap?[
+      ["進風含濕量 g/kg乾空氣",n(r.w*1000),"出風含濕量 g/kg乾空氣",n(r.wo*1000)],
+      ["凝結水 kg/h",n(r.cond*3600),"水量殘差 kg/s",r.waterError.toExponential(2)]
+    ]:[]),
+    ["進風 RH %",n(s.rh),"出風 RH %",n(r.rhOut)],
+    ["進風焓 kJ/kg 乾空氣",n(r.inH/1000),"出風焓 kJ/kg 乾空氣",n(r.outletH/1000)],
+    ["進風 °C",n(s.air),"混合出風 °C",n(r.airOut)],
+    [r.distribution?"平均風速估算壓降 Pa":"空氣壓降估算 Pa",n(r.dpAir),"兩側熱量差 %",n(r.imbalance,5)],
+    ["冷媒進口 °C",n(r.tin),"冷媒出口 °C",n(r.tout)],
+    ["入口絕壓 kPa",n(r.pin/1000),"出口絕壓 kPa",n(r.pout/1000)],
+    ["乾空氣流率 kg/s",n(r.dryMass,6),"冷媒加速壓降 kPa",n(r.drops.acceleration)],
+    ["冷媒直管摩擦 kPa",n(r.drops.straight),"冷媒回彎壓降 kPa",n(r.drops.bend)],
+    ["冷媒總壓降 kPa",n(r.dp/1000),"出口相態",r.phase],
+    ...(r.control?[[evap?"目標過熱度 K":"目標過冷度 K",r.control.target,"盤管試算次數",r.control.trials.length]]:[]),
+    ...(iter4a?[["初始流率 kg/h",n(r.control.trials[0].mass*3600),"反求流率 kg/h",n(r.mass*3600)]]:[]),
+    ...(dual?[
+      ["目標出口露點 °C",r.control.dewTarget,"實際出口露點 °C",n(r.dewOut,5)],
+      ["反求入口露點 °C",n(r.ts,5),"目標出口絕壓 kPa",n(r.control.pTarget)],
+      ["流量迭代次數",r.control.outer,"出口壓力偏差 kPa",n(r.pout/1000-r.control.pTarget,5)]
+    ]:[]),
+    ["總流率 kg/s",n(r.mass,6),r.phase==="液態"?"過冷度 K":r.phase==="兩相"?"出口乾度":"過熱度 K",n(r.phase==="液態"?r.margin:r.phase==="兩相"?r.quality:r.tout-r.dewOut)],
+    ["分流算法",evap?r.balance.toUpperCase():r.balance==="balfl6"?"BALFL1 / BALFL6":"平方根法","迭代次數",r.pass],
+    ["末壓最大偏差 Pa",n(r.error,5),"最大出風變化 K",n(r.history.at(-1).drift,7)],
+    ["實體管數",states.length,"每管基礎段",r.cuts],
+    ["基礎總段數",states.length*r.cuts,"實算總段數",r.actualSteps]
+  ])+table("冷媒流向 · 支路依"+order+"管號排序",["流路","管號順序","流量 %","流量 g/s","壓降 kPa","換熱 kW"],evap?[pathRows.at(-1),...pathRows.slice(0,-1)]:pathRows)+
+  `<h3>逐排出風溫度 · 氣流由左往右</h3><p>每欄一排，B 表示支路。藍色為較低溫，橘色為較高溫。各格顯示管號及管後空氣溫度。</p>
+  <div class="network-map" style="--rows:${s.rows}">${map}</div>`+
+  table("逐排熱量與風溫",["管排","平均進風 °C","平均出風 °C","換熱 kW"],Array.from({length:s.rows},(_,j)=>{
+    const row=states.filter(t=>t.row===j+1),sum=k=>row.reduce((v,t)=>v+t[k],0);
+    const avg=k=>row.reduce((v,t)=>v+t.airMass*t[k],0)/sum("airMass");
+    return [j+1,n(avg("airIn")),n(avg("airOut")),n(sign*sum("heat")/1000)];
+  }));
+  const process=(iter4a?`<h3>ITER4A · 反求冷凝器流量</h3>
+    <p>以出口絕壓查泡點，減去目標過冷度 ${r.control.target} K 後求液態目標焓。出口須為液態，目標焓減出口焓的絕對值須小於目標液相比熱乘 0.25 K。初始步長為流率的 10%。</p>`+
+    table("外層迭代 · cdmode_d.for",["輪次","流率 kg/h","出口 kPa","過冷度 K","目標焓 kJ/kg","出口焓 kJ/kg","焓差 J/kg","容差 J/kg","下輪 kg/h"],
+      r.control.trials.map((t,i)=>[i+1,n(t.mass*3600),n(t.p/1000),n(t.actual,5),n(t.setH/1000),n(t.h/1000),n(t.diff),n(t.tolerance),t.next?n(t.next*3600):"達標"])):dual?`<h3>RUNEV3 · 反求入口壓力與冷媒流率</h3>
+    <p>目標出口露點 ${r.control.dewTarget} °C，對應 ${n(r.control.pTarget)} kPa。出口壓力偏差須小於 0.5 kPa，過熱度與目標 ${r.control.target} K 的偏差須小於 0.5 K。兩相出口先調降流量，再以 ITER3A 調整壓力、ITER4A 修正流量。</p>`+
+    table("外層迭代 · 出口壓差為實際減目標",["流量輪","壓力輪","流率 kg/s","入口 kPa","出口 kPa","偏差 kPa","出口相態","過熱度 K","內層輪次"],
+      r.control.trials.map(t=>[t.outer,t.inner,n(t.mass,7),n(t.pin/1000),n(t.p/1000),n(-t.dp,5),t.phase,n(t.actual,5),t.pass])):r.control?`<h3>固定入口露點 · 反求冷媒流量</h3>
+    <p>以出口壓力求${evap?"露點加過熱度":"泡點減過冷度"}對應的目標焓。目標 ${r.control.target} K，實際偏差 ${n(r.control.actual-r.control.target,5)} K。須達指定單相，溫差偏差小於 0.05 K，焓差絕對值小於目標比熱乘 0.25 K。</p>`+
+    table("外層迭代",["輪次","流率 kg/s","出口 kPa","相態",evap?"過熱度 K":"過冷度 K","目標焓 kJ/kg","出口焓 kJ/kg","內層輪次"],
+      r.control.trials.map((t,i)=>[i+1,n(t.mass,7),n(t.p/1000),t.phase,n(t.actual,5),n(t.setH/1000),n(t.h/1000),t.pass])):"")+
+    `<h3>實體管網路 · 分流與混風</h3>
+    <p>總壓降按各管冷媒流率占總流率的比例加權，共用管計一次。直管摩擦 ${n(r.drops.straight)}、回彎 ${n(r.drops.bend)}、加速 ${n(r.drops.acceleration)} kPa。總壓降 ${n(r.dp)} kPa。</p>
+    <p>${evap?"共用入口後分流，依各支路末端流率加權出口壓力與焓。混風同步守恆水分。":"支路初始等分，以質量流率加權混合末端壓力與焓，再計算共同尾管。"}後排按錯列投影重疊寬度分配乾空氣流量，以質量加權混合比焓。</p>
+    <p>${evap?(r.balance==="balfl2"?"Trace71.for · BALFL2 依支路壓降與分率的 1.75 次方估算阻力，以 −0.571 次方更新分率並歸一化。":"前四輪用 BALFL2，之後以 BALFL5 出口壓力割線法修正分流。"):r.balance==="balfl6"?
+      "Trace71.for · 前四輪用 BALFL1 估算支路阻力。第 5 輪起以 BALFL6 的相鄰路徑壓降差與流量守恆求修正量，路徑含共同尾管。單輪相對修正上限 3%，第 11 輪起另乘 0.9。割線退化時以 BALFL1 重估。":
+      "平方根法 · 各路分率除以該路壓降的平方根後歸一化。"}</p>
+    ${iter4a&&r.balance==="balfl6"?"<p>ITER4A 內層若連續兩輪末壓偏差低於 1 Pa，第 13 輪起可暫時固定分流更新風場。超過 20 輪仍需調整分流時，改用 BALFL1 新舊分率的平均值。</p>":""}
+    <p>至少 13 輪。末壓最大偏差本輪小於 500 Pa、前輪小於 1,000 Pa，出口焓變相對殘差本輪小於 0.2%、前輪小於 0.5%，各管出風溫度變化小於 0.0001 K。</p>`+
+    table("分流收斂歷程 · 支路依"+order+"管號排序",["輪次","更新方式","各支路質量分率 %","各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
+      [t.pass,t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
+        n(t.error,5),t.delta==null?"—":n(100*t.delta,6),n(t.drift,7),t.moistDrift.toExponential(2),t.waterError.toExponential(2),n(t.pOut/1000)]))+
+    (r.distribution?`<p>有效高度 ${n(r.distribution.H)} mm · 風速沿高度線性內插。依實際風量正規化，空氣壓降另以全迎風面平均風速估算。</p>`+
+      table("DISTR4 · 逐管風量分配",["管號","下界 mm","上界 mm","乾空氣分率 %","局部／平均風速","Re","氣側 h W/(m²·K)"],
+        r.distribution.cells.map((c,i)=>[i+1,n(c.lo),n(c.hi),n(c.amr*100,4),n(c.ratio),n(states[i].detail.g.re,1),n(states[i].detail.g.ha)])):"")+
+    table("逐管熱傳 · 最後一輪",["管號","排／段位","流路","下游管","乾空氣 kg/s","進風 °C","出風 °C","換熱 W","UA W/K","管內 h W/(m²·K)"],states.map(t=>
+      [t.tubeId,t.row+"／"+t.slot,branch(t.branch),t.next||"出口",n(t.airMass,5),n(t.airIn),n(t.airOut),n(sign*t.heat),n(t.ua),n(t.hi)]))+
+    (evap?table("逐管除濕",["管號","進風 g/kg乾空氣","出風 g/kg乾空氣","凝結水 kg/h"],states.map(t=>[t.tubeId,n(t.wIn*1000),n(t.wOut*1000),n(t.cond*3600,5)])):"")+
+    table("冷媒側 · 逐管焓與壓降",["管號","g/s","入口 kJ/kg","出口 kJ/kg","入口 kPa","出口 kPa","直管 Pa","加速 Pa","回彎 Pa","中心距 mm"],states.map(t=>
+      [t.tubeId,n(t.mass*1000),n(t.hIn/1000),n(t.hOut/1000),n(t.pIn/1000),n(t.pOut/1000),n(t.friction),n(t.acceleration),n(t.bend),n(t.cc)]));
+  return {report,process};
+}

@@ -32,7 +32,7 @@ function temperatures(r,s){
   const span=Math.ceil(Math.max(...air,...ref,s.air,r.airOut))+1-min;
   const y=v=>184-146*(v-min)/span;
   const curve=(data,mid,color)=>stroke(data.map((v,i)=>
-    [60+450*(i+mid)/(data.length-1+2*mid),y(v)].join(",")).join(" "),color);
+    [60+450*(i===r.trace.steps?1:r.trace.records[i].start+mid*r.trace.records[i].weight),y(v)].join(",")).join(" "),color);
   return chart("流路進度與溫度 · °C",txt(60,20,"━ 冷媒","start",colors[0])+txt(204,20,"━ 各段出風","start",colors[2])+
     txt(384,20,"┄ 共用進風","start",colors[1])+
     grid(t=>100*t+"%",t=>fmt(min+span*t,2))+
@@ -74,15 +74,15 @@ function composition(title,total,items,description,limit){
   return chart(title,body,description);
 }
 function resistance(r){
-  // solveCore uses 1 / (ra + ri) per equal-length strip, including wet strips.
+  // solveCore uses 1 / (ra + ri) per strip, including wet strips.
   const shares=[0,0,0];
   for(const m of r.trace.records){
     const parts=[r.g.ra,r.g.wall,m.ri-r.g.wall];
-    parts.forEach((v,i)=>shares[i]+=v*m.conductance/r.trace.steps);
+    parts.forEach((v,i)=>shares[i]+=v*m.conductance*m.weight);
   }
-  return composition("局部熱阻佔比 · 等長段平均",`整體熱導 UA   ${fmt(r.ua)} W/K`,
+  return composition("局部熱阻佔比 · 段長加權",`整體熱導 UA   ${fmt(r.ua)} W/K`,
     ["空氣側","管壁與接觸","冷媒側"].map((name,i)=>[name,shares[i],fmt(shares[i]*100,2)+" %",[colors[1],colors[0],colors[2]][i]]),
-    "各段分項熱阻除以該段總熱阻後取平均。空氣側採 UA 的乾表面基準，濕段除濕另由焓差求解。",1);
+    "各段分項熱阻除以該段總熱阻後按段長取加權平均。空氣側採 UA 的乾表面基準，濕段除濕另由焓差求解。",1);
 }
 function pressure(r,evap){
   const kpa=v=>fmt(v/1000,6)+" kPa";
@@ -132,7 +132,7 @@ export function reportHTML(r,s){
     row("體積流量","m³/h",s.flow,r.dry*r.volOut*3600),
     row("迎面風速","m/s",g.velocity,r.dry*r.volOut/g.face),
     ...(evap?[row("凝結水量","kg/h",r.cond*3600)]:[]),
-    row("空氣側壓降（平片估算）","Pa",g.dpAir),row("雷諾數 Re","—",fmt(g.re,0)),
+    row("空氣側壓降（"+r.models[1]+"）","Pa",g.dpAir),row("雷諾數 Re","—",fmt(g.re,0)),
     row("氣側熱傳係數","W/(m²·K)",g.ha),row("平均表面溫度","°C",r.film)
   ]);
   const refrigerant=group("03　冷媒側進出狀態",[
@@ -150,11 +150,13 @@ export function reportHTML(r,s){
     row("迎風面積 W × H","m²",fmt(g.face,5)),row("最小自由流通面積","m²",fmt(g.open,5)),
     row("總氣側換熱面積 Aₒ","m²",g.outer),row("總管內面積 Aᵢ","m²",g.inner),
     row("鰭片效率","%",100*g.eta),row("管排數","排",s.rows),row("每排管數","支",s.across),
-    row("並聯迴路","路",s.paths),row("單迴路串聯管數","支",g.count/s.paths),
+    row("迴路數","路",s.paths),row("單迴路串聯管數","支",g.count/s.paths),
     row("單迴路彎頭數","個",g.count/s.paths-1),row("直管總數","支",g.count),row("直管總長","m",g.total),
     row("段距 / 列距","mm",fmt(s.pt)+" / "+fmt(s.pl)),row("管外徑 / 內徑","mm",fmt(s.od)+" / "+fmt(s.id)),
     row("鰭片節距 / 厚度","mm",fmt(s.fp)+" / "+fmt(s.th)),
     row("單管有效長","mm",s.length),
+    row("每管基礎段 ／ 每路實算段","段",r.trace.perTube+" ／ "+r.trace.steps),
+    row("基礎段長","mm",r.trace.cutLength),
     row("管 / 鰭片導熱係數","W/(m·K)",fmt(s.kt)+" / "+fmt(s.kf))
   ]);
   return `<table class="summary">
@@ -162,5 +164,5 @@ export function reportHTML(r,s){
     <thead><tr><th>項目</th><th>單位</th><th>入口</th><th>出口</th></tr></thead>
     ${summary+air+refrigerant+geometry}</table>
     <div class="plots" id="plot">${temperatures(r,s)+psychrometric(r,s)+resistance(r)+pressure(r,evap)+lengths(r,s)+section(s)}</div>
-    <p class="balance-note">換熱量列絕對值。熱平衡以兩側質量流率與比焓差核對，誤差分母取兩側較大換熱量（下限 1 W）。此為模型內部一致性檢核。</p>`;
+    <p class="balance-note">空氣側熱傳／壓降　${r.models[0]} ／ ${r.models[1]}　·　冷媒兩相熱傳／直管摩擦　${r.models[2]} ／ ${r.models[3]}<br>換熱量列絕對值。熱平衡以兩側質量流率與比焓差核對，誤差分母取兩側較大換熱量（下限 1 W）。此為模型內部一致性檢核。</p>`;
 }

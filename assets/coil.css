@@ -29,6 +29,38 @@ body {--content-limit:1280px;--breadcrumb-inset:clamp(18px,2vw,28px)}
 #inputs,.input-group,.card-list {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 #inputs h2 {font-size:19px;line-height:1.4}
 #inputs h2 small {display:inline-block;margin-left:6px}
+.model-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.model-grid>div {padding:14px 16px;border:1px solid var(--edge);border-radius:7px;background:white;min-width:0}
+.model-grid label {color:var(--green);font-size:14px;gap:5px;min-width:0}
+.model-grid :is(select,input) {font-size:13px;color:var(--ink);padding:5px 8px;min-height:36px}
+.model-grid small {display:block;font-size:12px;margin-top:6px}
+#network-panel:has(#routing-editor[hidden]) {grid-template-columns:1fr}
+#network-panel>div:first-child {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-content:start}
+#network-panel small {grid-column:1/-1}
+.network-examples {grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.network-examples button {font-size:13px;padding:7px 12px}
+#routes, #airProfile {resize:vertical;font:14px/1.55 Consolas,monospace;padding:8px;border:1px solid var(--edge);border-radius:5px;width:100%}
+#route-info {font-size:13px;color:var(--green)}
+#route-info[data-error=true] {color:#a13716}
+.network-table {overflow-x:auto;margin:10px 0 18px}
+.network-table :is(td,th) {padding:5px 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.network-table th {background:#e5efeb;color:var(--green)}
+.network-table tr:nth-child(even) {background:#f7f9f9}
+.network-table caption {text-align:left;font-weight:600;padding:8px;color:var(--green)}
+.network-map {display:grid;grid-template-columns:repeat(var(--rows),minmax(0,1fr));gap:4px;margin:12px 0;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.network-map span {border-radius:3px;padding:3px}
+.network-map b {display:block}
+@media(max-width:660px){
+ #network-panel>div:first-child {grid-template-columns:1fr}
+
+ .network-map {font-size:11px;gap:2px}
+}
+@media print {
+ .network-table {overflow:visible}
+ .network-table :is(td,th) {font-size:8pt;white-space:normal;padding:2px}
+ .network-table tr,.network-map span {break-inside:avoid}
+}
+.coefficients:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .input-group+.input-group {margin-top:4px;border-top:1px solid var(--edge);padding-top:18px}
 #inputs h3 {border-bottom:1px solid #e6eaec;font-size:15px;font-weight:600;line-height:1.25;margin-bottom:8px;padding-bottom:6px}
 #restore,#print {background:none;color:var(--green);padding:4px;font-size:13px}

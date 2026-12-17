@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import {iterator,solveTarget} from "../assets/coil-target.js";
+import {defaults} from "../assets/coil-model.js";
+import {evap6} from "../assets/coil-network.js";
+import init from "../assets/coolprop/coolprop.js";
+
+const p=iterator(.5),m=iterator(.0001);
+assert.equal(p(1100,-100,25,100,2000),1075);
+assert.equal(m(.02,3,.002,0,1),.022);
+assert.equal(p(1075,-75,18.75,100,2000),1000);
+assert.ok(Math.abs(m(.022,-3,.001,0,1)-.021)<1e-12);
+const bound=iterator(.5);
+assert.equal(bound(101,-20,5,100,200),100.25);
+const flat=iterator(.1);
+assert.equal(flat(1,5,1,0,10),2);
+assert.equal(flat(2,5,1,0,10),2.3);
+assert.throws(()=>flat(2.3,5,1,0,10),RangeError);
+const bracket=iterator(.5);
+bracket(10,3,1,0,20);
+bracket(10.2,-2,1,0,20);
+assert.equal(bracket(10.1,1,1,0,20),10.1);
+const dynamic=iterator();
+assert.equal(dynamic(.08,2,.008,0,10000,.0004,true),.088);
+dynamic(.0801,-2,.008,0,10000,.0004005,true);
+assert.throws(()=>dynamic(.08005,1,.008,0,10000,.0004,true),/流率區間/);
+const cp=await init();
+const s={...defaults,...evap6,control:"outlet",target:5};
+for(const bad of [{mode:"dew"},{sat:-1},{sat:25},{target:0}])
+  assert.throws(()=>solveTarget(cp,{...s,...bad}),RangeError);
+const condenser={...defaults,mode:"dew",fluid:"R32",air:30,sat:45,target:5,control:"iter4a"};
+assert.throws(()=>solveTarget(cp,{...condenser,mode:"evap"}),/入口/);
+assert.throws(()=>solveTarget(cp,{...condenser,target:20}),/泡點/);
+assert.throws(()=>solveTarget(cp,{...condenser,sat:75}),/臨界/);
+console.log("ITER3A / ITER4A and outlet target checks passed.");

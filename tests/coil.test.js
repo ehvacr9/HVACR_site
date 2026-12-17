@@ -19,6 +19,11 @@ export async function run(){
     }
   }
   const base={...defaults,mode:"dew",fluid:"R134a"};
+  const custom=solve(cp,{...base,airHeat:"power",jC:.009,jM:0,airDrop:"power",fC:.04,fM:0,refDrop:"homogeneous",refHeat:"traviss"});
+  assert(custom.g.j===.009 && custom.g.f===.04,"自訂空氣因子");
+  const mid=custom.trace.records.find(m=>m.avg>.1 && m.avg<.95);
+  assert(mid.traviss>0 && mid.htc===mid.traviss,"Traviss 兩相光管");
+  assert(mid.mixRe>0 && mid.f===.316*mid.mixRe**(-.25),"均相直管摩擦");
   function check(s,steps){
     const r=solve(cp,s,steps);
     assert(Math.abs(r.energy-s.mass*(r.hin-r.h))<1e-5,"管內能量");
@@ -31,6 +36,10 @@ export async function run(){
     assert(Math.abs(r.segments.reduce((a,b)=>a+b.drop,0)-r.dp)<1e-6,"分段壓降");
     assert(Math.abs(r.segments.reduce((a,b)=>a+b.heat,0)-Math.abs(r.energy))<1e-5,"分段熱量");
     const {records,zoneStats}=r.trace;
+    assert(Math.abs(records.reduce((sum,m)=>sum+m.weight,0)-1)<1e-10,"實算長度權重守恆");
+    assert(records.every(m=>!m.boundary||m.part<=1/256),"邊界細分上限");
+    assert(records.every(m=>!m.wet||Math.abs(m.wetError)<1e-7),"濕面殘差");
+    assert(records.every((m,i)=>Math.abs(m.pIn-m.segment.drop-(records[i+1]?.pIn??r.pout))<1e-5),"逐段壓力連續");
     assert(records.length===r.trace.steps && records.every((m,i)=>m.segment===r.segments[i] && m.next===(records[i+1]?.h??r.h)),"逐段焓連續");
     assert(Math.abs(records.reduce((sum,m)=>sum+m.delta,0)-r.energy)<1e-8 && r.summary.qKW===Math.abs(r.energy)/1000,"推導與報告熱量同源");
     assert(Math.abs(zoneStats.reduce((sum,m)=>sum+m.ua,0)-r.ua)<1e-8,"相區熱導");
@@ -48,8 +57,15 @@ export async function run(){
     assert(Math.abs(colburn(kind,2,1280,8.33,8.5586,25.4,15.875,1.1545,.1143,1.55)-expected)<1e-11,kind+" j");
   }
   const ref=check(base);
+  for(const ncuts of [1,2,4,8,16]){
+    const {trace}=check({...base,ncuts});
+    assert(trace.steps===trace.baseSteps+trace.refinements && trace.baseSteps===16*ncuts && trace.cutLength===base.length/ncuts,"每管切段與長度");
+    assert(trace.records.every(m=>m.tube===Math.floor(m.start*16+1e-9)+1 && m.cut===Math.floor(m.start*trace.baseSteps+1e-9)%ncuts+1),"管段定位");
+    assert(trace.records.filter(m=>m.bendDrop>0).length===15 &&
+      trace.records.every(m=>!m.bendDrop||m.cut===ncuts),"切段不增加回彎");
+  }
   for(const styleFin of ["slit","wave","louver"]){
-    const sample=check({...base,styleFin,bendModel:"hermes"});
+    const sample=check({...base,styleFin});
     assert(sample.g.j>0 && sample.g.j!==ref.g.j,styleFin);
   }
   assert(check({...base,rifled:true}).hi>ref.hi,"內螺紋熱傳強化");
@@ -66,8 +82,8 @@ export async function run(){
     const finer=check(s,256);
     assert(Math.abs(finer.energy/r.energy-1)<.01 && Math.abs(finer.dp/r.dp-1)<.02,"網格收斂");
   }
-  const hot=check({...base,rh:0,bend:0});
-  assert(hot.cond===0 && hot.local===0 && hot.airOut>base.air,"乾加熱");
+  const hot=check({...base,rh:0});
+  assert(hot.cond===0 && hot.local>0 && hot.airOut>base.air,"乾加熱");
   const part=check({...base,sh:0,mass:.075});
   assert(part.quality>0 && part.quality<1,"飽和入口與部分冷凝");
   const pt=check({...base,mode:"pt",pressure:ref.pin/1000,temp:ref.tin});
@@ -84,7 +100,10 @@ export async function run(){
       assert(Math.abs(p.energy-r.energy)<.1,"混合冷媒入口模式");
     }
   }
-  for(const change of [{fluid:"R245fa"},{...evaporator,xin:1},{...evaporator,sat:-5},{paths:3},{rows:1.2},{id:10},{flow:0},{mass:NaN},{rh:101},
+  const r245=check({...base,fluid:"R245fa"});
+  assert(Math.abs(r245.local-6156.418)<1 && r245.dp<.15*r245.pin,"R245fa 四迴路 EVAP-COND 回彎壓降");
+  assert(r245.trace.records.filter(m=>m.bendDrop>0).length===15,"每路 16 支直管含 15 個回彎");
+  for(const change of [{ncuts:0},{ncuts:1.5},{ncuts:100},{ncuts:99,paths:1},{fluid:"R245fa",mass:.08},{...evaporator,xin:1},{...evaporator,sat:-5},{paths:3},{rows:1.2},{id:10},{flow:0},{mass:NaN},{rh:101},
       {fp:.1},{sat:31},{mode:"pt",temp:7},{fluid:"Water",mode:"pt"},{fluid:"unknown"},{fluid:"R744"},{fluid:"R407C",air:43},{air:Infinity},{paths:1,mass:1}]){
     let rejected=false;
     try{solve(cp,{...base,...change})}catch(e){rejected=e instanceof RangeError}

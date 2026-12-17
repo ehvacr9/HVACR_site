@@ -81,12 +81,3 @@ export function bendFactor(x,reV,rhoRatio,ratio){
   const q=min(.995,max(.01,x));
   return .0065*(reV*x)**.54*(1/q-1)**.21*rhoRatio**.34*ratio**(-.67);
 }
-
-// Hp7.for AIRPR lines 376–389. SI conversion kJ -> J and kW -> W.
-export function airFilm(celsius,w){
-  const tr=celsius*1.8+492;
-  const cp=(.2478786-.4204563e-4*tr+.5767857e-7*tr**2-.1493056e-10*tr**3+.444*w)/(1+w);
-  const mu=.0055029+8.7157e-5*tr-2.9464e-8*tr**2+6.25e-12*tr**3;
-  const k=-.0002853+3.268e-5*tr-8.253e-9*tr**2+1.239e-12*tr**3;
-  return {cp:cp*4186.8,mu:mu*4.133789e-4,k:k*1.730735};
-}
