@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=7";
+import {math} from "./coil-math.js?v=8";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -40,6 +40,15 @@ function table(head,rows,cell=value){
     <tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${cell(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 const filmUnit="W/(m²·K)";
+function flowLine(s){
+  const f=s.flowInput;
+  if(!f) return "";
+  const b={mass:f.mass,refDensity:f.rho,refVolume:f.volume};
+  const prefix=f.initial?"反求初值 · ":"";
+  return f.basis==="volume"?
+    line("mass",prefix+"冷媒質量流率","refDensity × refVolume / 3600",b,f.mass,"kg/s"):
+    line("refVolume",prefix+"冷媒體積流率","3600 × mass / refDensity",b,f.volume,"m³/h");
+}
 function overview(r,s){
   const {g,trace:t}=r, j=g.colburnTrace;
   const b={...s,...g,...t,...r,zDry:g.z,hinL:t.saturatedIn.liquid,hinV:t.saturatedIn.vapor,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho};
@@ -71,9 +80,9 @@ function overview(r,s){
     row("hin","入口比焓",s.mode==="evap"?"H(P=pin,Q=xin)":r.hin===t.saturatedIn.vapor?"hinV":"H(P=pin,T=tin + 273.15)",r.hin,"J/kg")+
     row("tout","出口溫度","T(P=pout,H=h) − 273.15",r.tout,"°C")+
     row("dry","乾空氣流率","flow / (3600 × vol)",r.dry,"kg/s")+
-    row("G","冷媒質量通量","4 × mass / (π × i² × paths)",r.G,"kg/(m²·s)")+
+    flowLine(s)+row("G","冷媒質量通量","4 × mass / (π × i² × paths)",r.G,"kg/(m²·s)")+
     row("speedIn","入口流速","G / rhoIn",r.speedIn,"m/s")+row("speedOut","出口流速","G / rhoOut",r.speedOut,"m/s")+
-    row("velocity","迎面風速","flow / (3600 × face)",g.velocity,"m/s"))+
+    (s.faceSpeed!=null?row("flow","空氣進口風量","3600 × velocity × face",s.flow,"m³/h"):row("velocity","盤管面速","flow / (3600 × face)",g.velocity,"m/s")))+
   block("03　空氣側熱傳與壓降",`熱傳 · ${escape(j.branch)}，壓降 · ${r.models[1]}。壓降非 NIST 基準輸出。`,
     table(["ρ kg/m³","μ Pa·s","k W/(m·K)","cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.rho,g.air.mu,g.air.k,g.air.cp,t.ca]])+
     row("flux","最大質量通量","(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
@@ -219,7 +228,7 @@ function balance(r,s){
 }
 
 export function renderNetworkProcess(root,r,s,overview){
-  root.innerHTML=overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
+  root.innerHTML=(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
     <div class="calc-tools"><label>實體管號<select id="physical-tube"></select></label>
     <label>管內段號<select id="physical-cut"></select></label></div></section><div class="calc-sections"></div>`;
   const tubes=root.querySelector("#physical-tube"),cuts=root.querySelector("#physical-cut"),detail=root.querySelector(".calc-sections");

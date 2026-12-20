@@ -2,7 +2,7 @@
 const symbols={
   waterL:"h_f,w",waterV:"h_g,w",waterHfg:"h_fg,w",
   turns:"N_b",height:"H_h",ac:"A_c,h",tout:"T_out",hinL:"h_f,in",hinV:"h_g,in",
-  speedIn:"u_in",speedOut:"u_out",velocity:"V_fr",flow:"V̇_a",vol:"v_a",mass:"ṁ_r",dry:"ṁ_da",
+  speedIn:"u_in",speedOut:"u_out",velocity:"V_fr",flow:"V̇_a",vol:"v_a",mass:"ṁ_r",refVolume:"V̇_r",refDensity:"ρ_r,in",dry:"ṁ_da",
   flux:"G_max",heatFlux:"q″",ratio:"r_eq",capacityRatio:"C_r",zDry:"z_f",zWet:"z_w",surfaceEfficiency:"η_o",
   dpAir:"ΔP_a",dx:"Δx",base:"h_LO",q:"x_b",X:"X_tt",pool:"h_SA",smooth:"h_s",factor:"E",
   boiling:"h_b",vap:"h_g",shah:"h_Shah",hlFilm:"h_f",contact:"h_c",conductance:"UA_ref",

@@ -5,8 +5,8 @@ import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
-    ["air","乾球溫度","°C",32,5,50], ["rh","相對濕度","%",55,0,100],
-    ["flow","實際風量","m³/h",3000,1,500000], ["atm","大氣絕壓","kPa",101.325,70,110]
+    ["air","進口乾球溫度","°C",32,5,50], ["rh","進口相對濕度","%",55,0,100],
+    ["flow","空氣進口風量","m³/h",3000,1,500000], ["atm","空氣進口壓力","kPa",101.325,70,110]
   ]],
   ["冷媒側", [
     ["mass","總質量流率","kg/s",0.04,0.0001,100],
@@ -43,13 +43,17 @@ function checked(value,key) {
   return value;
 }
 
+export function faceArea({length,pt,across}){
+  return (length/1000)*(pt/1000)*across;
+}
+
 // Hp7.for HYDDIA, FINEF2 and ridhx1.for DT. Uniform rows, AoCor=1.
 function bank(s,air) {
   const [d,i,t,p,a,b,l]=[s.od,s.id,s.th,s.fp,s.pt,s.pl,s.length].map(v=>v/1000);
   const n=s.rows, count=n*s.across, dc=d+2*t, diagonal=Math.hypot(b,a/2);
   requireValid(count%s.paths===0,"總管數必須能被迴路數整除，才能等長配管。");
   requireValid(i<d && dc<a && dc<diagonal && dc<2*b && t<p,"請檢查內外徑、段距、列距與鰭片淨間隙，管套不可重疊。");
-  const face=l*a*s.across, open=face*(1-t/p)*(a-dc)/a;
+  const face=faceArea(s), open=face*(1-t/p)*(a-dc)/a;
   const fins=2*l/p*count*(a*b-PI*d**2/4);
   const outer=fins+PI*d*count*l*(1-t/p), inner=PI*i*l*count;
   // HYDDIA scans five NTUB slots, including unused slots.
@@ -122,7 +126,7 @@ function solveCore(cp,s,steps,section) {
   requireValid((evap?["jung","gw"]:["shah","traviss"]).includes(s.refHeat??(evap?"jung":"shah")) &&
     ["msh","homogeneous"].includes(s.refDrop??"msh") && ["auto","power"].includes(s.airHeat??"auto") &&
     ["wang","power"].includes(s.airDrop??"wang"),"關聯式與工況不相容。");
-  requireValid(fluids.includes(s.fluid) && ["dew","pt","evap"].includes(s.mode),"請選擇有效工質與入口模式。");
+  requireValid(fluids.includes(s.fluid) && ["dew","pt","evap"].includes(s.mode),"請選擇有效的冷媒種類與入口模式。");
   for (const [,fields] of groups) for(const [key,name,, ,lo,hi,mode] of fields) {
     if (mode && mode!==s.mode && !(evap && key==="sat")) continue;
     requireValid(Number.isFinite(s[key]) && s[key]>=lo && s[key]<=hi &&
@@ -133,7 +137,7 @@ function solveCore(cp,s,steps,section) {
   const g=section?.g??bank(s,humidAirFilm(cp,s.air,s.atm*1000,w));
   const vol=g.air.vol,dry=section?.dry??s.flow/3600/vol,ca=g.air.ca,C=dry*ca;
   const prop=section?.prop??refrigerant(cp,s.fluid);
-  if(s.mode!=="pt") requireValid(s.sat+273.15<prop("Tcrit","",0,"",0),"露點須低於工質臨界溫度，請降低露點及進風溫度。");
+  if(s.mode!=="pt") requireValid(s.sat+273.15<prop("Tcrit","",0,"",0),"露點須低於冷媒臨界溫度，請降低露點及進風溫度。");
   const pin=section?section.p:s.mode!=="pt"?prop("P","T",s.sat+273.15,"Q",1):s.pressure*1000;
   let pressure=pin;
   const at=(out,k,v)=>prop(out,"P",pressure,k,v);
@@ -620,7 +624,7 @@ function solveNetworkCore(cp,s,links){
           m.segment.air=airT(hAir+m.heat/dry,w-m.moisture/dry);
       }
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass:dry*s.across,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      return {face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass:dry*s.across,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],phase,quality,bubbleOut,dewOut,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:bankAll.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p,margin:bubbleOut-end.tout};

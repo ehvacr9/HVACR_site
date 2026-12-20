@@ -70,12 +70,13 @@ export function networkViews(r,s){
     const t=states[row*s.across+slot],ratio=(t.airOut-lo)/(hi-lo||1);
     return `<span style="background:hsl(${195-168*ratio} 65% 88%)"><b>#${t.tubeId} · ${t.branch?"B"+t.branch:evap?"入":"尾"}</b>${n(t.airOut,2)} °C</span>`;
   }).join("")).join("");
-  const report=`<p>實際風量 ${n(s.flow)} m³/h · ${s.rows} 排 × ${s.across} 支 · 每管 ${s.length} mm · ${r.models.join(" ／ ")}</p>`+table("Output Summary · 實體接管"+(evap?"蒸發器":"冷凝器"),["項目","數值","項目","數值"],[
+  const report=`<p>空氣進口風量 ${n(s.flow)} m³/h · 盤管面速 ${n(r.velocity)} m/s · ${s.rows} 排 × ${s.across} 支 · 每管 ${s.length} mm · ${r.models.join(" ／ ")}</p>`+table("Output Summary · 實體接管"+(evap?"蒸發器":"冷凝器"),["項目","數值","項目","數值"],[
     [evap?"冷媒吸熱 kW":"冷媒放熱 kW",(sign*r.energy/1000).toFixed(3),evap?"空氣放熱 kW":"空氣吸熱 kW",(sign*r.airDuty/1000).toFixed(3)],
     ...(evap?[
       ["進風含濕量 g/kg乾空氣",n(r.w*1000),"出風含濕量 g/kg乾空氣",n(r.wo*1000)],
       ["凝結水 kg/h",n(r.cond*3600),"水量殘差 kg/s",r.waterError.toExponential(2)]
     ]:[]),
+    ...(s.flowInput?[[s.flowInput.initial?"初始進口密度 kg/m³":"進口密度 kg/m³",n(s.flowInput.rho,6),s.flowInput.initial?"初始體積流率 m³/h":"冷媒體積流率 m³/h",n(s.flowInput.volume,6)]]:[]),
     ["進風 RH %",n(s.rh),"出風 RH %",n(r.rhOut)],
     ["進風焓 kJ/kg 乾空氣",n(r.inH/1000),"出風焓 kJ/kg 乾空氣",n(r.outletH/1000)],
     ["進風 °C",n(s.air),"混合出風 °C",n(r.airOut)],
@@ -126,7 +127,7 @@ export function networkViews(r,s){
     table("分流收斂歷程 · 支路依"+order+"管號排序",["輪次","更新方式","各支路質量分率 %","各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
       [t.pass,t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
         n(t.error,5),t.delta==null?"—":n(100*t.delta,6),n(t.drift,7),t.moistDrift.toExponential(2),t.waterError.toExponential(2),n(t.pOut/1000)]))+
-    (r.distribution?`<p>有效高度 ${n(r.distribution.H)} mm · 風速沿高度線性內插。依實際風量正規化，空氣壓降另以全迎風面平均風速估算。</p>`+
+    (r.distribution?`<p>有效高度 ${n(r.distribution.H)} mm · 風速沿高度線性內插。依空氣進口風量正規化，空氣壓降另以全迎風面平均風速估算。</p>`+
       table("DISTR4 · 逐管風量分配",["管號","下界 mm","上界 mm","乾空氣分率 %","局部／平均風速","Re","氣側 h W/(m²·K)"],
         r.distribution.cells.map((c,i)=>[i+1,n(c.lo),n(c.hi),n(c.amr*100,4),n(c.ratio),n(states[i].detail.g.re,1),n(states[i].detail.g.ha)])):"")+
     table("逐管熱傳 · 最後一輪",["管號","排／段位","流路","下游管","乾空氣 kg/s","進風 °C","出風 °C","換熱 W","UA W/K","管內 h W/(m²·K)"],states.map(t=>

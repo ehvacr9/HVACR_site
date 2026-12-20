@@ -1,5 +1,5 @@
 import {refrigerant} from "./coil-properties.js?v=3";
-import {solveNetwork} from "./coil-model.js?v=23";
+import {solveNetwork} from "./coil-model.js?v=25";
 
 // Fixed inlet pressure. RUNEV3 also controls outlet pressure in the original.
 export function solveTarget(cp,s,progress=()=>{}){

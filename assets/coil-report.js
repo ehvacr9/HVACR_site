@@ -130,7 +130,7 @@ export function reportHTML(r,s){
     row("乾空氣質量流率","kg/s",r.dry,r.dry),
     row("濕空氣質量流率","kg/s",r.dry*(1+r.w),r.dry*(1+r.wo)),
     row("體積流量","m³/h",s.flow,r.dry*r.volOut*3600),
-    row("迎面風速","m/s",g.velocity,r.dry*r.volOut/g.face),
+    row("盤管面速","m/s",g.velocity,r.dry*r.volOut/g.face),
     ...(evap?[row("凝結水量","kg/h",r.cond*3600)]:[]),
     row("空氣側壓降（"+r.models[1]+"）","Pa",g.dpAir),row("雷諾數 Re","—",fmt(g.re,0)),
     row("氣側熱傳係數","W/(m²·K)",g.ha),row("平均表面溫度","°C",r.film)
@@ -142,6 +142,7 @@ export function reportHTML(r,s){
     row("飽和露點溫度","°C",r.ts,r.dewOut),row("飽和泡點溫度","°C",r.bubble,r.bubbleOut),
     row("溫度滑移","K",r.glide,r.dewOut-r.bubbleOut),
     row("比焓（"+r.basis+"）","kJ/kg",r.hin/1000,r.h/1000),
+    ...(s.flowInput?[row("冷媒體積流率","m³/h",fmt(s.flowInput.volume,6)),row("進口密度","kg/m³",fmt(s.flowInput.rho,6))]:[]),
     row("總質量流率","kg/s",fmt(s.mass,5),fmt(s.mass,5)),row("管內流速 · 均相","m/s",r.speedIn,r.speedOut),
     row("質量通量","kg/(m²·s)",r.G),row("管內平均熱傳係數","W/(m²·K)",r.hi),
     row("直管摩擦壓降","kPa",fmt(r.friction/1000,6)),...(evap?[row("加速壓降","kPa",fmt(r.acceleration/1000,6))]:[]),row("回彎壓降","kPa",fmt(r.local/1000,6)),row("冷媒側總壓降","kPa",fmt(r.dp/1000,6))
