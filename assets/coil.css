@@ -405,3 +405,11 @@ body:has(#param-help[open]) {overflow:hidden}
 #coil .tube-layout {display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;font-size:12px;line-height:1.25}
 #coil .tube-layout label {display:flex;align-items:center;gap:5px;min-height:36px;cursor:pointer}
 #coil .tube-layout input[type=radio] {appearance:auto;accent-color:var(--green);width:15px;height:15px;min-height:0;margin:0;padding:0;cursor:pointer;flex:none}
+
+body:has(#cp-loading[open]) {overflow:hidden}
+#cp-loading {position:fixed;inset:0;margin:auto;border:0;border-radius:12px;padding:22px 32px;background:#fffffff5;color:#185a4a;box-shadow:0 12px 44px #102a3433;cursor:wait}
+#cp-loading::backdrop {background:rgba(16,42,52,.4);cursor:wait;touch-action:none}
+#cp-loading span {display:flex;gap:14px;align-items:center;font-size:16px;font-weight:600;letter-spacing:.06em}
+#cp-loading span::before {content:"";width:22px;height:22px;border:3px solid #cee3dd;border-top-color:currentColor;border-radius:50%;animation:cp-spin .8s linear infinite}
+@keyframes cp-spin {to {transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#cp-loading span::before {animation:none}}

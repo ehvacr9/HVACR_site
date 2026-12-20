@@ -10,6 +10,17 @@ import {reportHTML} from "./coil-report.js?v=13";
 const $=id=>document.getElementById(id);
 const form=$("coil"), status=$("status"), results=$("results");
 let worker,evap;
+const loading=$("cp-loading");
+loading.oncancel=e=>e.preventDefault();
+let loadTimer;
+function lockLoading(expire){
+  if(!loading.open) loading.showModal();
+  loadTimer=setTimeout(expire,90000);
+}
+function unlockLoading(){
+  clearTimeout(loadTimer);
+  if(loading.open) loading.close();
+}
 const snapshots=new Map();
 const views=document.querySelectorAll(".views button");
 for(const button of views){
@@ -101,6 +112,7 @@ const updateGuide=connectGuide(evapDefaults);
 const panels=[...form.querySelectorAll(".parameter-card"),$("network-panel"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","接管與分流","關聯式模型","求解設定"];
 const tree=$("coil-tree");
+const stages=[["尺寸規格",0,3],["操作條件",3,5],["計算設定",5,8]];
 function selectPanel(index){
   updateGuide.select(index);
   panels.forEach((panel,i)=>{
@@ -108,7 +120,7 @@ function selectPanel(index){
     $("node-"+i).setAttribute("aria-pressed",i===index);
   });
 }
-for(const [name,start,end] of [["尺寸規格",0,3],["操作條件",3,5],["計算設定",5,8]]){
+for(const [name,start,end] of stages){
   const group=document.createElement("div");
   group.innerHTML="<strong>"+name+"</strong>";
   for(let i=start;i<end;i++){
@@ -319,7 +331,7 @@ function invalidate(){
   }
   updateModels();
   $("stop-run").hidden=true;
-  if($("go").disabled){worker?.terminate();worker=null;$("go").disabled=false}
+  if($("go").disabled){unlockLoading();worker?.terminate();worker=null;$("go").disabled=false}
   syncFlow();
   updateGuide();
   status.dataset.kind="";
@@ -454,7 +466,9 @@ form.onsubmit=e=>{
   status.dataset.kind="loading";
   $("print").hidden=true;
   $("process").textContent=results.textContent=status.textContent="正在求解物性與分段熱平衡…";
-  function finish({result,error,progress}){
+  function finish({result,error,progress,ready}){
+    unlockLoading();
+    if(ready) return;
     if(progress){
       status.textContent=progress.outer?`流量第 ${progress.outer} 輪 · 壓力第 ${progress.inner} 輪 · 試算 ${progress.i} 次 · ${progress.mass.toFixed(6)} kg/s`:`反求第 ${progress.i} 輪 · 冷媒流率 ${progress.mass.toFixed(6)} kg/s`;
       return;
@@ -477,7 +491,14 @@ form.onsubmit=e=>{
     }
   }
   try{
-    worker??=new Worker(new URL("./coil-worker.js?v=24",import.meta.url),{type:"module"});
+    if(!worker){
+      worker=new Worker(new URL("./coil-worker.js?v=25",import.meta.url),{type:"module"});
+      lockLoading(()=>{
+        worker.terminate();
+        worker=null;
+        finish({error:"CoolProp 載入逾時，請重新計算。"});
+      });
+    }
     worker.onmessage=e=>finish(e.data);
     worker.onerror=()=>{worker.terminate();worker=null;finish({error:"無法載入計算模組，請透過 HTTP 或 HTTPS 開啟頁面。"})};
     worker.postMessage(s);
@@ -489,12 +510,14 @@ form.inert=true;
 form.setAttribute("aria-busy","true");
 status.textContent="載入 CoolProp 物性模組…";
 try{
-  cp=await init();
+  const timeout=new Promise((_,reject)=>lockLoading(()=>reject(new Error("CoolProp timeout"))));
+  cp=await Promise.race([init(),timeout]);
   invalidate();
 }catch{
   status.textContent="CoolProp 載入失敗，請重新整理頁面。";
   status.dataset.kind="error";
 }finally{
+  unlockLoading();
   form.inert=false;
   form.removeAttribute("aria-busy");
 }
