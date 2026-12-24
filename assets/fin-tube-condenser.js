@@ -15,7 +15,7 @@ loading.oncancel=e=>e.preventDefault();
 let loadTimer;
 function lockLoading(expire){
   if(!loading.open) loading.showModal();
-  loadTimer=setTimeout(expire,90000);
+  if(expire) loadTimer=setTimeout(expire,90000);
 }
 function unlockLoading(){
   clearTimeout(loadTimer);
@@ -463,16 +463,20 @@ form.onsubmit=e=>{
   }
   $("go").disabled=true;
   $("stop-run").hidden=s.target==null;
+  $("busy-message").textContent="計算中...";
+  $("busy-progress").textContent="";
+  lockLoading();
   status.dataset.kind="loading";
   $("print").hidden=true;
   $("process").textContent=results.textContent=status.textContent="正在求解物性與分段熱平衡…";
   function finish({result,error,progress,ready}){
-    unlockLoading();
-    if(ready) return;
+    if(ready){clearTimeout(loadTimer);return}
     if(progress){
       status.textContent=progress.outer?`流量第 ${progress.outer} 輪 · 壓力第 ${progress.inner} 輪 · 試算 ${progress.i} 次 · ${progress.mass.toFixed(6)} kg/s`:`反求第 ${progress.i} 輪 · 冷媒流率 ${progress.mass.toFixed(6)} kg/s`;
+      $("busy-progress").textContent=status.textContent;
       return;
     }
+    unlockLoading();
     $("stop-run").hidden=true;
     $("go").disabled=false;
     if(error) invalidate();
