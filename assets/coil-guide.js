@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=27";
+import {fluidLabel,groups} from "./coil-model.js?v=28";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -152,9 +152,9 @@ const extra={
   ke:["出口擴張損失","Kays–London 出口附加損失係數。","Ke"],
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
-  routes:["管號序列","依流向填寫，每支管恰好出現一次。"],
+  routes:["管號序列","留空時於求解階段優化接管。手動輸入依冷媒流向，每支管恰好出現一次。"],
   airProfile:["進風分布","首行為框高及首管中心邊距，後續各行為位置與速度。","y, V","mm, m/s"],
-  airHeat:["空氣側熱傳","依鰭片選用 EVAP-COND 的 Colburn j 或自訂冪律。","j"],
+  airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
   airDrop:["空氣側壓降","各片型採不同乾面摩擦因子，代入 Kays–London 壓降式。","f"],
   refHeat:["冷媒側熱傳","選擇兩相區熱傳關聯式。","hᵣ"],
   refDrop:["冷媒側壓降","選擇兩相直管摩擦模型。","ΔPᵣ"],
@@ -170,9 +170,8 @@ const relations=[
   "s = Fₚ − δf",
   "Afr = L × H　　Vfr = (V̇ₐ / 3600) / Afr",
   "ṁᵣ = ρᵢₙ × V̇ᵣ / 3600 = Σ ṁᵣ,c",
-  "Σ ṁᵣ,c = ṁᵣ　　ΔP₁ ≈ ΔP₂ ≈ …",
   "j = Cⱼ Reᵐ　　f = Cf Reᵐ　（自訂模式）",
-  "ΔL = L / Nseg"
+  "ΔL = L / Nseg　　Σ ṁᵣ,c = ṁᵣ　　ΔP₁ ≈ ΔP₂ ≈ …"
 ];
 
 function fillTable(panel,index,defaults){
@@ -275,8 +274,9 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
   const svg=$("detail"),caption=$("definition");
   let selected=0,focus,hover;
   function refresh(){
-    const index=[2,3,4,0,1,5,6,7][selected];
     const key=hover||focus;
+    const routing=selected===6&&["estimate","routes","dpLimit","airProfile"].includes(key);
+    const index=routing?5:[2,3,4,0,1,6,7][selected];
     const title=titles[index];
     $("detail-title").textContent=title;
     svg.setAttribute("aria-label",title);
@@ -290,9 +290,9 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
     const info=key==="faceSpeed"?["盤管面速",extra.faceSpeed[1]]:key==="sat" && !$("estimate").checked && $("control").value==="outlet"?
       ["出口露點","指定出口飽和蒸氣露點，入口壓力由逐管壓降反求。"]:
       key==="paths" && !$("estimate").checked?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:definitions[key];
-    caption.textContent=info?info.join("　"):selected===5?$("route-info").textContent && !$("estimate").checked?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
-      selected===6?"上列為空氣側，下列為冷媒側。實際代入值見計算過程。":
-      selected===7?$("grid-info").textContent:"聚焦參數以查看尺寸與工況定義。";
+    caption.textContent=info?info.join("　"):index===5?$("route-info").textContent && !$("estimate").checked?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
+      index===6?"上列為空氣側，下列為冷媒側。實際代入值見計算過程。":
+      index===7?$("grid-info").textContent:"聚焦參數以查看尺寸與工況定義。";
   }
   const dialog=$("param-help"),body=$("param-rows");
   $("show-definitions").onclick=()=>{
@@ -541,7 +541,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
         `<path d="M${manifold} ${185-runHeight/2}v${runHeight}" style="stroke:white;stroke-width:26"/>`+
         pipe(`M69 ${185-runHeight/2}v${runHeight}M${manifold} ${185-runHeight/2}v${runHeight}`,19)+
         (turn?pipe(`M132 ${185+runHeight/2}V266H62`,11)+arrow("M116 278H68"):arrow("M357 183H410"))+
-        (turn?label(263,269,"180° 回彎 · EVAP-COND")+arrow(`M374 262H395V${bendY}H345`):
+        (turn?label(263,269,"180° 回彎壓降")+arrow(`M374 262H395V${bendY}H345`):
           label(215,266,"單支直管，無回彎"))+
         mark("pressure",label(117,304,inlet))+
         mark("temp",label(325,304,second))+

@@ -8,13 +8,16 @@ const cp=await init(),base={...defaults,mode:"dew",fluid:"R134a"};
 const close=(x,y,eps=1e-9)=>assert.ok(Math.abs(x-y)<eps,`${x} versus ${y}`);
 const seen=new Set();
 for(const [styleFin,branch,dp] of [
-  ["plain","PLAIN1",50.74417044],["wave","WAVY1",82.11620399],
-  ["slit","SLIT2",111.38142545],["louver","FLOUV1",95.65427121]
+  ["plain","平片",50.74417044],["wave","波浪片",82.11620399],
+  ["slit","切縫片",111.38142545],["louver","開窗片",95.65427121]
 ]){
   const s={...base,styleFin};
   const r=solve(cp,s),g=r.g,p=r.pressureAir;
   assert.ok(g.colburnTrace.branch.startsWith(branch));
   assert.ok(p.sources.heat.includes(branch));
+  assert.equal(r.models[0],p.sources.heat);
+  assert.ok(p.sources.heat.includes("Wang") && p.sources.loss.includes(styleFin==="slit"?"Kim":"Wang"));
+  assert.ok(!r.models.join().includes("EVAP-COND"));
   seen.add(p.f);
   close(g.dpAir,dp,1e-6);
   close(g.dpAir,p.qAir*((1+p.sigmaAir**2)*(p.vo/p.vi-1)+g.f*g.outer/p.minArea*p.vm/p.vi));

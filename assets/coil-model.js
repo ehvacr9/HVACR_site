@@ -1,8 +1,9 @@
-import {airPressure} from "./coil-air.js?v=1";
+import {modelNames} from "./coil-sources.js?v=1";
+import {airPressure} from "./coil-air.js?v=2";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=3";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=4";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
@@ -197,7 +198,7 @@ function solveCore(cp,s,steps,section) {
   const sigma=evap?at("I","Q",0):0;
   const db=evap ? .0146*35*sqrt(2*sigma/(9.81*(liquid.rho-vapor.rho))):0;
   if(turns>0) warnings.add("回彎中心距假定為段距。");
-  if(s.refHeat==="gw") warnings.add("Gungor–Winterton 採高 Fr 形式及本站高乾度插值，非 NIST 基準。");
+  if(s.refHeat==="gw") warnings.add("Gungor–Winterton 採高 Fr 形式及本站高乾度插值。");
   if(s.refDrop==="homogeneous") warnings.add("均相直管摩擦假設無滑移，Blasius 採紊流近似。");
   if(evap && ["R410A","R407C","R404A","R507A"].includes(s.fluid)) warnings.add("混合物蒸發以純流體式近似，未使用 HTEVBI 組成修正。");
   const glide=ts-bubble;
@@ -470,9 +471,7 @@ function solveCore(cp,s,steps,section) {
   const pressureAir=airPressure(cp,s,g,airOut,wo);
   Object.assign(g,{f:pressureAir.f,dpAir:pressureAir.dpAir});
   if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
-  const models=[g.colburnTrace.branch,pressureAir.sources.loss+" · Kays–London",
-    evap?(s.refHeat==="gw"?"Gungor–Winterton":"Jung–Didion"):(s.refHeat==="traviss"?"Traviss":"Shah"),
-    s.refDrop==="homogeneous"?"均相 McAdams / Blasius":"Müller-Steinhagen & Heck"];
+  const models=modelNames(s,pressureAir);
   return {models,pressureAir,trace,summary,basis:prop.basis,g,margin,shr,ts,bubble,glide,pin,pout,tin,tout,hin,h,hAir,ho,vol,dry,airOut,rhOut,quality,phase,energy,ua,hi,dp,friction,local,acceleration,
     fractions,segments,bubbleOut,dewOut,speedIn,speedOut,airDuty,refDuty,residual,volOut,curves,
     film,cond,wo,w,G,zones,profile,warnings:[...warnings]};
@@ -653,8 +652,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
       const pressureAir=airPressure(cp,s,bankAll,airOut,wo);
       if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
-      const models=[bankAll.colburnTrace.branch,pressureAir.sources.loss+" · Kays–London",
-        evap?(s.refHeat==="gw"?"Gungor–Winterton":"Jung–Didion"):s.refHeat==="traviss"?"Traviss":"Shah",s.refDrop==="homogeneous"?"均相":"Müller-Steinhagen & Heck"];
+      const models=modelNames(s,pressureAir);
       if(pin-end.p>pin*.03) warnings.add("管內壓降超過入口壓力 3%，建議增加基礎分段並比較結果。");
       // Parallel paths contribute in proportion to their mass fractions.
       // Common tubes carry the total flow and are counted once.

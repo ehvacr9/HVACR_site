@@ -1,4 +1,4 @@
-import {connectRouteEditor} from "./coil-route-editor.js?v=1";
+import {connectRouteEditor} from "./coil-route-editor.js?v=2";
 
 // IDs increase down each depth row. Branch IDs and flow order are from
 // parseRoutes, including the evaporator's outlet-based branch numbering.
@@ -117,53 +117,11 @@ function bankSvg(s,layout,shift,editing){
     ${columns.join("")}${junctions.join("")}${links.join("")}${ports.join("")}${tubes.join("")}</svg>`;
 }
 
-// The preview runs the same job as the report. An edited job must never
-// inherit shares from an older set of boundary conditions or routing.
-export function connectCircuits(root,routes,prepareInlet,createWorker){
+// Editing is geometric only. Percentages belong to a completed report.
+export function connectCircuits(root,routes){
   const find=selector=>root.querySelector(selector);
   const editor=connectRouteEditor(root,routes,paint,color);
-  let job,timer,preview,locked=0,active=0;
-  function stop(){
-    clearTimeout(timer);
-    preview?.terminate();
-    preview=null;
-  }
-  function publish(shares,source){
-    stop();
-    job.shares=shares;
-    job.source=source;
-    if(root.hidden||!job.layout||editor.editing) return;
-    find(".circuit-status").textContent=source;
-    for(const [index,ratio] of shares.entries()){
-      const button=find(`[data-branch="${index+1}"]`);
-      button.querySelector(".share-value").textContent=Number((100*ratio).toFixed(2))+"%";
-      button.style.setProperty("--share",ratio*100+"%");
-    }
-  }
-  function calculate(){
-    const fail=message=>{
-      stop();
-      find(".circuit-status").textContent="分流比未取得";
-      const warning=find(".circuit-warning");
-      warning.textContent=message;
-      warning.hidden=false;
-    };
-    try{
-      const data={...job.s,preview:true};
-      prepareInlet(data);
-      const worker=createWorker();
-      preview=worker;
-      timer=setTimeout(()=>fail("載入分流求解器逾時，請重新整理頁面。"),90000);
-      worker.onmessage=({data})=>{
-        if(preview!==worker) return;
-        if(data.ready){clearTimeout(timer);return}
-        if(data.error) fail(data.error);
-        else if(data.shares) publish(data.shares,"分流已求解");
-      };
-      worker.onerror=()=>{if(preview===worker) fail("無法載入分流求解器，請重新整理頁面。")};
-      worker.postMessage(data);
-    }catch(e){fail(e instanceof RangeError?e.message:"請確認冷媒進口條件及物性模組。")}
-  }
+  let job,locked=0,active=0;
   function highlight(i){
     if(!job?.layout || editor.editing || active===i) return;
     active=i;
@@ -199,9 +157,8 @@ export function connectCircuits(root,routes,prepareInlet,createWorker){
   });
 
   function paint(){
-    stop();
     if(root.hidden||!job) return;
-    const {s,layout,shift,issue,shares,source}=job,evap=s.mode==="evap";
+    const {s,layout,shift,issue,shares}=job,evap=s.mode==="evap";
     const editing=editor.editing,view=editing?job.draft:layout;
     const scroll=find(".circuit-scroll"),focus=document.activeElement;
     const offset=scroll?[scroll.scrollLeft,scroll.scrollTop]:null;
@@ -250,10 +207,11 @@ export function connectCircuits(root,routes,prepareInlet,createWorker){
     find(".circuit-paths").innerHTML=`${evap?common:""}<div class="circuit-thead"><b>支路</b><span>${evap?"分流 → 出口":"入口 → 匯流"}</span><span>分流比</span></div>
       <div class="circuit-branches">${branches}</div>${evap?"":common}
       <div class="circuit-sequence" hidden></div><small>點選支路或管號可鎖定流向，再點一次可解除。</small>`;
-    if(shares) publish(shares,source);
-    else if(!issue){
-      find(".circuit-status").textContent="分流求解中…";
-      timer=setTimeout(calculate,450);
+    find(".circuit-status").textContent=shares?"報告分流":"求解後顯示分流比";
+    if(shares) for(const [index,ratio] of shares.entries()){
+      const button=find(`[data-branch="${index+1}"]`);
+      button.querySelector(".share-value").textContent=Number((100*ratio).toFixed(2))+"%";
+      button.style.setProperty("--share",ratio*100+"%");
     }
   }
   return {
@@ -267,6 +225,10 @@ export function connectCircuits(root,routes,prepareInlet,createWorker){
       editor.sync(state);
       paint();
     },
-    publish
+    publish(shares){
+      job.shares=shares;
+      editor.finish();
+      paint();
+    }
   };
 }

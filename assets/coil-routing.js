@@ -1,7 +1,7 @@
-import {parseRoutes} from "./coil-network.js?v=16";
-import {solveNetworkTrial} from "./coil-model.js?v=27";
+import {parseRoutes} from "./coil-network.js?v=17";
+import {solveNetworkTrial} from "./coil-model.js?v=28";
 import {withCoilStates} from "./coil-properties.js?v=4";
-import {solveTarget} from "./coil-target.js?v=11";
+import {solveTarget} from "./coil-target.js?v=12";
 
 // Small deterministic search, not NIST's evolutionary ISHED optimizer.
 // Numbering follows the air stream, slots from top to bottom. Cut a continuous
@@ -78,7 +78,7 @@ function search(cp,s,existing,progress){
       // Lexicographic score. Retain the user's layout on an exact tie.
       if(!best || (complete!==best.complete?complete:
         trial.q!==best.q?trial.q>best.q:trial.dp<best.dp))
-        best={...trial,text:c.text};
+        best={...trial,text:c.text,links:c.links};
     }catch(e){
       if(!(e instanceof RangeError)) throw e;
       trials.push({name:c.name,error:e.message});

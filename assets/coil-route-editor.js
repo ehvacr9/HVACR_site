@@ -114,7 +114,7 @@ export function connectRouteEditor(root,field,redraw,color){
       `<button type="button" data-line="${i}" aria-pressed="${index===i}" style="--route:${color(branch(i))}">
         <b>${label(i)}</b><span>${ids.length} 支</span><span>${ids.join(" → ")||"尚未接管"}</span>
       </button>`).join("")}</div>
-      <small>點選上方任一流路即可接續。行序與左欄相同，完成後依${job.s.mode==="evap"?"出口":"入口"}管號排列支路並求解分流比。</small>`;
+      <small>點選上方任一流路即可接續。行序與左欄相同，求解時依${job.s.mode==="evap"?"出口":"入口"}管號排列支路並計算分流比。</small>`;
     const list=find(".route-list"),selected=list.children[index];
     list.scrollTop=Math.max(0,selected.offsetTop-list.clientHeight/2);
     selected.lastElementChild.scrollTop=selected.lastElementChild.scrollHeight;
@@ -148,5 +148,5 @@ export function connectRouteEditor(root,field,redraw,color){
       }
     }
   }
-  return {sync,toolbar,drawList,click,keydown,get editing(){return editing}};
+  return {sync,toolbar,drawList,click,keydown,finish(){editing=false},get editing(){return editing}};
 }

@@ -1,17 +1,17 @@
-// j metadata follows Hp7.for AIRHT5 and the reference comments in
-// Airhtc.for (EVAP-COND). The dry friction correlations are independent.
-// See docs/coil-air-and-routing.md for conventions and bibliographic details.
+import {studies} from "./coil-sources.js?v=1";
+
+// Dry surface heat transfer and friction are selected independently.
 export const fins={
-  plain:{name:"平片",j:"PLAIN1",year:2000,geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"Wang 等 (2000)",terms:"Pt/Pl、Fp/Dc、排數"},
-  wave:{name:"波浪片",j:"WAVY1",year:1999,geometry:"波高 PD 1.08 mm、半波投影長 XF 4.58 mm",f:"Wang 等 (1997)",terms:"外表面積與裸管面積比、排數"},
-  slit:{name:"切縫片",j:"SLIT2",year:2001,geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。排數 > 2 且 Re ≤ 700 採低速式",f:"Kim & Jacobi (2000)",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
-  louver:{name:"開窗片",j:"FLOUV1",year:1999,geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。分界 Re = 1000",f:"Wang 等 (1999)",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
+  plain:{name:"平片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
+  wave:{name:"波浪片",j:"waveJ",geometry:"波高 PD 1.08 mm、半波投影長 XF 4.58 mm",f:"waveF",terms:"外表面積與裸管面積比、排數"},
+  slit:{name:"切縫片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。排數 > 2 且 Re ≤ 700 採低速式",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
+  louver:{name:"開窗片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。分界 Re = 1000",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
 };
 export function airSources(s){
   const fin=fins[s.styleFin??"plain"];
   if(!fin) throw new RangeError("不支援此鰭片形狀。");
-  const heat=s.airHeat==="power"?"自訂 j 冪律":"EVAP-COND AIRHT5 / "+fin.j+" · Wang 等 ("+fin.year+")";
-  const loss=s.airDrop==="power"?"自訂 f 冪律":fin.f+" · "+fin.name;
+  const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name;
+  const loss=s.airDrop==="power"?"自訂 f 冪律":fin.name+" · "+studies[fin.f].name;
   return {fin,heat,loss};
 }
 

@@ -38,6 +38,7 @@ for(const sample of [cond12,evap6]){
   assert.equal(JSON.stringify(s),before);
   assert.ok(trials.filter(t=>!t.error&&t.complete===best.complete).every(t=>t.q<=best.q));
   const parsed=parseRoutes(best.text,s);
+  assert.deepEqual(best.links,parsed.links);
   const verify=solveNetwork(cp,s,parsed.links);
   assert.deepEqual(parsed.paths,verify.branches);
   assert.deepEqual(parsed.tail,verify.tail);

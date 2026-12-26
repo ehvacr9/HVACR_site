@@ -53,7 +53,7 @@ function overview(r,s){
   const {g,trace:t}=r;
   const b={...s,...g,...t,...r,zDry:g.z,hinL:t.saturatedIn.liquid,hinV:t.saturatedIn.vapor,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho};
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
-  return block("01　管排幾何與有效面積","錯列管束幾何 · EVAP-COND · ridhx1.for / Hp7.for · HYDDIA / Airhtc.for",
+  return block("01　管排幾何與有效面積","錯列管束 · 依管徑、管距、鰭片投影面積及迎風淨截面計算。",
     `<div class="calc-legend">${[["rows","管排數"],["across","每排管數"],["paths","迴路數"],["d","管外徑"],["i","管內徑"],["a","段距"],["b","列距"],["p","鰭片節距"],["t","鰭片厚度"],["l","單管有效長"]].map(([key,name])=>`<span>${math(key)} ${name}</span>`).join("")}<small>長度單位 m</small></div>`+
     row("count","總管數","rows × across",g.count,"支")+
     row("tubes","每迴路串聯管數","count / paths",t.tubes,"支")+
@@ -68,7 +68,7 @@ function overview(r,s){
     row("height","水力計算高度",g.n===5?"(across + 0.25) × a":"(across − 0.25) × a",g.height,"m")+
     row("ac","水力截面","l × (1 − t/p) × (height − across × d)",g.ac,"m²")+
     row("dh","水力直徑","(4 × ac × n × b) / (outer + 2 × l/p × n × b × (height − across × a))",g.dh,"m"))+
-  block("02　進出口狀態與物性基準","CoolProp · HAPropsSI / PropsSI · coil-properties.js · EVAP-COND SETUP",
+  block("02　進出口狀態與物性基準","CoolProp · HAPropsSI / PropsSI · 濕空氣與冷媒入口基準",
     `<p>${escape(s.fluid)} · ${r.basis}。冷媒焓以 J/kg 表示，空氣焓以 J/kg 乾空氣表示。壓力為絕壓。</p>`+
     table(["位置","溫度 °C","壓力 Pa","比焓 J/kg","密度 kg/m³","速度 m/s"],[
       ["冷媒入口",r.tin,r.pin,r.hin,t.rhoIn,r.speedIn],["冷媒出口",r.tout,r.pout,r.h,t.rhoOut,r.speedOut]])+
@@ -98,13 +98,13 @@ function airBlock(r,s){
   const b={...s,...g,...loss,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho,zDry:g.z};
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
   return block((r.bankAll?"全盤管進風基準 · ":"03　")+"空氣側熱傳與壓降",
-    escape(loss.sources.heat)+"。摩擦因子採 "+escape(loss.sources.loss)+"，代入 Kays & London。AHRI 410 §6.2.4.6 另需乾濕面試驗資料。",
+    escape(loss.sources.heat)+"。摩擦因子採 "+escape(loss.sources.loss)+"，代入 Kays & London (1984) 式 (2-26a)。AHRI 410 §6.2.4.6 另需乾濕面試驗資料。",
     "<p>"+escape(loss.sources.fin.name+" · "+loss.sources.heat+"。"+(s.airHeat==="power"?"":loss.sources.fin.geometry+"。"))+
     (r.bankAll?"此處為全盤管入口基準，各管熱傳以局部膜物性計算。":"")+"</p>"+
     table(["ρ kg/m³","μ Pa·s","k W/(m·K)","cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.rho,g.air.mu,g.air.k,g.air.cp,g.air.ca]])+
     row("flux","迎風淨截面質量通量","(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
     row("re","雷諾數","flux × dc / mu",g.re)+row("pr","普朗特數","cp × mu / k",g.pr)+
-    `<p>${escape(j.branch)}　雷諾數適用範圍 300 至 8000。下表列出本次使用的底數與指數。</p>`+
+    `<p>${escape(j.branch)}　本站雷諾數限制 300 至 8000。下表列出本次使用的底數與指數。</p>`+
     factorLine("j","熱傳因子",j,g.j)+
     row("ha","氣膜係數","j × flux × cp / pr^0.66667",g.ha,filmUnit)+
     row("diagonal","對角管距","√(b² + (a/2)²)",g.diagonal,"m")+
@@ -182,7 +182,7 @@ function segment(r,s,m){
     }
   }
   const mode=m.wet?"濕面 · 表面低於露點":m.dewError<0?"乾面 · 露點端檢核":"乾面 · 表面不低於露點";
-  return block("04A　冷媒熱傳 · "+phase,`CoolProp · ${m.state?"單相 SPHTC":r.models[2]}。${sampling}${r.trace.networkCondenser?"每個基礎段入口":"每支管入口"}或累計壓力變化超過 0.2% 時更新物性。`,
+  return block("04A　冷媒熱傳 · "+phase,`CoolProp · ${m.state?"單相管流":r.models[2]}。${sampling}${r.trace.networkCondenser?"每個基礎段入口":"每支管入口"}或累計壓力變化超過 0.2% 時更新物性。`,
     table(["實算段","基礎段","段長 mm","長度權重","段入口 Pa","邊界"],[[m.index,m.cut,m.length,m.weight,m.pIn,m.boundary||"—"]])+
     row("weight","實算段長度權重","part / baseSteps",m.weight)+
     table(["管段","物性參考壓力 Pa","段入口 °C","段入口焓 J/kg","飽和液焓 J/kg","飽和氣焓 J/kg","預估熱通量 W/m²"],
@@ -218,7 +218,7 @@ function segment(r,s,m){
       row("eff","有效度",!m.state?"1 − exp(−ntu)":m.airMin?"[1 − exp(−capacityRatio × (1 − exp(−ntu)))]/capacityRatio":"1 − exp((exp(−ntu × capacityRatio) − 1)/capacityRatio)",m.eff)+
       row("heat","乾面熱量","eff × cmin × (temp − air)",m.heat,"W"))+
     row("delta","本段熱量","heat × weight",m.delta,"W")+row("next","本段出口比焓","h − delta/mass",m.next,"J/kg"))+
-  block("04C　直管、加速與回彎","兩相直管 · "+r.models[3]+"。DPHX_Bends-2014.FOR · DPFbd / DPB_2PB。回彎一律採 EVAP-COND。",
+  block("04C　直管、加速與回彎","兩相直管 · "+r.models[3]+"。兩相回彎採 Domanski & Hermes (2008)，單相回彎以管摩擦因子及中心距估算。",
     (m.state?row("f","達西摩擦因子","0.316 × re^(−0.25)",m.f):
       row("rho","兩相密度","D(P=pressure,Q=avg)",m.rho,"kg/m³")+
       (s.refDrop==="homogeneous"?
