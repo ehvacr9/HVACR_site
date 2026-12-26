@@ -8,7 +8,7 @@ const cp=await init(),base={...defaults,mode:"dew",fluid:"R134a"};
 const close=(x,y,eps=1e-9)=>assert.ok(Math.abs(x-y)<eps,`${x} versus ${y}`);
 const seen=new Set();
 for(const [styleFin,branch,dp] of [
-  ["plain","平板型鰭片",50.73647067],["wave","波浪型鰭片",82.10288654],
+  ["plain","平板型鰭片",50.73647067],["wave","波浪型鰭片",57.39130136],
   ["slit","裂口型鰭片",111.36382710],["louver","百葉窗型鰭片",95.63828996]
 ]){
   const s={...base,styleFin};
@@ -45,8 +45,40 @@ for(const [styleFin,branch,dp] of [
   close(extra.exitLoss-p.exitLoss,Gc**2/2*.5/rho2);
   assert.throws(()=>calc({...core,kc:-1}),RangeError);
   assert.throws(()=>calc({...core,ke:NaN}),RangeError);
+  if(styleFin==="wave"){
+    assert.match(p.sources.loss,/Hwang.*2002/);
+    assert.match(r.models[1],/式 \(43\)/);
+    assert.equal(p.warning,"");
+    close(p.factor.fs,g.p-g.t);
+    close(p.factor.tanTheta,1.08/4.58);
+    close(r.energy,7669.54378062,1e-5); // changing f must not change j or duty
+    const low=solve(cp,{...s,flow:800});
+    assert.match(low.models[1],/式 \(38\)/);
+    close(low.pressureAir.dpAir,8.54162859,1e-6);
+    close(low.energy,3390.12486731,1e-5);
+    const outside=solve(cp,{...s,pt:20});
+    assert.ok(outside.warnings.some(msg=>msg.includes("Pt 21")&&msg.includes("外推")));
+    const manual=airPressure(cp,{...s,...power},outside.g,outside.airOut,outside.wo);
+    assert.equal(manual.warning,"");
+    assert.equal(manual.factor.equation,undefined);
+  }
 }
 assert.equal(seen.size,4);
+// Independent log-space evaluation of Wang et al. (2002), Eqs. 38–47.
+// Include the discontinuity at 1000, both Re limits and a second geometry.
+const wave={styleFin:"wave"};
+const nominal={a:.0254,b:.022,n:4,p:.002,t:.00012,dc:.00976};
+for(const [re,eq,expected] of [
+  [300,38,.168944157855084],[999.999999,38,.0662943674157903],
+  [1000,43,.0605538802299295],[8000,43,.029948230601564]
+]){
+  const factor=frictionFactor(wave,nominal,re,.002508549903540581);
+  assert.equal(factor.equation,eq);
+  close(factor.f,expected,1e-12);
+}
+const second={a:.03175,b:.025,n:2,p:.0021,t:.0001,dc:.012};
+close(frictionFactor(wave,second,725,.0027).f,.0988738759813717,1e-12);
+close(frictionFactor(wave,second,3600,.0027).f,.0417145596180063,1e-12);
 const job={...base,pt:40,pl:10,airDrop:"power",fC:.04,fM:0};
 const r=solve(cp,job);
 assert.ok(r.pressureAir.minArea<r.g.open && r.pressureAir.reF>r.g.re);

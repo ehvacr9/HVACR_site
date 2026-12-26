@@ -1,9 +1,9 @@
-import {modelNames} from "./coil-sources.js?v=2";
-import {airPressure} from "./coil-air.js?v=3";
+import {modelNames} from "./coil-sources.js?v=3";
+import {airPressure} from "./coil-air.js?v=4";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=5";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=6";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
@@ -469,6 +469,7 @@ function solveCore(cp,s,steps,section) {
   const trace={saturatedIn,sigma,densityGap,hSolved,hDryIn,records,zoneStats,steps,tubes,perTube,cutLength:s.length/perTube,K,turns,bypass,C,ca,dew,critical,db,
     baseSteps,refinements,pressureUpdates,rhoIn,rhoOut};
   const pressureAir=airPressure(cp,s,g,airOut,wo);
+  if(pressureAir.warning) warnings.add(pressureAir.warning);
   Object.assign(g,{f:pressureAir.f,dpAir:pressureAir.dpAir});
   if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
   const models=modelNames(s,pressureAir);
@@ -651,6 +652,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       if(evap && phase!=="過熱蒸氣") warnings.add("出口未達過熱蒸氣。");
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
       const pressureAir=airPressure(cp,s,bankAll,airOut,wo);
+      if(pressureAir.warning) warnings.add(pressureAir.warning);
       if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
       const models=modelNames(s,pressureAir);
       if(pin-end.p>pin*.03) warnings.add("管內壓降超過入口壓力 3%，建議增加基礎分段並比較結果。");

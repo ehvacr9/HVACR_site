@@ -1,15 +1,15 @@
-import {studies} from "./coil-sources.js?v=2";
+import {studies} from "./coil-sources.js?v=3";
 import {connectCircuits} from "./coil-circuits.js?v=3";
-import {math} from "./coil-math.js?v=10";
-import {airSources,fins} from "./coil-air.js?v=3";
+import {math} from "./coil-math.js?v=11";
+import {airSources,fins} from "./coil-air.js?v=4";
 import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=3";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=20";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=29";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=21";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=30";
 import {parseRoutes,routeDraft,networkViews,tubeMap} from "./coil-network.js?v=17";
 
-import {connectGuide} from "./coil-guide.js?v=38";
+import {connectGuide} from "./coil-guide.js?v=39";
 
 import {reportHTML} from "./coil-report.js?v=14";
 const $=id=>document.getElementById(id);
@@ -116,7 +116,7 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=30",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=31",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"),$("routes"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -169,7 +169,7 @@ function renderPressureBasis(basis){
   for(const control of $("loss-params").querySelectorAll("input,button")) control.disabled=!separate;
   $("basis-title").textContent=basis.label;
   $("basis-hint").textContent=separate?"僅填試驗反算 f 時已扣除的局部損失係數。":
-    basis.label+" · Kc = Ke = 0。"+(basis.provisional?"原式定義待核實，詳見右側說明。":"避免重複計入進出口損失。");
+    basis.label+" · Kc = Ke = 0。避免重複計入進出口損失。";
   $("loss-definition").textContent=basis.note;
   const factor=separate?"fluxF² / 2":"fluxF² / (2 × rho1)";
   const terms=separate?[

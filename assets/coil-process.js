@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=10";
+import {math} from "./coil-math.js?v=11";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -93,6 +93,26 @@ function factorLine(key,title,{constant,terms},result){
       Object.fromEntries(terms.flatMap(([,base,e],i)=>[["B"+i,base],["E"+i,e]])),result);
 }
 
+function waveReduction(loss,bindings){
+  const factor=loss.factor;
+  const inputs={...bindings,...factor};
+  const low=factor.equation===38;
+  // E indices mirror the terms in the solver's product, including the
+  // constant exponent 0.2054 at E3 in (38). No re-evaluation here.
+  const exponents=low?[
+    [0,"−0.574 − 0.137 × (ln(reF) − 5.26)^0.245 × (a/dc)^(−0.765) × (dc/dhF)^(−0.243) × (fs/dhF)^(−0.474) × (tanTheta)^(−0.217) × n^0.035"],
+    [1,"−3.05 × tanTheta"],[2,"−0.192 × n"],[4,"−0.646 × tanTheta"]
+  ]:[
+    [0,"−0.141 × (fs/b)^0.0512 × (tanTheta)^(−0.472) × (b/a)^0.35 × (a/dhF)^(0.449 × tanTheta) × n^(−0.049 + 0.237 × tanTheta)"],
+    [1,"−0.562 × (ln(reF))^(−0.0923) × n^0.013"],
+    [2,"0.302 × reF^0.03 × (a/dc)^0.026"],[3,"−0.306 + 3.63 × tanTheta"]
+  ];
+  return `<p>人字波紋 · Wang、Hwang、Lin（2002）${escape(factor.branch)}。波高與半波投影長以 mm 表示，水力直徑沿用本站名義外表面積。${escape(loss.warning)}</p>`+
+    line("fs","鰭片淨間距","p − t",inputs,factor.fs,"m")+
+    line("tanTheta","波紋角正切","pd / xf",inputs,factor.tanTheta)+
+    exponents.map(([i,formula])=>line("E"+i,"摩擦式指數",formula,inputs,factor.terms[i][2])).join("");
+}
+
 function airBlock(r,s){
   const g=r.bankAll??r.g,j=g.colburnTrace,loss=r.pressureAir;
   const b={...s,...g,...loss,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho,zDry:g.z};
@@ -118,8 +138,9 @@ function airBlock(r,s){
     row("fluxF","最窄截面質量通量","rho1 × flow / (3600 × minArea)",loss.fluxF,"kg/(m²·s)")+
     row("reF","壓降雷諾數","fluxF × dc / mu",loss.reF)+
     row("dhF","壓降水力直徑","4 × minArea × n × b / outer",loss.dhF,"m")+
-    row("tubeArea","全長裸管基準面積","π × d × total",loss.tubeArea,"m²")+
-    row("areaRatio","外表面積比","outer / tubeArea",loss.areaRatio)+
+    (loss.factor.equation?waveReduction(loss,b):
+      row("tubeArea","全長裸管基準面積","π × d × total",loss.tubeArea,"m²")+
+      row("areaRatio","外表面積比","outer / tubeArea",loss.areaRatio))+
     `<p>${escape(loss.sources.loss)} · 表面摩擦因子，以下 Re 以最窄截面計。壓降採整體進風與混合出風，未計水膜阻力。</p>`+
     factorLine("f","摩擦因子",loss.factor,loss.f)+
     `<p>${escape(loss.sources.basis.label)} · ${escape(loss.sources.basis.note)}</p>`+

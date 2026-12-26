@@ -1,6 +1,10 @@
 // Literature identifiers in coil-sources.js. SI, Darcy factors (4 × Fanning).
 const {max,min,sqrt,log,PI}=Math;
 
+// Nominal herringbone wave height and half-wavelength in mm, shared by j and f.
+export const waveGeometry={pd:1.08,xf:4.58};
+export const waveSlope=waveGeometry.pd/waveGeometry.xf;
+
 // Hp7.for AIRHT5 -> Airhtc.for PLAIN1, WAVY1, SLIT2, FLOUV1.
 // a=transverse, b=longitudinal, p=fin pitch, d=bare OD, dc=collar OD.
 export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
@@ -12,7 +16,7 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
   const diameter=angle=>4*(a-dc)*(1-t/p)*b/
     (PI*d*(1-t/p)+2*(a*b/Math.cos(angle)-PI*dc**2/4)/p);
   if(style==="wave"){
-    const k=1.08/4.58, h=diameter(Math.atan(k));
+    const k=waveSlope, h=diameter(Math.atan(k));
     return product("波浪型鰭片",.324,[
       ["Re",re,(-.229+.115*u**.6*(b/h)**.54*n**(-.284)*log(.5*k))],
       ["Fp/Pl",(p/b),(-.251+.232*n**1.37/(r-2.303))],

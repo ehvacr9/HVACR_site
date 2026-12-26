@@ -1,9 +1,10 @@
-import {studies} from "./coil-sources.js?v=2";
+import {studies} from "./coil-sources.js?v=3";
+import {waveGeometry,waveSlope} from "./coil-correlations.js?v=6";
 
 // Dry surface heat transfer and friction are selected independently.
 export const fins={
   plain:{name:"平板型鰭片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
-  wave:{name:"波浪型鰭片",j:"waveJ",geometry:"波高 PD 1.08 mm、半波投影長 XF 4.58 mm",f:"waveF",terms:"外表面積與裸管面積比、排數"},
+  wave:{name:"波浪型鰭片",j:"waveJ",geometry:`人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。波紋角與半波長低於該組試件範圍，j 為外推值`,f:"waveF",terms:"淨間距 Fs、波紋角 θ、管距及排數，以 Re = 1000 分段"},
   slit:{name:"裂口型鰭片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。排數 > 2 且 Re ≤ 700 採低速式",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
   louver:{name:"百葉窗型鰭片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。分界 Re = 1000",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
 };
@@ -15,7 +16,7 @@ const frictionBases={
   plain:{label:"合併式",note:"平板型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。"},
   louver:{label:"合併式",note:"百葉窗型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。扁管資料須另核對。"},
   slitF:{label:"合併式",note:"Kim 與 Jacobi 報告附錄 A 反算 f 時只扣除密度變化項，進出口損失已包含在 f 內。"},
-  waveF:{label:"合併式（暫採）",provisional:true,note:"1997 年波浪型原式的進出口扣除方式尚未核實。表 6 列的是後續關聯式，本站依 Wang 綜述第 2 節的圓管建議暫用合併式。"},
+  waveF:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，採名義波紋角 ${(Math.atan(waveSlope)*180/Math.PI).toFixed(2)}°。Re < 1000 採式 (38)，Re ≥ 1000 採式 (43)，不另加 Kc、Ke。`},
   combined:{label:"合併式",note:"自訂 f 已含進出口損失，只另計密度變化的影響。"},
   core:{label:"分列式",separate:true,note:"自訂 f 僅含芯體摩擦。依同一試驗基準另計進口收縮與出口擴張損失。"}
 };
@@ -33,7 +34,7 @@ export function airSources(s){
 // f is the compact-heat-exchanger surface factor multiplying Ao / Ac.
 // It is NOT the pipe Darcy friction factor. Retain each unrounded exponent.
 export function frictionFactor(s,g,reF,dhF,areaRatio){
-  const {n,p,dc,a,b}=g;
+  const {n,p,t,dc,a,b}=g;
   const r=Math.log(reF),u=p/dc,v=b/a,h=1.4/2.4;
   function product(constant,...terms){
     return {constant,terms,f:terms.reduce((x,[,base,power])=>x*base**power,constant)};
@@ -43,8 +44,26 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
     case "plain":
       return product(.0267,["Re",reF,-.764+.739*a/b+.177*u-.00758/n],
         ["Pt/Pl",a/b,-15.689+64.021/r],["Fp/Dc",u,1.696-15.695/r]);
-    case "wave":
-      return product(16.67,["ln(Re)",r,-2.64],["Ao/At",areaRatio,-.096],["Nr",n,.098]);
+    case "wave":{
+      // Wang, Hwang & Lin (2002), IJR 25, 678–679, Eqs. (38)–(47).
+      // Fs is the clear fin spacing. Dh = 4 Ac L / Ao with L = Nr Pl.
+      const fs=p-t,k=waveSlope;
+      const result={fs,tanTheta:k,...waveGeometry};
+      if(reF<1000){
+        const f1=-.574-.137*(r-5.26)**.245*(a/dc)**(-.765)*(dc/dhF)**(-.243)
+          *(fs/dhF)**(-.474)*k**(-.217)*n**.035;
+        return {...result,equation:38,branch:"式 (38) · Re < 1000",...product(4.37,
+          ["reF",reF,f1],["fs/dhF",fs/dhF,-3.05*k],["Pl/Pt",v,-.192*n],
+          ["Dc/dhF",dc/dhF,.2054],["Nr",n,-.646*k])};
+      }
+      const f1=-.141*(fs/b)**.0512*k**(-.472)*v**.35*(a/dhF)**(.449*k)*n**(-.049+.237*k);
+      const f2=-.562*r**(-.0923)*n**.013;
+      // Eq. (46) uses Pt/Dc, not Pl/Pt as in some secondary transcriptions.
+      const f3=.302*reF**.03*(a/dc)**.026;
+      return {...result,equation:43,branch:"式 (43) · Re ≥ 1000",...product(.228,
+        ["reF",reF,f1],["tanTheta",k,f2],["fs/Pl",fs/b,f3],["Pl/Dc",b/dc,-.306+3.63*k],
+        ["Dc/dhF",dc/dhF,.383],["Pl/Pt",v,-.247])};
+    }
     case "slit":
       return product(1.024,["Re",reF,-.5123],["Fp/Dc",u,-.7315],["Nr Pl/Dc",n*b/dc,.1666]);
     case "louver":
@@ -60,6 +79,18 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
   }
 }
 
+// Table 2 ranges for the 61-sample fit. Outside the envelope report the
+// extrapolation; never silently fall back to a different loss definition.
+function waveRange(g){
+  const checks=[
+    ["Dc",g.dc*1000,7.66,16.85],["Pt",g.a*1000,21,38.1],["Pl",g.b*1000,12.7,33],
+    ["Fp",g.p*1000,1.21,6.43],["Nr",g.n,1,6],["Xf",waveGeometry.xf,3.175,8.25],
+    ["θ",Math.atan(waveSlope)*180/Math.PI,5.3,18.5]
+  ];
+  return checks.filter(([,x,min,max])=>x<min-1e-10||x>max+1e-10)
+    .map(([key,,min,max])=>key+" "+min+"–"+max+(key==="Nr"?"":key==="θ"?"°":" mm"));
+}
+
 // Kays & London, Compact Heat Exchangers, gas-side pressure loss.
 // CoolProp Vha uses kg of humid air (consistent with G), not kg dry air.
 // Use inlet static pressure at both ends for this low-Mach rating estimate.
@@ -73,6 +104,8 @@ export function airPressure(cp,s,g,airOut,wo){
   const {f}=factor;
   if(!(reF>=300&&reF<=8000&&f>0&&f<1)) throw new RangeError("最窄流道的 Re 或摩擦因子超出工具範圍，請檢查風量、管距及鰭片幾何。");
   const sources=airSources(s);
+  const outside=sources.fin.f==="waveF"&&s.airDrop!=="power"?waveRange(g):[];
+  const warning=outside.length?"波浪型 f 超出 Wang 等（2002）表 2 範圍（"+outside.join("、")+"），壓降為外推估算。":"";
   // Never apply stale manual coefficients to an inclusive factor, including
   // worker jobs that did not pass through the form's disabled controls.
   const kc=sources.basis.separate?s.kc:0,ke=sources.basis.separate?s.ke:0;
@@ -91,5 +124,5 @@ export function airPressure(cp,s,g,airOut,wo){
   if(!(dpAir>0&&dpAir<.1*air.pressure))
     throw new RangeError("空氣側壓降超出正值且低於進口絕壓 10% 的適用範圍，請核對流量與阻力係數。");
   return {minArea,gap,sigmaAir,fluxF,reF,dhF,tubeArea,areaRatio,factor,f,rho1,rho2,rhoM,kc,ke,
-    entryLoss,accelLoss,coreLoss,exitLoss,dpAir,sources};
+    entryLoss,accelLoss,coreLoss,exitLoss,dpAir,sources,warning};
 }

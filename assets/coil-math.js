@@ -1,6 +1,7 @@
 // Render the solver's expression notation without evaluating it.
 const symbols={
   gap:"s_min",minArea:"A_c",sigmaAir:"σ",fluxF:"G_c",reF:"Re_f",dhF:"D_h,f",
+  fs:"F_s",pd:"P_d",xf:"X_f",
   tubeArea:"A_t",areaRatio:"A_r",rho1:"ρ_1",rho2:"ρ_2",rhoM:"ρ_m",kc:"K_c",ke:"K_e",
   entryLoss:"ΔP_i",accelLoss:"ΔP_a",coreLoss:"ΔP_f",exitLoss:"ΔP_e",
   waterL:"h_f,w",waterV:"h_g,w",waterHfg:"h_fg,w",
@@ -38,6 +39,7 @@ const fence=(a,s,b)=>group(op(a)+s+op(b));
 function variable(name){
   const [base,sub]=(symbols[name]||name.replace(/^([BE])(\d+)$/,"$1_$2")).split("_");
   if(name==="K") return group(variable("L")+op("/")+variable("i"));
+  if(name==="tanTheta") return group("<mi>tan</mi><mi>θ</mi>");
   if(name==="bendRatio") return fence("(","<mn>2</mn><mi>R</mi>"+op("/")+variable("i"),")");
   const mi=`<mi>${esc(base)}</mi>`;
   return sub?`<msub>${mi}<mtext>${esc(sub)}</mtext></msub>`:mi;

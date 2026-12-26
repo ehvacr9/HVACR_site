@@ -41,6 +41,12 @@ for(const config of [
   near(["進口收縮 ΔPi","摩擦項 ΔPf","加速壓降 ΔPa","出口回復 ΔPe"]
     .reduce((sum,key)=>sum+exported.get(key),0),r.pressureAir.dpAir);
   if(s.mode==="evap") assert.ok(r.pressureAir.accelLoss<0);
+  if(s.routes && s.styleFin==="wave"){
+    assert.equal(r.pressureAir.factor.equation,r.pressureAir.reF<1000?38:43);
+    assert.match(exported.get("空氣側壓降模型"),/Hwang.*2002.*式/);
+    assert.equal(r.pressureAir.kc,0);
+    assert.equal(r.pressureAir.ke,0);
+  }
   assert.equal(new Set(rows.map(row=>row[0])).size,rows.length);
   const same=compareRows(rows,rows);
   assert.ok(same.every(([, ,v,,d])=>typeof v!=="number"||d===0));
