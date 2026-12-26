@@ -3,6 +3,7 @@ import {airPressure} from "./coil-air.js?v=8";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
+import {headerGeometry,divideHeader,collectHeader} from "./coil-headers.js?v=1";
 import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=10";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
@@ -512,6 +513,10 @@ export function solveNetworkTrial(cp,s,links,progress){
   const cuts=tubeGrid(count,s.ncuts??8).perTube;
   requireValid((evap||s.mode==="dew") && links?.length===count && links.every(v=>Number.isInteger(v)&&v>=0&&v<=count),"接管資料無效。");
   const commonInlet=evap&&s.commonInlet===true;
+  const geo=headerGeometry(s);
+  // Explicit ideal uses the same collector and convergence tests as U/Z.
+  // Unspecified headers preserve the original NIST test fixtures.
+  const coupled=!!geo||s.headerMode==="ideal"&&!commonInlet;
   const incoming=Array(count+1).fill(0);
   for(const to of links) incoming[to]++;
   let starts=links.map((_,i)=>i+1).filter(i=>!incoming[i]);
@@ -589,7 +594,9 @@ export function solveNetworkTrial(cp,s,links,progress){
     let last;
     for(const [index,i] of ids.entries()){
       const j=commonInlet?(ids[index+1]??0):links[i-1];
-      const cc=j?Math.hypot((row(i)-row(j))*s.pl,(y(i)-y(j))*s.pt):0;
+      // With a collector the branch terminates at its tap, not at a
+      // fictitious return bend to the first shared tube.
+      const cc=j&&!(coupled&&branch&&index===ids.length-1)?Math.hypot((row(i)-row(j))*s.pl,(y(i)-y(j))*s.pt):0;
       const prev=i-s.across,neighbor=prev+(row(i)%2?1:-1);
       const cell=distribution?.cells[i-1];
       const feeds=cell?.feeds??feeders[i-1],width=feeds.reduce((a,[,v])=>a+v,0);
@@ -636,24 +643,32 @@ export function solveNetworkTrial(cp,s,links,progress){
   requireValid((evap?["balfl2","balfl5"]:["balfl6","quadratic"]).includes(balance),"分流模式無效。");
   let secant,storedCount=0;
   const stored=shares.map(()=>0);
-  const maxPass=s.control==="iter4a"?80:40;
+  const maxPass=coupled||s.control==="iter4a"?80:40;
+  let relaxation=.6;
   for(let pass=1;pass<=maxPass;pass++){
     warnings.clear();
     const before=out.slice(),beforeW=outW.slice();
     const trunk=commonInlet?path(tail,s.mass,pin,hin,0):null;
-    const ends=branches.map((ids,i)=>path(ids,s.mass*shares[i],trunk?.p??pin,trunk?.h??hin,i+1));
+    const inlet=geo&&divideHeader(prop,geo,shares,s.mass,pin,hin);
+    const ends=branches.map((ids,i)=>path(ids,s.mass*shares[i],trunk?.p??(pin-(inlet?.loss[i]??0)),trunk?.h??hin,i+1));
+    const collector=geo&&collectHeader(prop,geo,shares,s.mass,ends);
+    const exits=ends.map((e,i)=>e.p-(collector?.loss[i]??0));
+    const weighted=values=>values.reduce((sum,v,i)=>sum+shares[i]*v,0);
     const mean=k=>ends.reduce((v,item,i)=>v+shares[i]*item[k],0);
-    // Ideal, adiabatic outlet header. Match branch end pressures and
-    // flash the mass-weighted enthalpy, without an extra bend or tube.
-    const p=mean("p"),h=mean("h");
+    const p=weighted(exits),h=mean("h");
+    requireValid(p>0&&exits.every(v=>v>0),"集管後壓力不足，請加大集管內徑。");
     const end=tail.length&&!commonInlet?path(tail,s.mass,p,h,0):
       {p,h,tout:prop("T","P",p,"H",h)-273.15};
-    const error=max(...ends.map(item=>abs(item.p-p)));
+    const error=max(...exits.map(v=>abs(v-p)));
     const delta=abs(end.h-previous)/max(abs(hin-end.h),1);
-    const loss=ends.map(t=>(trunk?.p??pin)-t.p);
+    const loss=exits.map(v=>(trunk?.p??pin)-v);
+    if(coupled) requireValid(loss.every(v=>v>0&&Number.isFinite(v)),"全路徑壓降必須為正值，請檢查集管與流量。");
+    const tolerance=coupled?min(1,max(.01,(pin-p)*1e-4)):500;
     const entry={pass,error,delta:pass===1?null:delta,shares:[...shares],pOut:end.p,hOut:end.h,
       loss,tailDrop:commonInlet?pin-trunk.p:p-end.p,method:"收斂"};
     history.push(entry);
+    if(coupled) entry.tolerance=tolerance;
+    if(geo) Object.assign(entry,{inlet:inlet.loss,collector:collector.loss});
     // Cond_1000_July_2018.for 719–725 plus branch and air stability checks.
     const drift=max(...out.map((temp,id)=>abs(temp-before[id])));
     entry.drift=drift;
@@ -663,7 +678,7 @@ export function solveNetworkTrial(cp,s,links,progress){
     const waterError=abs(cond-dry*s.across*(w-wo));
     entry.moistDrift=max(...outW.map((v,i)=>abs(v-beforeW[i])));
     entry.waterError=waterError;
-    if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>=minPass && error<500 && prevError<1000 && delta<.002 && change<.005 && (!mix||drift<.0001)){
+    if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>=minPass && error<tolerance && prevError<2*tolerance && delta<.002 && change<.005 && (!mix||drift<.0001)){
       const airOut=mix?airT(tubeStates.slice(-s.across).reduce((sum,t)=>sum+t.airMass*outH[t.tubeId],0)/(dry*s.across),wo):
         out.slice(-s.across).reduce((v,t)=>v+t,0)/s.across;
       const state=outlet(prop,end.p,end.h,end.tout),{phase}=state;
@@ -687,6 +702,17 @@ export function solveNetworkTrial(cp,s,links,progress){
       // Common tubes carry the total flow and are counted once.
       const component=k=>tubeStates.reduce((sum,t)=>sum+t[k]*t.mass/s.mass,0);
       const drops={straight:component("friction"),bend:component("bend"),acceleration:component("acceleration")};
+      let headers;
+      if(geo){
+        drops.inlet=weighted(inlet.loss);
+        drops.outlet=weighted(collector.loss);
+        headers={geo,inlet,collector,tolerance,p,h,paths:ends.map((e,i)=>({
+          inlet:inlet.loss[i],outlet:collector.loss[i],pIn:pin-inlet.loss[i],pOut:e.p,
+          coil:pin-inlet.loss[i]-e.p,loss:loss[i],exit:exits[i],residual:exits[i]-p,mass:s.mass*shares[i]
+        }))};
+        if(max(...inlet.loss,...collector.loss)>pin*.03)
+          warnings.add("集管壓降超過入口壓力 3%，請核對集管尺寸及均相摩擦模型的適用性。");
+      }
       const actualSteps=tubeStates.reduce((v,t)=>v+t.steps,0);
       const dryMass=dry*s.across;
       const hDryIn=cond?checked(cp.HAPropsSI("H","P",s.atm*1000,"T",s.air+273.15,"W",wo),"等濕進風焓"):null;
@@ -694,10 +720,26 @@ export function solveNetworkTrial(cp,s,links,progress){
       const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
       const summary=capacity(energy,shr,imbalance);
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      return {headers,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:pressureAir.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p};
+    }
+    if(coupled){
+      // Header segments couple branches. Dampen the BALFL resistance
+      // update instead of fitting independent diagonal secants.
+      // Use the exact inverse of 1.75. The rounded legacy exponent
+      // 0.571 can leave a finite pressure offset even at a fixed point.
+      const weights=shares.map((x,i)=>x*(loss[0]/loss[i])**(1/1.75));
+      const sum=weights.reduce((a,b)=>a+b,0);
+      if(error>prevError*1.05) relaxation=max(.1,relaxation*.5);
+      else if(error<prevError*.75) relaxation=min(.6,relaxation*1.1);
+      entry.relaxation=relaxation;
+      if(geo) Object.assign(entry,{weights,weightSum:sum});
+      entry.method="全路徑阻力鬆弛";
+      shares=shares.map((v,i)=>v+relaxation*(weights[i]/sum-v));
+      prevError=error;previous=end.h;change=delta;
+      continue;
     }
     const settled=error<1 && prevError<1;
     prevError=error;previous=end.h;change=delta;
@@ -744,7 +786,7 @@ export function solveNetworkTrial(cp,s,links,progress){
     shares=weights.map(v=>v/sum);
   }
   const last=history.at(-1);
-  throw new RangeError(`支路平衡 ${last.pass} 輪未收斂。末壓偏差 ${last.error.toFixed(3)} Pa，焓殘差 ${(100*last.delta).toPrecision(3)}%，風溫變化 ${last.drift.toExponential(3)} K，含濕量變化 ${last.moistDrift.toExponential(3)} kg/kg，水量殘差 ${last.waterError.toExponential(3)} kg/s。`);
+  throw new RangeError(`支路平衡 ${last.pass} 輪未收斂。末壓偏差 ${last.error.toFixed(3)} Pa，焓殘差 ${(100*last.delta).toPrecision(3)}%，風溫變化 ${last.drift.toExponential(3)} K，含濕量變化 ${last.moistDrift.toExponential(3)} kg/kg，水量殘差 ${last.waterError.toExponential(3)} kg/s。`+(coupled?"請增加每管基礎段數，並檢查集管尺寸與支路配置。":""));
 }
 
 // cdmode_d.for: match outlet enthalpy at the requested bubble-point offset.

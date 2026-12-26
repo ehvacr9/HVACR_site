@@ -35,20 +35,32 @@ function port([x,y],id,kind,side,branch){
 
 // Show the outlet connections separately from the side projection so lines
 // from different rows never cross the tube numbers or imply extra U-bends.
-function outletHeader(paths){
-  const height=paths.length*26+8,mid=height/2;
+function headerDiagram(paths,s){
+  const ideal=s.headerMode==="ideal",reverse=s.headerMode==="U";
+  const bottom=43+(paths.length-1)*30,height=bottom+39;
   const branches=paths.map((ids,i)=>{
-    const y=17+i*26,ink=color(i+1),id=ids.at(-1);
-    return `<g data-path="${i+1}" data-header-tube="${id}" fill="${ink}">
-      <text x="5" y="${y+4}">B${i+1}</text><text x="83" y="${y+4}" text-anchor="end">#${id}</text>
-      <path d="M90 ${y}H124" stroke="${ink}" stroke-width="2"/>${arrow(124,y,0,ink)}</g>`;
+    const y=43+i*30,ink=color(i+1),end=ids.at(-1);
+    return `<g data-path="${i+1}" data-header-tube="${end}" fill="${ink}">
+      <path d="M22 ${y}H54 M184 ${y}H214" stroke="${ink}" stroke-width="2"/>
+      ${arrow(55,y,0,ink)}${arrow(214,y,0,ink)}
+      <text x="119" y="${y+4}" text-anchor="middle">B${i+1}　#${ids[0]} → #${end}</text></g>`;
   });
-  return `<div class="outlet-header"><svg viewBox="0 0 236 ${height}" role="img" aria-label="各支路末管直連出口集管">
-    ${branches.join("")}
-    <rect x="126" y="5" width="11" height="${height-10}" rx="5" fill="#d3e7e1" stroke="#246555"/>
-    <path d="M137 ${mid}H168" stroke="#246555" stroke-width="2"/>${arrow(168,mid,0,"#246555")}
-    <text x="176" y="${mid+4}" fill="#185a4a">出口集管</text></svg></div>`;
+  const pipe=(x,up)=>{
+    const y=up?bottom:43,dir=up?-1:1;
+    return `<rect x="${x-6}" y="34" width="12" height="${bottom-25}" rx="5" fill="#d3e7e1" stroke="#246555"/>`+
+      (ideal?"":paths.slice(1).map((_,i)=>arrow(x,y+dir*(i*30+19),dir*90,"#246555")).join(""));
+  };
+  const exit=reverse?43:bottom;
+  return `<div class="header-caption">${ideal?"理想集管":s.headerMode+" 型 · 首末支口距 "+size(s.headerSpan)+" mm"}</div>
+    <div class="outlet-header"><svg viewBox="0 0 236 ${height}" role="img" aria-label="進出口集管與支路管號">
+    <g fill="#185a4a"><text x="4" y="18">進口${ideal?"":" Ø"+size(s.headerIn)}</text>
+    <text x="232" y="${reverse||ideal?18:height-8}" text-anchor="end">出口${ideal?"":" Ø"+size(s.headerOut)}</text></g>
+    ${pipe(16,false)}${pipe(220,reverse)}${branches.join("")}
+    ${ideal?"":`<path d="M16 22V34 M220 ${exit}v${reverse?-20:20}" stroke="#246555" stroke-width="2"/>
+      ${arrow(16,34,90,"#246555")}${arrow(220,exit+(reverse?-20:20),reverse?-90:90,"#246555")}`}
+    </svg></div>`;
 }
+const size=v=>Number.isFinite(v)?v:"—";
 
 function bankSvg(s,layout,shift){
   const {rows,across}=s;
@@ -148,7 +160,7 @@ export function connectCircuits(root){
     box.hidden=!i;
     if(!i) return;
     const branch=paths[i-1].join(" → "),common=tail.join(" → ");
-    box.textContent="B"+i+"　入口 → "+branch+(common?" → 匯流 → "+common:"")+" → 出口集管";
+    box.textContent="B"+i+"　入口 → "+branch+" → 出口集管"+(common?" → 匯流 → "+common+" → 出口":"");
   }
   function pin(i){
     locked=locked===i?0:i;
@@ -170,7 +182,7 @@ export function connectCircuits(root){
 
   function paint(){
     if(root.hidden||!job) return;
-    const {s,layout,shift,issue,shares}=job;
+    const {s,layout,shift,issue,shares,headers}=job;
     const scroll=find(".circuit-scroll");
     const offset=scroll?[scroll.scrollLeft,scroll.scrollTop]:null;
     locked=active=0;
@@ -198,17 +210,23 @@ export function connectCircuits(root){
     if(!layout) return;
     const {paths,tail}=layout;
     const common=shared?`<div class="common-path"><b>共同尾管 · 100%</b>
-      <div>匯流 → ${tail.join(" → ")} → 出口集管</div></div>`:outletHeader(paths);
+      <div>出口集管 → ${tail.join(" → ")} → 出口</div></div>`:"";
     const branches=paths.map((ids,k)=>`<button type="button" data-branch="${k+1}" aria-pressed="false" style="--route:${color(k+1)}">
       <b>B${k+1}</b><span>${ids.length===1?"#"+ids[0]:"#"+ids[0]+" → #"+ids.at(-1)}</span>
       <strong class="share-value">—</strong><i></i></button>`).join("");
     find(".circuit-paths").innerHTML=`<div class="circuit-thead"><b>支路</b><span>入口 → ${shared?"匯流":"出口"}</span><span>分流比</span></div>
-      <div class="circuit-branches">${branches}</div>${common}
+      <div class="circuit-branches">${branches}</div>${headerDiagram(paths,s)}${common}
       <div class="circuit-sequence" hidden></div><small>點選支路或管號可鎖定流向，再點一次可解除。</small>`;
     find(".circuit-status").textContent=shares?"報告分流":"求解後顯示分流比";
     if(shares) for(const [index,ratio] of shares.entries()){
       const button=find(`[data-branch="${index+1}"]`);
       button.querySelector(".share-value").textContent=Number((100*ratio).toFixed(2))+"%";
+      if(headers){
+        const path=headers.paths[index],note=document.createElement("span");
+        note.className="header-loss";
+        note.textContent="集管 ΔP　進 "+path.inlet.toFixed(2)+" ／ 出 "+path.outlet.toFixed(2)+" Pa";
+        button.append(note);
+      }
       button.style.setProperty("--share",ratio*100+"%");
     }
   }
@@ -222,7 +240,8 @@ export function connectCircuits(root){
       job=state;
       paint();
     },
-    publish(shares){
+    publish(shares,headers){
+      job.headers=headers;
       job.shares=shares;
       paint();
     }

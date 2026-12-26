@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=35";
+import {fluidLabel,groups} from "./coil-model.js?v=36";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -141,7 +141,11 @@ const extra={
   refVolume:["冷媒體積流率","進口狀態下所有迴路的實際體積流率，兩相採均相密度。","V̇ᵣ","m³/h"],
   fluid:["冷媒種類"],
   routePreset:["接管配置","同排沿高度、跨排沿深度往返，預設等長並聯直接接至出口集管。總管數無法整除時，各路最多相差一支。"],
-  estimate:["等長估算","勾選後假設各迴路等長均流，略過逐管分流與進風分布。"],
+  estimate:["等長估算","勾選後假設各迴路等長均流，略過集管壓降、逐管分流與進風分布。"],
+  headerMode:["進出口集管","U 型同端進出，Z 型異端進出。依支路行序沿兩支集管等距分布，逐段計算沿程摩擦。理想集管忽略壓降。"],
+  headerIn:["進口集管內徑","分流集管的流道內徑，沿程流量在各支口後遞減。","Dᵢₙ","mm"],
+  headerOut:["出口集管內徑","匯流集管的流道內徑，沿程流量隨各支路匯入而增加。","Dₒᵤₜ","mm"],
+  headerSpan:["首末支口距","兩集管共用的首末支口中心距。段長為該距離除以迴路數減一。未計外部接管、三通局部損失與高差。","Lₕ","mm"],
   lossBasis:["自訂 f 的試驗基準","以試驗反算摩擦因子時是否已扣除進出口損失，決定能否另外指定局部損失係數。"],
   kc:["進口收縮損失","僅自訂芯體摩擦時，另計進口收縮損失。","Kc"],
   ke:["出口擴張損失","僅自訂芯體摩擦時，另計出口擴張損失。","Ke"],
@@ -178,7 +182,7 @@ function fillTable(panel,index,defaults){
   for(const field of panel.querySelectorAll("input,select,textarea")){
     if(field.type==="radio" && !field.defaultChecked) continue;
     const key=field.type==="radio"?field.name:field.id;
-    if(field.closest("label[hidden],#loss-params[hidden]")) continue;
+    if(field.closest("label[hidden],#loss-params[hidden],#header-dims[hidden],#network-panel[hidden]")) continue;
     const data=metadata.get(key),custom=extra[key];
     let name=data?.[1]??custom[0];
     let meaning=custom?.[1]??definitions[key][1];
@@ -270,7 +274,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
   let selected=0,focus,hover;
   function refresh(){
     const key=hover||focus;
-    const routing=selected===6&&["estimate","routes","routePreset","airProfile"].includes(key);
+    const routing=selected===6&&(key?.startsWith("header")||["estimate","routes","routePreset","airProfile"].includes(key));
     const index=routing?5:[2,3,4,0,1,6,7][selected];
     const title=titles[index];
     $("detail-title").textContent=title;
@@ -284,7 +288,8 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
     svg.innerHTML=resources()+draw(index,key);
     const info=key==="faceSpeed"?["盤管面速",extra.faceSpeed[1]]:key==="sat" && !$("estimate").checked && $("control").value==="outlet"?
       ["出口露點","指定出口飽和蒸氣露點，入口壓力由逐管壓降反求。"]:
-      key==="paths" && !$("estimate").checked?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:definitions[key];
+      key==="paths" && !$("estimate").checked?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:
+      key?.startsWith("header")?extra[key].slice(0,2):definitions[key];
     caption.textContent=info?info.join("　"):index===5?$("route-info").textContent && !$("estimate").checked?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
       index===6?"上列為空氣側，下列為冷媒側。實際代入值見計算過程。":
       index===7?$("grid-info").textContent:"聚焦參數以查看尺寸與工況定義。";
@@ -550,14 +555,19 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
     }
     if(index===5){
       const count=Math.min(nc,8);
+      const mode=network?$("headerMode").value:"ideal",physical=mode!=="ideal"&&nc>=2;
+      const start=physical?55:170,exit=physical?(mode==="U"?55:285):170;
       const dy=230/Math.max(1,count-1);
       const route=repeat(count,i=>{
         const y=count===1?170:55+i*dy;
-        return line("M190 "+y+"H750","fine")+pipe("M245 "+y+"H670",8)+arrow("M678 "+y+"H735")+label(470,y-9,"支路 "+(i+1));
+        const id=nc>8&&i>=4?nc-count+i+1:i+1;
+        return line("M190 "+y+"H750","fine")+pipe("M245 "+y+"H670",8)+arrow("M678 "+y+"H735")+label(470,y-9,"B"+id);
       });
-      return label(470,23,(network?"實體管網":"代表迴路")+" · "+nc+" 迴路"+(nc>8?"（顯示前 8 路）":""))+
-        pipe("M190 55V285 M750 55V285",12)+route+arrow("M50 170H180")+arrow("M760 170H890")+
-        label(110,146,"入口")+label(825,146,network?"出口集管":"出口")+
+      return mark("headerMode",label(470,20,(physical?mode+" 型集管":network?"理想集管":"代表迴路")+" · "+nc+" 迴路"+(nc>8?"（僅示首末各 4 路）":""))+
+        arrow("M50 "+start+"H180")+arrow("M760 "+exit+"H890"))+
+        mark("headerIn",pipe("M190 55V285",12)+label(105,start-16,"進口"+(physical?" Ø"+value("headerIn"):"")))+
+        mark("headerOut",pipe("M750 55V285",12)+label(830,exit-16,"出口"+(physical?" Ø"+value("headerOut"):"")))+route+
+        (physical?mark("headerSpan",spanY([190,55],[190,285],222)+label(332,311,"首末支口距 "+value("headerSpan")+" mm")):"")+
         note(470,338,network?"支路拓撲示意 · 各路實際流量由壓降平衡決定":"單路流量 "+splitFlow+" kg/s");
     }
     if(index===6){

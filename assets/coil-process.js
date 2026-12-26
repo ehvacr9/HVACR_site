@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=15";
+import {math} from "./coil-math.js?v=16";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -348,6 +348,61 @@ function balance(r,s){
     '<p>容許相對誤差 ≤ 0.1%。此項只檢查模型內部能量守恆。</p>');
 }
 
+function headerCalculation(r){
+  if(!r.headers) return "";
+  const {inlet,collector,paths}=r.headers;
+  const steps=[...inlet.segments,...collector.segments];
+  const options=steps.map((t,i)=>`<option value="${i}">${i<inlet.segments.length?"進口":"出口"}集管 · B${t.from+1} → B${t.to+1}</option>`);
+  return block("進出口集管 · 分段摩擦與路徑平衡",
+    "本站擴充 · Darcy–Weisbach、Churchill（1977）光滑管摩擦因子、McAdams 均相黏度。物性取各段上游壓力與混合比焓。",
+    '<label>集管段 <select id="header-section">'+options.join("")+'</select></label><div id="header-equations"></div>'+
+      '<label>分流支路 <select id="header-branch">'+paths.map((_,i)=>'<option>B'+(i+1)+'</option>').join("")+'</select></label><div id="branch-equations"></div>'+
+    line("dp","總壓降","straight + bendDrop + acceleration + inletDP + outletDP",
+      {...r.drops,bendDrop:r.drops.bend,inletDP:r.drops.inlet,outletDP:r.drops.outlet},r.dp,"Pa"));
+}
+function showHeaderStep(root,r){
+  if(!r.headers) return;
+  const select=root.querySelector("#header-section"),detail=root.querySelector("#header-equations");
+  const steps=[...r.headers.inlet.segments,...r.headers.collector.segments];
+  function display(){
+    const t=steps[select.selectedIndex],b={...t,headerD:t.diameter,headerL:t.length,headerA:t.area,headerX:t.q};
+    const row=(symbol,title,expr,result,unit)=>line(symbol,title,expr,b,result,unit);
+    detail.innerHTML=table(["段長 m","內徑 m","冷媒 kg/s","入口 Pa","比焓 J/kg","密度 kg/m³","黏度 Pa·s"],
+      [[t.length,t.diameter,t.mass,t.p,t.h,t.rho,t.mu]])+
+      (t.q===null?"":row("mu","均相黏度","1 / ((1 − headerX) / muL + headerX / muV)",t.mu,"Pa·s"))+
+      row("headerA","流通面積","π × headerD² / 4",t.area,"m²")+
+      row("G","質量通量","mass / headerA",t.G,"kg/(m²·s)")+
+      row("headerV","平均流速","G / rho",t.velocity,"m/s")+
+      row("re","雷諾數","G × headerD / mu",t.re)+
+      (t.A==null?row("f","Darcy 摩擦因子","64 / re",t.f):
+        row("A","Churchill 參數","(2.457 × ln((re / 7)^0.9))^16",t.A)+
+        row("B","Churchill 參數","(37530 / re)^16",t.B)+
+        row("f","Darcy 摩擦因子","8 × ((8 / re)^12 + 1 / (A + B)^1.5)^(1 / 12)",t.f))+
+      row("headerDP","本段壓降","f × headerL / headerD × G² / (2 × rho)",t.dp,"Pa");
+    fitMath(detail);
+  }
+  select.onchange=display;
+  display();
+  const branch=root.querySelector("#header-branch"),trace=root.querySelector("#branch-equations");
+  function showBranch(){
+    const i=branch.selectedIndex,b=r.headers.paths[i],prev=r.history.at(-2);
+    const data={oldShare:prev.shares[i],firstDP:prev.loss[0],pathDP:prev.loss[i],relaxation:prev.relaxation,
+      pathWeight:prev.weights[i],weightSum:prev.weightSum,newShare:r.shares[i],mass:r.mass,
+      inletDP:b.inlet,coilDP:b.coil,outletDP:b.outlet,tapP:b.pOut,exitP:b.exit,mixedP:r.headers.p};
+    const row=(symbol,title,expr,result,unit)=>line(symbol,title,expr,data,result,unit);
+    trace.innerHTML=`<p>第 ${prev.pass} 輪以 B1 路徑壓降為基準，按各路權重總和歸一化。第 ${r.pass} 輪使用更新後的分率檢核出口壓力。</p>`+
+      row("pathWeight","分流權重","oldShare × (firstDP / pathDP)^(1 / 1.75)",data.pathWeight)+
+      row("newShare","更新質量分率","oldShare + relaxation × (pathWeight / weightSum − oldShare)",data.newShare)+
+      row("pathMass","支路質量流率","newShare × mass",b.mass,"kg/s")+
+      row("pathDP","路徑壓降","inletDP + coilDP + outletDP",b.loss,"Pa")+
+      row("exitP","折算至集管出口","tapP − outletDP",b.exit,"Pa")+
+      row("pathError","折算末壓偏差","exitP − mixedP",b.residual,"Pa");
+    fitMath(trace);
+  }
+  branch.onchange=showBranch;
+  showBranch();
+}
+
 export function renderNetworkProcess(root,r,s,overview){
   const bindings={...r,...r.summary,dry:r.dryMass,hSolved:r.outletH,hAir:r.inH,refDuty:r.energy};
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,bindings,v,u);
@@ -360,9 +415,10 @@ export function renderNetworkProcess(root,r,s,overview){
     row("sensible","顯熱量","qKW × shr",r.summary.sensible,"kW")+
     row("latent","潛熱量","qKW × (1 − shr)",r.summary.latent,"kW")+
     row("errorPct","熱平衡 · "+(r.summary.pass?"通過":"需檢查"),"100 × |airDuty − refDuty| / max(|airDuty|,|refDuty|,1)",r.summary.errorPct,"%"));
-  root.innerHTML=balance+airBlock(r,s)+(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
+  root.innerHTML=balance+airBlock(r,s)+(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+headerCalculation(r)+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
     <div class="calc-tools"><label>實體管號<select id="physical-tube"></select></label>
     <label>管內段號<select id="physical-cut"></select></label></div></section><div class="calc-sections"></div>`;
+  showHeaderStep(root,r);
   const tubes=root.querySelector("#physical-tube"),cuts=root.querySelector("#physical-cut"),detail=root.querySelector(".calc-sections");
   for(const t of r.tubeStates) tubes.add(new Option(`第 ${t.tubeId} 管 · 第 ${t.row} 排 · ${t.branch?"支路 "+t.branch:r.commonInlet?"共用入口":"共同尾管"}`,t.tubeId));
   let selected;

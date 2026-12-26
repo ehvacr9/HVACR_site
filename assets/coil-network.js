@@ -63,13 +63,32 @@ export function tubeMap(r,s,metric="air"){
     <div class="network-map" style="--rows:${s.rows}">${cells}</div>`;
 }
 
+function headerReport(r){
+  const {headers:h}=r;
+  if(!h) return "";
+  return `<p class="network-meta">集管採水平光滑管沿程摩擦估算，支口按 B1 至 B${r.branches.length} 等距排列。表中壓降沿各路累計，總壓降按流量加權${r.tail.length?"後加共同尾管壓降":""}。未計三通局部損失、動壓回復、高差及兩相分離。</p>`+
+    table("各支路壓降平衡 · Pa",["支路","進口集管","盤管支路","出口集管","路徑合計","折算末壓偏差"],
+      h.paths.map((b,i)=>["B"+(i+1),n(b.inlet),n(b.coil),n(b.outlet),n(b.loss),n(b.residual,5)]));
+}
+
+function headerTrace(r){
+  const h=r.headers;
+  if(!h) return "";
+  const segments=(title,side)=>table(title+" · 沿流向",["支口","流量 g/s","入口 kPa","比焓 kJ/kg","乾度","密度 kg/m³","黏度 μPa·s","流速 m/s","Re","Darcy f","ΔP Pa"],
+    side.segments.map(t=>["B"+(t.from+1)+" → B"+(t.to+1),n(t.mass*1000,5),n(t.p/1000,5),n(t.h/1000,5),
+      t.q===null?"單相":n(t.q,5),n(t.rho,5),n(t.mu*1e6,5),n(t.velocity,5),n(t.re,1),n(t.f,7),n(t.dp,6)]));
+  return segments("進口集管",h.inlet)+segments("出口集管",h.collector)+
+    table("各路壓力 · 同一匯流基準",["支路","分率 %","支路入口 kPa","支路末端 kPa","進口集管 Pa","出口集管 Pa","路徑壓降 Pa","修正末壓偏差 Pa"],
+      h.paths.map((b,i)=>["B"+(i+1),n(100*r.shares[i],5),n(b.pIn/1000,6),n(b.pOut/1000,6),n(b.inlet,5),n(b.outlet,5),n(b.loss,5),n(b.residual,6)]));
+}
+
 export function networkViews(r,s){
   const iter4a=r.control?.method==="ITER4A";
   const dual=r.control?.pTarget!=null;
   const states=r.tubeStates,evap=s.mode==="evap",sign=evap?-1:1;
   const branch=i=>i?"支路 "+i:r.commonInlet?"共用入口":"共同尾管";
   const order=r.commonInlet?"依出口管號排序":s.branchStarts?"依輸入行序":"依入口管號排序";
-  const direct=!r.tail.length;
+  const direct=!r.tail.length,coupled=r.balance==="coupled";
   const pathRows=(direct?r.branches:[...r.branches,r.tail]).map((ids,index)=>{
     const first=states[ids[0]-1],last=states[ids.at(-1)-1];
     return [branch(first.branch),ids.join(" → "),n(100*(r.shares[index]??1),2),n(first.mass*1000),
@@ -92,8 +111,8 @@ export function networkViews(r,s){
     [r.distribution?"平均風速估算壓降 Pa":"空氣壓降估算 Pa",n(r.dpAir),"兩側熱量差 %",n(r.imbalance,5)],
     ["冷媒進口 °C",n(r.tin),"冷媒出口 °C",n(r.tout)],
     ["入口絕壓 kPa",n(r.pin/1000),"出口絕壓 kPa",n(r.pout/1000)],
-    ["乾空氣流率 kg/s",n(r.dryMass,6),"冷媒加速壓降 kPa",n(r.drops.acceleration)],
-    ["冷媒直管摩擦 kPa",n(r.drops.straight),"冷媒回彎壓降 kPa",n(r.drops.bend)],
+    ["乾空氣流率 kg/s",n(r.dryMass,6),"冷媒加速壓降 kPa",n(r.drops.acceleration/1000,6)],
+    ["冷媒直管摩擦 kPa",n(r.drops.straight/1000,6),"冷媒回彎壓降 kPa",n(r.drops.bend/1000,6)],
     ["冷媒總壓降 kPa",n(r.dp/1000),"出口相態",r.phase],
     ...(r.control?[[evap?"目標過熱度 K":"目標過冷度 K",r.control.target,"盤管試算次數",r.control.trials.length]]:[]),
     ...(iter4a?[["初始流率 kg/h",n(r.control.trials[0].mass*3600),"反求流率 kg/h",n(r.mass*3600)]]:[]),
@@ -103,13 +122,18 @@ export function networkViews(r,s){
       ["流量迭代次數",r.control.outer,"出口壓力偏差 kPa",n(r.pout/1000-r.control.pTarget,5)]
     ]:[]),
     ["總流率 kg/s",n(r.mass,6),r.phase==="液態"?"過冷度 K":r.phase==="兩相"?"出口乾度":"過熱度 K",n(r.phase==="兩相"?r.quality:r.margin)],
-    ["分流算法",evap?r.balance.toUpperCase():r.balance==="balfl6"?"BALFL1 / BALFL6":"平方根法","迭代次數",r.pass],
+    ["集管配置",r.headers?r.headers.geo.mode+" 型"+(r.headers.geo.mode==="U"?"同端":"異端")+"進出":"理想集管","首末支口距 mm",r.headers?s.headerSpan:"—"],
+    ...(r.headers?[
+      ["進口集管內徑 mm",s.headerIn,"出口集管內徑 mm",s.headerOut],
+      ["進口集管加權壓降 Pa",n(r.drops.inlet),"出口集管加權壓降 Pa",n(r.drops.outlet)]
+    ]:[]),
+    ["分流算法",coupled?"全路徑阻力鬆弛":evap?r.balance.toUpperCase():r.balance==="balfl6"?"BALFL1 / BALFL6":"平方根法","迭代次數",r.pass],
     ["末壓最大偏差 Pa",n(r.error,5),"最大出風變化 K",n(r.history.at(-1).drift,7)],
     ["接管方式",direct?"並聯直連出口集管":r.commonInlet?"共用入口後分流":"匯流後經共同尾管","迴路數",r.branches.length],
     ["實體管數",states.length,"每管基礎段",r.cuts],
     ["基礎總段數",states.length*r.cuts,"實算總段數",r.actualSteps]
-  ])+table("冷媒流向 · 支路"+order,["流路","管號順序","流量 %","流量 g/s","壓降 kPa","換熱 kW"],r.commonInlet?[pathRows.at(-1),...pathRows.slice(0,-1)]:pathRows)+
-  `<div class="map-head"><h3>逐管分布 · 氣流由左往右</h3>
+  ])+table("冷媒流向 · 支路"+order,["流路","管號順序","流量 %","流量 g/s","管段壓降 kPa","換熱 kW"],r.commonInlet?[pathRows.at(-1),...pathRows.slice(0,-1)]:pathRows)+
+  headerReport(r)+`<div class="map-head"><h3>逐管分布 · 氣流由左往右</h3>
     <select id="map-field" aria-label="逐管分布項目">${Object.entries(mapFields).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select></div>
     <p class="map-guide">每欄一排，B 表示支路。點選管號可查看該管的分段推導。</p>
     <div id="map-plot">${tubeMap(r,s)}</div>`+
@@ -128,22 +152,26 @@ export function networkViews(r,s){
     <p>以出口壓力求${evap?"露點加過熱度":"泡點減過冷度"}對應的目標焓。目標 ${r.control.target} K，實際偏差 ${n(r.control.actual-r.control.target,5)} K。須達指定單相，溫差偏差小於 0.05 K，焓差絕對值小於目標比熱乘 0.25 K。</p>`+
     table("外層迭代",["輪次","流率 kg/s","出口 kPa","相態",evap?"過熱度 K":"過冷度 K","目標焓 kJ/kg","出口焓 kJ/kg","內層輪次"],
       r.control.trials.map((t,i)=>[i+1,n(t.mass,7),n(t.p/1000),t.phase,n(t.actual,5),n(t.setH/1000),n(t.h/1000),t.pass])):"")+
-    `<h3>實體管網路 · 分流與混風</h3>
-    <p>總壓降按各管冷媒流率占總流率的比例加權${direct?"，支路末管不加回彎":"，共用管計一次"}。直管摩擦 ${n(r.drops.straight)}、回彎 ${n(r.drops.bend)}、加速 ${n(r.drops.acceleration)} kPa。總壓降 ${n(r.dp)} kPa。</p>
+    `<h3>實體管網路 · 分流與混風</h3>`+
+    (coupled?`<p>各路初始均分。${r.headers?"路徑壓降含進口集管、盤管支路與出口集管":"理想集管忽略進、出口集管壓降"}，支路末管不加回彎。${direct?"":"共同尾管以全流量計算一次。"}出口比焓依質量分率加權，混合後以壓力及比焓求溫度。</p>
+    <p>本站參考 Trace71.for 的阻力法，將各路末壓折算至同一出口，再平衡全路徑壓降。以路徑壓降除以分率的 1.75 次方，取阻力的 −1/1.75 次方後歸一化。分率更新採 0.1～0.6 的鬆弛係數。最多 80 輪。</p>
+    <p>直管摩擦 ${n(r.drops.straight)}、回彎 ${n(r.drops.bend)}、加速 ${n(r.drops.acceleration)} Pa。進、出口集管加權壓降分別為 ${n(r.drops.inlet??0)}、${n(r.drops.outlet??0)} Pa。總壓降 ${n(r.dp)} Pa。</p>`+headerTrace(r):
+    `    <p>總壓降按各管冷媒流率占總流率的比例加權${direct?"，支路末管不加回彎":"，共用管計一次"}。直管摩擦 ${n(r.drops.straight)}、回彎 ${n(r.drops.bend)}、加速 ${n(r.drops.acceleration)} Pa。總壓降 ${n(r.dp)} Pa。</p>
     <p>${direct?"各路由等分流量起算，迭代平衡末端壓力。出口集管採絕熱混合，不另計集管壓降。以質量分率加權末端壓力與比焓，再由混合狀態求出口溫度。":r.commonInlet?"共用入口後分流，依各支路末端流率加權出口壓力與焓。混風同步守恆水分。":"支路初始等分，以質量流率加權混合末端壓力與焓，再計算共同尾管。"}後排按錯列投影重疊寬度分配乾空氣流量，以質量加權混合比焓。</p>
     <p>${evap?(r.balance==="balfl2"?"Trace71.for · BALFL2 依支路壓降與分率的 1.75 次方估算阻力，以 −0.571 次方更新分率並歸一化。":"前四輪用 BALFL2，之後以 BALFL5 出口壓力割線法修正分流。"):r.balance==="balfl6"?
       "Trace71.for · 前四輪用 BALFL1 估算支路阻力。第 5 輪起以 BALFL6 的相鄰路徑壓降差與流量守恆求修正量。單輪相對修正上限 3%，第 11 輪起另乘 0.9。割線退化時以 BALFL1 重估。":
       "平方根法 · 各路分率除以該路壓降的平方根後歸一化。"}</p>
     ${iter4a&&r.balance==="balfl6"?"<p>ITER4A 內層若連續兩輪末壓偏差低於 1 Pa，第 13 輪起可暫時固定分流更新風場。超過 20 輪仍需調整分流時，改用 BALFL1 新舊分率的平均值。</p>":""}
-    <p>至少 13 輪。末壓最大偏差本輪小於 500 Pa、前輪小於 1,000 Pa，出口焓變相對殘差本輪小於 0.2%、前輪小於 0.5%，各管出風溫度變化小於 0.0001 K。</p>`+
-    table("分流收斂歷程 · 支路"+order,["輪次","更新方式","各支路質量分率 %","各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
-      [t.pass,t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
+    `)+
+    `<p>至少 13 輪。末壓最大偏差本輪小於 ${coupled?n(r.history.at(-1).tolerance,6):500} Pa，前輪小於本輪容差兩倍，出口焓變相對殘差本輪小於 0.2%、前輪小於 0.5%，各管出風溫度變化小於 0.0001 K。</p>`+
+    table("分流收斂歷程 · 支路"+order,["輪次","更新方式","各支路質量分率 %",coupled?"各路徑壓降 kPa":"各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
+      [t.pass,t.relaxation?t.method+" × "+n(t.relaxation,4):t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
         n(t.error,5),t.delta==null?"—":n(100*t.delta,6),n(t.drift,7),t.moistDrift.toExponential(2),t.waterError.toExponential(2),n(t.pOut/1000)]))+
     (r.distribution?`<p>有效高度 ${n(r.distribution.H)} mm · 風速沿高度線性內插。依空氣進口風量正規化，空氣壓降另以全迎風面平均風速估算。</p>`+
       table("DISTR4 · 逐管風量分配",["管號","下界 mm","上界 mm","乾空氣分率 %","局部／平均風速","Re","氣側 h W/(m²·K)"],
         r.distribution.cells.map((c,i)=>[i+1,n(c.lo),n(c.hi),n(c.amr*100,4),n(c.ratio),n(states[i].detail.g.re,1),n(states[i].detail.g.ha)])):"")+
     table("逐管熱傳 · 最後一輪",["管號","排／段位","流路","下游管","乾空氣 kg/s","進風 °C","出風 °C","換熱 W","UA W/K","管內 h W/(m²·K)"],states.map(t=>
-      [t.tubeId,t.row+"／"+t.slot,branch(t.branch),t.next||(direct?"出口集管":"出口"),n(t.airMass,5),n(t.airIn),n(t.airOut),n(sign*t.heat),n(t.ua),n(t.hi)]))+
+      [t.tubeId,t.row+"／"+t.slot,branch(t.branch),coupled&&t.branch&&r.tail[0]===t.next?"出口集管":t.next||(direct?"出口集管":"出口"),n(t.airMass,5),n(t.airIn),n(t.airOut),n(sign*t.heat),n(t.ua),n(t.hi)]))+
     (evap?table("逐管除濕",["管號","進風 g/kg乾空氣","出風 g/kg乾空氣","凝結水 kg/h"],states.map(t=>[t.tubeId,n(t.wIn*1000),n(t.wOut*1000),n(t.cond*3600,5)])):"")+
     table("冷媒側 · 逐管焓與壓降",["管號","g/s","入口 kJ/kg","出口 kJ/kg","入口 kPa","出口 kPa","直管 Pa","加速 Pa","回彎 Pa","中心距 mm"],states.map(t=>
       [t.tubeId,n(t.mass*1000),n(t.hIn/1000),n(t.hOut/1000),n(t.pIn/1000),n(t.pOut/1000),n(t.friction),n(t.acceleration),n(t.bend),n(t.cc)]));

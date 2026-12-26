@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=45">
+  <link rel="stylesheet" href="assets/coil.css?v=46">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -126,6 +126,21 @@
                 </label>
                 <small id="route-help">每路一行，預設直連出口集管。共同尾管選填，另加末行。</small>
                 <output id="route-info" aria-live="polite"></output>
+                <section class="header-settings" aria-label="冷媒集管">
+                  <label>進出口集管
+                    <select id="headerMode" aria-describedby="header-note">
+                      <option value="U">U 型 · 同端進出</option>
+                      <option value="Z">Z 型 · 異端進出</option>
+                      <option value="ideal">理想集管 · 忽略壓降</option>
+                    </select>
+                  </label>
+                  <div id="header-dims">
+                    <label>進口內徑 mm<input id="headerIn" name="headerIn" type="number" value="22" min="2" max="300" step="any" required></label>
+                    <label>出口內徑 mm<input id="headerOut" name="headerOut" type="number" value="22" min="2" max="300" step="any" required></label>
+                    <label>首末支口距 mm<input id="headerSpan" name="headerSpan" type="number" value="400" min="1" max="20000" step="any" required></label>
+                  </div>
+                  <small id="header-note"></small>
+                </section>
                 <details id="air-profile-details">
                   <summary>進風分布 · 選填</summary>
                   <label>高度與風速資料<textarea id="airProfile" rows="5" spellcheck="false" maxlength="800" placeholder="留空採均勻進風" aria-describedby="air-profile-help"></textarea></label>
@@ -205,7 +220,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=81"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=82"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

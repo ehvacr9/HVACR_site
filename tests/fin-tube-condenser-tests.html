@@ -71,7 +71,20 @@ try{
   assert($("#status").textContent.includes("比較圖"),"構型檢核");
   $("#staggered").click();
   setFields({rows:4,length:900});
+  nodes[6].click(); // Validation moved the editor to the tube array.
   assert($("#routePreset").value==="row" && !$("#estimate").checked && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
+  assert($("#headerMode").value==="U" && !$("#headerIn").disabled && $(".header-caption").textContent.includes("U 型"),"預設同端進出");
+  setFields({headerMode:"Z",headerSpan:360});
+  assert($(".header-caption").textContent.includes("Z 型 · 首末支口距 360"),"集管方向與支口距連動");
+  $("#show-definitions").click();
+  $('#param-rows [data-key="headerSpan"]').focus();
+  assert($("#detail").textContent.includes("Z 型集管") && $("#detail").textContent.includes("360 mm"),"集管定義與示意一致");
+  $("#close-help").click();
+  setFields({headerMode:"ideal"});
+  assert($("#header-dims").hidden && $("#headerIn").disabled,"理想集管不採計尺寸");
+  setFields({headerMode:"U",headerSpan:400,headerIn:""});
+  assert($("#fix-input").textContent.includes("進口內徑"),"無效集管內徑");
+  setFields({headerIn:22});
   const beforeStop=$("#routes").value;
   const defaultPaths=beforeStop.split("\n").map(line=>line.split(" "));
   assert(defaultPaths.length===4 && defaultPaths.every(line=>line.length===16) &&
@@ -135,7 +148,7 @@ try{
   const manual="7 8 4\n5 6 2\n3 1";
   setFields({routes:manual});
   assert($("#routePreset").value==="manual" && $('[data-port="out"][data-end="1"]') &&
-    $('[data-from="4"][data-to="3"][data-path="1"]') && $(".common-path") && !$(".outlet-header"),"依文字行序匯入多支共同尾管");
+    $('[data-from="4"][data-to="3"][data-path="1"]') && $(".common-path") && $(".outlet-header"),"依文字行序匯入多支共同尾管");
   setFields({routePreset:"row"});
   setFields({routePreset:"manual"});
   assert($("#routes").value===manual,"切回手動保留草稿");
@@ -353,6 +366,7 @@ try{
     assert($(".circuit-status").textContent==="報告分流" && ratios().join()===reported.join(),"報告與接管圖分流一致");
     assert(rows.length===reported.length+Number(shared) && rows.at(-1).textContent.includes("尾管")===shared &&
       !!$(".common-path")===shared,"僅自訂尾管時附加共同流路");
+    assert(doc.querySelectorAll(".header-loss").length===reported.length && $("#results").textContent.includes("進口集管加權壓降"),"集管壓降回填示意與報告");
     assert(doc.documentElement.scrollWidth<=375,"接管分流圖手機寬度");
     $('[data-page="report"]').click();
   }
@@ -363,7 +377,7 @@ try{
   assert($('[data-port="in"][data-end="26"]') && $('[data-port="out"][data-end="40"]') &&
     $('[data-from="6"][data-to="19"][data-path="1"]'),"冷凝器入口、匯流與出口");
   $('[data-branch="1"]').click();
-  assert($('[data-circuit-tube="26"].lit') && $(".circuit-sequence").textContent.includes("6 → 匯流 → 19"),"鎖定支路");
+  assert($('[data-circuit-tube="26"].lit') && $(".circuit-sequence").textContent.includes("6 → 出口集管 → 匯流 → 19"),"鎖定支路");
   setFields({routes:cond12.routes+" 40"});
   assert(!$(".circuit-link") && !ratios().length && $(".circuit-warning").textContent.includes("重複"),"接管錯誤清除舊流向");
   await submit();
@@ -387,6 +401,14 @@ try{
   $('[data-tube="19"]').click();
   assert($("#workspace").dataset.view==="process"&&$("#physical-tube").value==="19","由分布圖定位實體管");
   assert($("#process").textContent.includes("顯熱比")&&$("#process").textContent.includes("潛熱量"),"實體管網熱平衡推導");
+  const pick=$("#header-section");
+  assert(pick.options.length===4 && $("#header-equations math") && $("#process").textContent.includes("全路徑阻力鬆弛"),"集管計算書");
+  pick.value="3";pick.dispatchEvent(new Event("change"));
+  assert($("#header-equations").textContent.includes("本段壓降") && !/NaN|undefined|Infinity/.test($("#header-equations").textContent),"出口段切換與物性");
+  const branch=$("#header-branch"),previous=$("#branch-equations").textContent;
+  branch.selectedIndex=2;branch.dispatchEvent(new Event("change"));
+  assert(branch.options.length===3 && $("#branch-equations").textContent!==previous &&
+    $("#branch-equations").textContent.includes("折算末壓偏差") && !/NaN|undefined|Infinity|—/.test($("#branch-equations").textContent),"各支路更新權重與折算末壓");
   $("#physical-cut").value="8";
   $("#physical-cut").dispatchEvent(new Event("change"));
   assert($("#physical-tube").selectedOptions[0].textContent.includes("共同尾管") && $(".calc-sections math") &&
@@ -428,7 +450,7 @@ try{
   $("#condenser").click();
   assert(!$("#estimate").checked && $("#routes").value.includes("19 39 20 40"),"接管快照");
   nodes[6].click();
-  setFields({ncuts:1,routePreset:"depth"});
+  setFields({ncuts:1,routePreset:"depth",headerMode:"Z"});
   assert($("#route-info").textContent.includes("無法整除") && $("#routes").value.split("\n").length===3,"40 支 3 路明示長度差且無隱含尾管");
   assert($(".circuit-link") && ratios().every(v=>v==="—"),"新配置清除上次分流比");
   await submit();
@@ -437,6 +459,11 @@ try{
   verifyShares();
   assert(!/EVAP-COND/.test(doc.body.textContent),"關聯式及報告採學術文獻名稱");
 
+  nodes[6].click();
+  setFields({headerMode:"ideal"});
+  assert(!$(".header-loss") && !$("#header-section") && !$(".summary"),"修改集管清除舊結果");
+  await submit();
+  assert($("#results").textContent.includes("理想集管") && !$("#header-section") && !$(".header-loss"),"理想集管基準報告");
   log.textContent="PASS "+checks+" 項數值檢查及介面流程";
 }catch(e){log.textContent="FAIL "+e.stack;throw e}
 </script>

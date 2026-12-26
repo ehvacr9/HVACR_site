@@ -1,5 +1,9 @@
 // Render the solver's expression notation without evaluating it.
 const symbols={
+  headerD:"D_h",headerL:"L_s",headerA:"A_h",headerV:"u_h",headerX:"x",headerDP:"ΔP_s",
+  inletDP:"ΔP_in",outletDP:"ΔP_out",coilDP:"ΔP_coil",pathDP:"ΔP_path",
+  tapP:"P_end,i",exitP:"P_*,i",mixedP:"P_m",pathError:"ε_P,i",firstDP:"ΔP_1",
+  oldShare:"w_i",newShare:"w_i′",relaxation:"α",pathWeight:"a_i",weightSum:"a_sum",pathMass:"ṁ_i",
   minArea:"A_c",sigmaAir:"σ",fluxF:"G_c",reF:"Re_Dc",dhF:"D_h,c",
   blendZ:"ξ",blendW:"w",jLow:"j_L",jHigh:"j_H",fLow:"f_38",fHigh:"f_43",
   bandL:"Re_L",bandH:"Re_H",responseL:"Y_L",responseH:"Y_H",slopeL:"d_L",slopeH:"d_H",secant:"s_Y",
@@ -46,9 +50,9 @@ function variable(name){
   const mi=`<mi>${esc(base)}</mi>`;
   return sub?`<msub>${mi}<mtext>${esc(sub)}</mtext></msub>`:mi;
 }
-function numeric(v){
+function numeric(v,precision=7){
   if(!Number.isFinite(v)) return "<mtext>—</mtext>";
-  const [mantissa,power]=String(+Math.abs(v).toPrecision(7)).split("e");
+  const [mantissa,power]=String(+Math.abs(v).toPrecision(precision)).split("e");
   const result=`<mn>${mantissa}</mn>`+(power?`<mo>×</mo><msup><mn>10</mn><mn>${Number(power)}</mn></msup>`:"");
   return v<0?fence("(",op("−")+result,")"):group(result);
 }
@@ -70,7 +74,11 @@ export function math(expression,bindings,wrap=false){
     if(/^\d/.test(token)) return `<mn>${token}</mn>`;
     if(token.endsWith("ᵢ")) return `<msub>${variable(token.slice(0,-1))}<mi>i</mi></msub>`;
     if(tokens[pos]==="(") return group(variable(token)+atom());
-    if(bindings && tokens[pos]!=="=" && Object.hasOwn(bindings,token)) return numeric(bindings[token]);
+    if(bindings && tokens[pos]!=="=" && Object.hasOwn(bindings,token)){
+      // Sub-Pa balancing residuals can disappear when absolute pressures
+      // on the order of MPa are printed at normal report precision.
+      return numeric(bindings[token],["tapP","exitP","mixedP"].includes(token)?15:7);
+    }
     return variable(token);
   }
   function power(denominator=false){

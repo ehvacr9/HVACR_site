@@ -1,16 +1,16 @@
 import {studies} from "./coil-sources.js?v=4";
-import {connectCircuits} from "./coil-circuits.js?v=5";
-import {math} from "./coil-math.js?v=15";
+import {connectCircuits} from "./coil-circuits.js?v=6";
+import {math} from "./coil-math.js?v=16";
 import {airSources,fins} from "./coil-air.js?v=8";
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=3";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=4";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=26";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=35";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=27";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=36";
 import {presetRoutes} from "./coil-routing.js?v=10";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=19";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=20";
 
-import {connectGuide} from "./coil-guide.js?v=44";
+import {connectGuide} from "./coil-guide.js?v=45";
 
 import {reportHTML} from "./coil-report.js?v=15";
 const $=id=>document.getElementById(id);
@@ -76,7 +76,7 @@ $("parameters").innerHTML=[2,3,4,0,1].map(parameterCard).join("");
 const increments={
   pt:.1,pl:.1,od:.01,id:.01,fp:.1,th:.01,air:.1,atm:.01,
   sat:.1,sh:.1,temp:.1,mass:.001,faceSpeed:.01,refVolume:.01,xin:.01,target:.1,
-  kc:.01,ke:.01,jC:.0001,fC:.0001,jM:.01,fM:.01
+  kc:.01,ke:.01,jC:.0001,fC:.0001,jM:.01,fM:.01,headerIn:.5,headerOut:.5,headerSpan:10
 };
 for(const field of form.querySelectorAll('input[type="number"]')){
   const label=field.closest("label"),row=document.createElement("span");
@@ -117,7 +117,7 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=36",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=37",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -420,6 +420,11 @@ function invalidate(){
   const info=$("grid-info");
   delete info.dataset.cuts;
   const network=!$("estimate").checked;
+  const headerMode=network?$("headerMode").value:"ideal",ideal=headerMode==="ideal";
+  $("header-dims").hidden=ideal;
+  for(const node of $("header-dims").querySelectorAll("input,button")) node.disabled=ideal;
+  $("header-note").textContent=ideal?"忽略集管壓降，供基準比較。":
+    "依管號欄的支路行序等距接入。B1 端進口，"+(headerMode==="U"?"B1":"末路")+" 端出口。採水平光滑管摩擦估算，請按實際尺寸修改。";
 
   $("network-panel").hidden=!network;
   $("control-field").hidden=!network;
@@ -457,6 +462,7 @@ function invalidate(){
   try{
     let grid;
     if(network){
+      s.headerMode=headerMode;
       grid=tubeGrid(s.rows*s.across,s.ncuts??8);
       gridField="routes";
       layout=readLayout(s);
@@ -618,7 +624,7 @@ function render(r,s){
     $("alerts").append(line);
   }
   if(s.links){
-    circuits.publish(r.shares);
+    circuits.publish(r.shares,r.headers);
     const views=networkViews(r,s);
     renderNetworkProcess($("process"),r,s,views.process);
     results.innerHTML=views.report;
@@ -677,7 +683,7 @@ function startRun(){
     if(ready){clearTimeout(loadTimer);return}
     if(progress){
       status.textContent=progress.pass?
-        `逐管迭代第 ${progress.pass} 輪 · 支路末壓偏差 ${progress.error.toFixed(2)} Pa · 風溫變化 ${progress.drift.toPrecision(3)} K`:
+        `逐管迭代第 ${progress.pass} 輪 · 折算末壓偏差 ${progress.error.toFixed(2)} Pa · 風溫變化 ${progress.drift.toPrecision(3)} K`:
         progress.outer?`流量第 ${progress.outer} 輪 · 壓力第 ${progress.inner} 輪 · 試算 ${progress.i} 次 · ${progress.mass.toFixed(6)} kg/s`:`反求第 ${progress.i} 輪 · 冷媒流率 ${progress.mass.toFixed(6)} kg/s`;
       $("busy-progress").textContent=status.textContent;
       return;

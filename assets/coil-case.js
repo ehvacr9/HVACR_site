@@ -10,6 +10,14 @@ export function caseRows(r,s){
     ["出風溫度","°C",r.airOut],["出風相對濕度","%",r.rhOut],
     ["凝結水量","kg/h",r.cond*3600],
     ["空氣側壓降","Pa",g.dpAir],["冷媒側壓降","kPa",r.dp/1000],
+    ...(r.tubeStates?[
+      ["進出口集管","",r.headers?r.headers.geo.mode+" 型":"理想集管"],
+      ["進口集管加權壓降","Pa",r.drops.inlet??0],["出口集管加權壓降","Pa",r.drops.outlet??0],
+      ...(r.headers?[["進口集管內徑","mm",s.headerIn],["出口集管內徑","mm",s.headerOut],["首末支口距","mm",s.headerSpan]]:[]),
+      ...r.shares.flatMap((share,i)=>[
+        ["B"+(i+1)+" 分流比","%",share*100],["B"+(i+1)+" 進口集管壓降","Pa",r.headers?.paths[i].inlet??0],
+        ["B"+(i+1)+" 出口集管壓降","Pa",r.headers?.paths[i].outlet??0]])
+    ]:[]),
     ["氣側熱傳因子 j","",g.j??r.bankAll.j],["氣側摩擦因子 f","",r.pressureAir.f],
     ["最小流通面積 Ac","m²",r.pressureAir.minArea],["截縮比 σ","",r.pressureAir.sigmaAir],
     ["最窄截面質量通量 Gc","kg/(m²·s)",r.pressureAir.fluxF],
