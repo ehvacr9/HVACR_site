@@ -30,11 +30,19 @@ export function caseRows(r,s){
         ["B"+(i+1)+" 分流比","%",share*100],["B"+(i+1)+" 進口集管壓降","Pa",r.headers?.paths[i].inlet??0],
         ["B"+(i+1)+" 出口集管壓降","Pa",r.headers?.paths[i].outlet??0]])
     ]:[]),
-    ["氣側熱傳因子 j","",g.j??r.bankAll.j],["氣側摩擦因子 f","",r.pressureAir.f],
+    ["進風分布","",r.distribution?"量測分布":"均勻進風"],
+    ["氣側面積平均熱傳係數","W/(m²·K)",r.pressureAir.meanHa??g.ha],
+    ...(r.distribution?[
+      ["氣側面積平均 j","",r.pressureAir.j],["氣側面積平均 f","",r.pressureAir.f],
+      ["各高度最低路徑壓降","Pa",r.pressureAir.minPath],
+      ["各高度最高路徑壓降","Pa",r.pressureAir.maxPath]
+    ]:[["氣側熱傳因子 j","",g.j??r.bankAll.j],["氣側摩擦因子 f","",r.pressureAir.f]]),
     ["最小流通面積 Ac","m²",r.pressureAir.minArea],["截縮比 σ","",r.pressureAir.sigmaAir],
-    ["最窄截面質量通量 Gc","kg/(m²·s)",r.pressureAir.fluxF],
-    ["進口密度 ρ₁","kg/m³",r.pressureAir.rho1],["出口密度 ρ₂","kg/m³",r.pressureAir.rho2],
-    ["平均密度 ρm","kg/m³",r.pressureAir.rhoM],
+    ...(r.distribution?[]:[
+      ["最窄截面質量通量 Gc","kg/(m²·s)",r.pressureAir.fluxF],
+      ["進口密度 ρ₁","kg/m³",r.pressureAir.rho1],["出口密度 ρ₂","kg/m³",r.pressureAir.rho2],
+      ["平均密度 ρm","kg/m³",r.pressureAir.rhoM]
+    ]),
     ["進出口損失基準","",r.pressureAir.sources.basis.note],
     ["進口收縮係數 Kc","",r.pressureAir.kc],["出口擴張係數 Ke","",r.pressureAir.ke],
     ["進口收縮 ΔPi","Pa",r.pressureAir.entryLoss],["摩擦項 ΔPf","Pa",r.pressureAir.coreLoss],

@@ -1,4 +1,4 @@
-import {studies} from "./coil-sources.js?v=4";
+import {studies} from "./coil-sources.js?v=5";
 import {waveGeometry,waveSlope} from "./coil-correlations.js?v=10";
 import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=1";
 
@@ -23,11 +23,11 @@ const frictionBases={
   combined:{label:"合併式",note:"自訂 f 已含進出口損失，只另計密度變化的影響。"},
   core:{label:"分列式",separate:true,note:"自訂 f 僅含芯體摩擦。依同一試驗基準另計進口收縮與出口擴張損失。"}
 };
-export function airSources(s,trace){
+export function airSources(s,trace,local=false){
   const fin=fins[s.styleFin??"plain"];
   if(!fin) throw new RangeError("不支援此鰭片形狀。");
   const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name+
-    (trace?.band?" · 進風基準"+trace.method:"");
+    (trace?.band?(local?" · 局部":" · 進風基準")+trace.method:"");
   const loss=s.airDrop==="power"?"自訂 f 冪律":fin.name+" · "+studies[fin.f].name;
   const key=s.airDrop==="power"?(s.lossBasis==="core"?"core":"combined"):fin.f;
   const basis=frictionBases[key];
@@ -102,13 +102,17 @@ function waveRange(g){
 // Kays & London, Compact Heat Exchangers, gas-side pressure loss.
 // CoolProp Vha uses kg of humid air (consistent with G), not kg dry air.
 // Use inlet static pressure at both ends for this low-Mach rating estimate.
-export function airPressure(cp,s,g,airOut,wo){
+function checkDrop(dp,pressure){
+  if(!(dp>0&&dp<.1*pressure))
+    throw new RangeError("空氣側壓降超出正值且低於進口絕壓 10% 的適用範圍，請核對流量與阻力係數。");
+}
+export function airPressure(cp,s,g,airOut,wo,strip=null){
   const {face,d,air,outer,total,gap,minArea,dhF,fluxF,reF}=g;
   const sigmaAir=minArea/face,tubeArea=Math.PI*d*total,areaRatio=outer/tubeArea;
   const factor=frictionFactor(s,g,reF,dhF,areaRatio);
   const {f}=factor;
   if(!(reF>=300&&reF<=8000&&f>0&&f<1)) throw new RangeError("最窄流道的 Re 或摩擦因子超出工具範圍，請檢查風量、管距及鰭片幾何。");
-  const sources=airSources(s,g.colburnTrace);
+  const sources=airSources(s,g.colburnTrace,!!strip);
   const automatic=[s.airHeat!=="power"?"j":"",s.airDrop!=="power"?"f":""].filter(Boolean).join("、");
   const outside=s.styleFin==="wave"&&automatic?waveRange(g):[];
   const rangeWarning=outside.length?"波浪型 "+automatic+" 超出 Wang 等（2002）表 2 範圍（"+outside.join("、")+"），屬外推估算。":"";
@@ -122,15 +126,76 @@ export function airPressure(cp,s,g,airOut,wo){
     throw new RangeError("請檢查出風比容及進出口局部損失係數。");
   // Wang, Thermal Design of Heat Exchangers, pp. 109–111. Setting Kc and
   // Ke to zero leaves the reversible area change and acceleration intact.
-  const rho1=air.rho,rho2=1/vo,rhoM=(rho1+rho2)/2;
+  let rho1=air.rho;
+  if(strip){
+    const vi=cp.HAPropsSI("Vha","P",air.pressure,"T",strip.airIn+273.15,"W",strip.wIn);
+    if(!(vi>0&&vi<1e30)) throw new RangeError("請檢查管前濕空氣比容。");
+    rho1=1/vi;
+  }
+  const rho2=1/vo,rhoM=(rho1+rho2)/2;
   const scale=fluxF**2/2;
-  const entryLoss=scale*(1-sigmaAir**2+kc)/rho1;
-  const coreLoss=scale*f*outer/(rhoM*minArea);
+  // Use the actual bank depth for the correlation, but only one row of
+  // wetted surface per strip. The local width cancels from Ao / Ac.
+  const entryLoss=!strip||strip.row===1?scale*(1-sigmaAir**2+kc)/rho1:0;
+  const coreLoss=scale*f*outer/(rhoM*minArea)/(strip?g.n:1);
   const accelLoss=2*scale*(1/rho2-1/rho1);
-  const exitLoss=-scale*(1-sigmaAir**2-ke)/rho2;
+  const exitLoss=!strip||strip.row===g.n?-scale*(1-sigmaAir**2-ke)/rho2:0;
   const dpAir=entryLoss+coreLoss+accelLoss+exitLoss;
-  if(!(dpAir>0&&dpAir<.1*air.pressure))
-    throw new RangeError("空氣側壓降超出正值且低於進口絕壓 10% 的適用範圍，請核對流量與阻力係數。");
+  // A single outlet row can recover static pressure.
+  if(!strip) checkDrop(dpAir,air.pressure);
   return {minArea,gap,sigmaAir,fluxF,reF,dhF,tubeArea,areaRatio,factor,f,rho1,rho2,rhoM,kc,ke,
     entryLoss,accelLoss,coreLoss,exitLoss,dpAir,sources,warning};
+}
+
+// Prescribed velocity profile, not a plenum pressure/flow balance.
+// Each row carries 100% of the dry air. With a common inlet state, its
+// dry mass shares are also inlet volume shares. Sum Q_i Δp_i / Q over
+// all rows; never apply a mean f to the square of the mean velocity.
+export function distributedAirPressure(cp,s,bank,cells,tubes){
+  const totals={entryLoss:0,coreLoss:0,accelLoss:0,exitLoss:0};
+  const byRow=Array.from({length:s.rows},()=>({...totals,dpAir:0}));
+  const warnings=new Set();
+  const sources=airSources(s);
+  let j=0,f=0,blended=0;
+  for(const [i,t] of tubes.entries()){
+    const g=t.detail.g,cell=cells[i];
+    // g contains the local film and Gc but its outer and total refer to
+    // ONE tube. Both areas in the bank correlation must use the same basis.
+    let loss;
+    try{
+      loss=airPressure(cp,s,{...g,outer:bank.outer,total:bank.total},t.airOut,t.wOut,t);
+    }catch(error){
+      if(!(error instanceof RangeError)) throw error;
+      throw new RangeError("第 "+t.row+" 排第 "+t.slot+" 支（管號 "+t.tubeId+"）"+error.message);
+    }
+    if(loss.warning) warnings.add(loss.warning);
+    if(loss.factor.blend) blended++;
+    const row=byRow[t.row-1];
+    for(const key in totals) row[key]+=cell.amr*loss[key];
+    row.dpAir+=cell.amr*loss.dpAir;
+    j+=g.j;
+    f+=loss.f;
+    t.airLoss={...loss,velocity:bank.velocity*cell.ratio,weight:cell.amr,
+      weightedDrop:loss.dpAir*cell.amr,pathDrop:loss.dpAir};
+  }
+  // Reverse the same conservative overlap matrix used for enthalpy mixing.
+  // This gives the downstream pressure cost of air entering each height.
+  for(let i=tubes.length-1;i>=s.across;i--){
+    for(const [id,massShare] of cells[i].feeds){
+      const upstream=tubes[id-1].airLoss;
+      upstream.pathDrop+=tubes[i].airLoss.pathDrop*(massShare/upstream.weight);
+    }
+  }
+  for(const row of byRow) for(const key in totals) totals[key]+=row[key];
+  const dpAir=totals.entryLoss+totals.coreLoss+totals.accelLoss+totals.exitLoss;
+  checkDrop(dpAir,bank.air.pressure);
+  const paths=tubes.slice(0,s.across).map(t=>t.airLoss.pathDrop);
+  const minPath=Math.min(...paths),maxPath=Math.max(...paths);
+  if(!(minPath>0&&maxPath<.1*bank.air.pressure))
+    throw new RangeError("部分高度的沿程壓降超出適用範圍，請檢查量測風速及阻力係數。");
+  const {minArea,gap,sigmaAir,dhF,kc,ke}=tubes[0].airLoss;
+  sources.heat+=" · 逐管關聯式";
+  sources.loss+=" · 逐管關聯式"+(blended?" · "+blended+" / "+tubes.length+" 管採平滑過渡":"");
+  return {...totals,dpAir,byRow,minPath,maxPath,local:true,minArea,gap,sigmaAir,dhF,kc,ke,sources,
+    j:j/tubes.length,f:f/tubes.length,warning:[...warnings].join(" ")};
 }

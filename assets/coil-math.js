@@ -9,6 +9,8 @@ const symbols={
   inletDP:"ΔP_in",outletDP:"ΔP_out",coilDP:"ΔP_coil",pathDP:"ΔP_path",
   tapP:"P_end,i",exitP:"P_*,i",mixedP:"P_m",pathError:"ε_P,i",firstDP:"ΔP_1",
   oldShare:"w_i",newShare:"w_i′",relaxation:"α",pathWeight:"a_i",weightSum:"a_sum",pathMass:"ṁ_i",
+  airWeight:"w_i",stripDrop:"ΔP_r,i",weightedDrop:"wΔP_r,i",stripHeight:"Δy_i",profileH:"H",
+  stripSpeed:"V_fr,i",filmSpeed:"V_m,i",filmVol:"v_m,i",inVol:"v_in",tubeOuter:"A_o,i",
   minArea:"A_c",sigmaAir:"σ",fluxF:"G_c",reF:"Re_Dc",dhF:"D_h,c",
   blendZ:"ξ",blendW:"w",jLow:"j_L",jHigh:"j_H",fLow:"f_38",fHigh:"f_43",
   bandL:"Re_L",bandH:"Re_H",responseL:"Y_L",responseH:"Y_H",slopeL:"d_L",slopeH:"d_H",secant:"s_Y",

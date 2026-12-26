@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=18";
+import {math} from "./coil-math.js?v=19";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -179,47 +179,68 @@ function airFactor(key,title,trace,result,bindings){
     line(key,title,`(1 − blendW) × ${left} + blendW × ${right}`,inputs,result);
 }
 
-function airBlock(r,s){
-  const g=r.bankAll??r.g,j=g.colburnTrace,loss=r.pressureAir;
+function airSummary(loss){
+  return block("空氣側 · 逐排等效壓降","Kays & London (1984) 式 (2-26a) · 本站依指定進風分布分排估算",
+    "<p>各排按乾空氣流量分率加權，再沿深度累加。入口狀態一致，乾空氣分率等於入口風量分率。各管的熱傳與摩擦因子請見下方逐管推導。</p>"+
+    table(["管排","收縮 Pa","摩擦 Pa","加速 Pa","回復 Pa","加權壓降 Pa"],
+      loss.byRow.map((row,i)=>[i+1,row.entryLoss,row.coreLoss,row.accelLoss,row.exitLoss,row.dpAir]))+
+    line("dpAir","風量加權等效壓降","entryLoss + coreLoss + accelLoss + exitLoss",loss,loss.dpAir,"Pa")+
+    "<p>各管外表面積相同，面積平均值僅供比較。壓降採用各管的局部摩擦因子，未計水膜滯留或風箱再分配。</p>"+
+    table(["平均 h "+filmUnit,"平均 j","平均 f","最低沿程壓降 Pa","最高沿程壓降 Pa"],
+      [[loss.meanHa,loss.j,loss.f,loss.minPath,loss.maxPath]]));
+}
+
+function airBlock(r,s,tube){
+  if(r.pressureAir.local&&!tube) return airSummary(r.pressureAir);
+  const g=tube?.detail.g??r.bankAll??r.g,j=g.colburnTrace,loss=tube?.airLoss??r.pressureAir;
   const b={...s,...g,...loss,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho,zDry:g.z};
+  if(tube){
+    const c=r.distribution.cells[tube.tubeId-1];
+    Object.assign(b,{outer:r.bankAll.outer,total:r.bankAll.total,tubeOuter:g.outer,
+      airWeight:c.amr,profileH:r.distribution.H,stripHeight:c.hi-c.lo,velocity:r.velocity,
+      stripSpeed:loss.velocity,filmSpeed:g.velocity,filmVol:g.air.vol,inVol:r.inletFilm.vol,stripDrop:loss.dpAir});
+  }
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
   const passage=row("diagonal","對角管距","√(b² + (a/2)²)",g.diagonal,"m")+
     row("gap","最窄流道寬度",g.n>1?"min(a − dc,2 × (diagonal − dc))":"a − dc",loss.gap,"m")+
     row("minArea","最小流通面積","face × (1 − t/p) × gap/a",loss.minArea,"m²")+
     row("sigmaAir","截縮比","minArea / face",loss.sigmaAir)+
-    row("fluxF","最窄截面質量通量","rho1 × flow / (3600 × minArea)",loss.fluxF,"kg/(m²·s)")+
+    row("fluxF","最窄截面質量通量",tube?"rho × filmSpeed × face / minArea":"rho1 × flow / (3600 × minArea)",loss.fluxF,"kg/(m²·s)")+
     row("reF",j.wave?"熱傳與壓降雷諾數":"壓降雷諾數","fluxF × dc / mu",loss.reF)+
     row("dhF",j.wave?"共用水力直徑":"壓降水力直徑","4 × minArea × n × b / outer",loss.dhF,"m");
-  return block((r.bankAll?"全盤管進風基準 · ":"03　")+"空氣側熱傳與壓降",
+  return block((tube?"第 "+tube.tubeId+" 管 · 局部":r.bankAll?"全盤管進風基準 · ":"03　")+"空氣側熱傳與壓降",
     escape(loss.sources.heat)+"。摩擦因子採 "+escape(loss.sources.loss)+"，代入 Kays & London (1984) 式 (2-26a)。AHRI 410 §6.2.4.6 另需乾濕面試驗資料。",
     "<p>"+escape(loss.sources.heat+"。"+(s.airHeat==="power"?"":loss.sources.fin.geometry+"。")+loss.warning)+
-    (r.bankAll?"此處為全盤管入口基準，各管熱傳以局部膜物性計算。":"")+"</p>"+
+    (tube?"本管採局部膜物性。流道與水力直徑採全盤幾何，壓降摩擦項取一排的面積比。":r.bankAll?"此處為全盤管入口基準，各管熱傳以局部膜物性計算。":"")+"</p>"+
+    (tube?row("stripSpeed","入口基準局部面速","velocity × airWeight × profileH / stripHeight",loss.velocity,"m/s")+
+      row("filmSpeed","局部膜溫面速","stripSpeed × filmVol / inVol",g.velocity,"m/s"):"")+
     table(["ρ kg/m³","μ Pa·s","k W/(m·K)","cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.rho,g.air.mu,g.air.k,g.air.cp,g.air.ca]])+
     (j.wave?passage+waveInputs(j,b):
-      row("flux","迎風淨截面質量通量","(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
+      row("flux","迎風淨截面質量通量",tube?"rho × filmSpeed × face / open":"(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
       row("re","雷諾數","flux × dc / mu",g.re))+
     row("pr","普朗特數","cp × mu / k",g.pr)+
     `<p>${escape(j.branch)}　本站雷諾數限制 300 至 8000。下表列出本次使用的底數與指數。</p>`+
-    airFactor("j","熱傳因子",j,g.j,b)+
-    row("ha","氣膜係數",j.wave?"j × fluxF × cp / pr^(2/3)":"j × flux × cp / pr^0.66667",g.ha,filmUnit)+
+    airFactor("j",tube?"局部熱傳因子":"熱傳因子",j,g.j,b)+
+    row("ha",tube?"局部氣膜係數":"氣膜係數",j.wave?"j × fluxF × cp / pr^(2/3)":"j × flux × cp / pr^0.66667",g.ha,filmUnit)+
     (j.wave?"":passage)+
     row("ratio","等效半徑比","1.27 × min(a,diagonal)/d × √(max(a,diagonal)/min(a,diagonal) − 0.3)",g.ratio)+
     row("zDry","鰭片參數","√(2 × ha/(kf × t)) × d/2 × (ratio − 1) × (1 + 0.35 × ln(ratio))",g.z)+
-    row("eta","乾鰭效率","tanh(zDry)/zDry",g.eta)+row("effective","有效面積","outer − fins × (1 − eta)",g.effective,"m²")+
-    row("surfaceEfficiency","總表面效率","effective / outer",g.surfaceEfficiency)+
+    row("eta","乾鰭效率","tanh(zDry)/zDry",g.eta)+row("effective","有效面積",tube?"tubeOuter − fins × (1 − eta)":"outer − fins × (1 − eta)",g.effective,"m²")+
+    row("surfaceEfficiency","總表面效率",tube?"effective / tubeOuter":"effective / outer",g.surfaceEfficiency)+
     (loss.factor.wave?(j.wave?"":waveInputs(loss.factor,b)):
       row("tubeArea","全長裸管基準面積","π × d × total",loss.tubeArea,"m²")+
       row("areaRatio","外表面積比","outer / tubeArea",loss.areaRatio))+
-    `<p>${escape(loss.sources.loss)}${loss.factor.branch?" · "+escape(loss.factor.branch):""} · 表面摩擦因子，以下 Re 以最窄截面計。壓降採整體進風與混合出風，未計水膜阻力。</p>`+
+    `<p>${escape(loss.sources.loss)}${loss.factor.branch?" · "+escape(loss.factor.branch):""} · 表面摩擦因子，以下 Re 以最窄截面計。壓降採${tube?"本管進出風密度":"整體進風與混合出風"}，未計水膜阻力。</p>`+
     airFactor("f","摩擦因子",loss.factor,loss.f,b)+
     `<p>${escape(loss.sources.basis.label)} · ${escape(loss.sources.basis.note)}</p>`+
     table(["進口密度 ρ₁ kg/m³","出口密度 ρ₂ kg/m³","進口 Kc","出口 Ke"],[[loss.rho1,loss.rho2,loss.kc,loss.ke]])+
     row("rhoM","平均濕空氣密度","(rho1 + rho2)/2",loss.rhoM,"kg/m³")+
-    row("entryLoss","進口收縮","fluxF²/2 × (1 − sigmaAir² + kc)/rho1",loss.entryLoss,"Pa")+
-    row("coreLoss",loss.sources.basis.separate?"芯體摩擦":"芯體摩擦與進出口損失","fluxF²/2 × f/rhoM × outer/minArea",loss.coreLoss,"Pa")+
+    row("entryLoss","進口收縮",tube&&tube.row!==1?"0":"fluxF²/2 × (1 − sigmaAir² + kc)/rho1",loss.entryLoss,"Pa")+
+    row("coreLoss",loss.sources.basis.separate?"芯體摩擦":"芯體摩擦與進出口損失","fluxF²/2 × f/rhoM × outer/minArea"+(tube?" / n":""),loss.coreLoss,"Pa")+
     row("accelLoss","加速壓降","fluxF² × (1/rho2 − 1/rho1)",loss.accelLoss,"Pa")+
-    row("exitLoss","出口回復","−fluxF²/2 × (1 − sigmaAir² − ke)/rho2",loss.exitLoss,"Pa")+
-    row("dpAir","空氣側總壓降","entryLoss + coreLoss + accelLoss + exitLoss",loss.dpAir,"Pa"));
+    row("exitLoss","出口回復",tube&&tube.row!==g.n?"0":"−fluxF²/2 × (1 − sigmaAir² − ke)/rho2",loss.exitLoss,"Pa")+
+    row(tube?"stripDrop":"dpAir",tube?"本排局部氣側壓降":"空氣側總壓降","entryLoss + coreLoss + accelLoss + exitLoss",loss.dpAir,"Pa")+
+    (tube?row("weightedDrop","本管加權壓降","airWeight × stripDrop",loss.weightedDrop,"Pa"):""));
 }
 
 function segment(r,s,m){
@@ -509,7 +530,7 @@ export function renderNetworkProcess(root,r,s,overview){
       selected=t;
       const g=t.detail.g,j=g.colburnTrace;
       const inputs={...g,cp:g.air.cp,mu:g.air.mu};
-      localHeat=block("第 "+t.tubeId+" 管 · 局部空氣側熱傳",
+      localHeat=t.airLoss?airBlock(r,s,t):block("第 "+t.tubeId+" 管 · 局部空氣側熱傳",
         escape(j.branch),
         table(["局部質量通量 kg/(m²·s)","膜黏度 Pa·s","膜比熱 J/(kg·K)","Pr"],
           [[g.flux,g.air.mu,g.air.cp,g.pr]])+

@@ -85,7 +85,7 @@
                   <small id="profile-format">第一行填 H、d（mm）。之後每行填位置 y（mm）與風速（m/s），由上往下排列。可用空格、逗號或 Tab 分隔。</small>
                 </div>
                 <div id="profile-preview" aria-live="polite"></div>
-                <small>測點間採直線內插，兩端沿用最近測點風速。量測值只決定各管分到的風量，總風量仍由「空氣側」設定。氣側壓降以平均風速估算。</small>
+                <small>測點間採直線內插，兩端沿用最近測點風速。總風量保持不變。熱傳與壓降依局部風速逐管計算，各排壓降按風量加權後累加。</small>
               </div>
             </div>
           </template>
@@ -295,7 +295,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=87"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=88"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

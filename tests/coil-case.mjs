@@ -55,7 +55,12 @@ for(const config of [
       }else assert.equal(g.colburnTrace.equation,g.re<1000?31:35);
       near(g.ha,g.j*g.fluxF*g.air.cp/g.pr**(2/3));
     }
-    assert.equal(r.pressureAir.factor.equation,r.pressureAir.reF<1000?38:43);
+    assert.ok(r.pressureAir.local);
+    for(const {detail:{g},airLoss:p} of r.tubeStates){
+      assert.equal(p.reF,g.re);
+      assert.equal(p.fluxF,g.flux);
+      if(!p.factor.blend) assert.equal(p.factor.equation,p.reF<1000?38:43);
+    }
     assert.match(exported.get("空氣側壓降模型"),/Hwang.*2002.*式/);
     assert.equal(r.pressureAir.kc,0);
     assert.equal(r.pressureAir.ke,0);

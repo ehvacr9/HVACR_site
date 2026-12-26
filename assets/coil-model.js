@@ -1,5 +1,5 @@
-import {modelNames} from "./coil-sources.js?v=4";
-import {airPressure} from "./coil-air.js?v=8";
+import {modelNames} from "./coil-sources.js?v=5";
+import {airPressure,distributedAirPressure} from "./coil-air.js?v=9";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js?v=3";
 import {balanceStep} from "./coil-balance.js";
@@ -165,6 +165,7 @@ function capacity(energy,shr,errorPct){
 }
 
 export function solve(cp,s,steps=128) {
+  requireValid(!s.airProfile?.trim(),"量測進風分布須使用實體接管逐管求解，無法只估算代表迴路。");
   return withCoilStates(cp,session=>solveCore(session,s,steps));
 }
 
@@ -606,7 +607,13 @@ export function solveNetworkTrial(cp,s,links,progress){
       const airMass=cell?cell.amr*dry*s.across:mix?width*dry:dry;
       // Preserve dry mass as the local specific volume changes.
       const film=humidAirFilm(cp,(inlet+out[i])/2,s.atm*1000,wMix);
-      const grid=bank({...s,flow:actualFlow*(cell?.ratio??1)*film.vol/inletFilm.vol,paths:1},film);
+      let grid;
+      try{
+        grid=bank({...s,flow:actualFlow*(cell?.ratio??1)*film.vol/inletFilm.vol,paths:1},film);
+      }catch(error){
+        if(!cell||!(error instanceof RangeError)) throw error;
+        throw new RangeError(`第 ${row(i)+1} 排第 ${(i-1)%s.across+1} 支（管號 ${i}）${error.message}`);
+      }
       const g={...grid,count:1,total:s.length/1000,inner:grid.inner/count,wall:grid.wall*count,ra:grid.ra*count,
         outer:grid.outer/count,fins:grid.fins/count,apo:grid.apo/count,apm:grid.apm/count,effective:grid.effective/count};
       const localDew=evap&&wMix?checked(cp.HAPropsSI("D","T",inlet+273.15,"P",s.atm*1000,"W",wMix),"露點")-273.15:dew;
@@ -630,7 +637,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       }
       for(const message of last.warnings) warnings.add(message);
       tubeStates[i-1]={tubeId:i,next:j,branch,row:row(i)+1,slot:(i-1)%s.across+1,steps:last.steps,dp:last.dp,
-        heatBlended:!!grid.colburnTrace.blend,
+        ha:grid.ha,heatBlended:!!grid.colburnTrace.blend,
         wIn:wMix,wOut:outW[i],cond:last.cond,acceleration:last.acceleration,ua:last.ua,hi:last.hi,friction:last.friction,bend:last.local,airMass,detail:last.detail,
         airIn:inlet,airOut:last.air,mass,pIn:p,pOut:last.p,hIn:h,hOut:last.h,heat:last.heat,cc};
       out[i]=last.air;
@@ -699,7 +706,10 @@ export function solveNetworkTrial(cp,s,links,progress){
       else if(imbalance>.1) warnings.add("兩側熱量差超過 0.1%，請檢查逐排混風近似與迭代殘差。");
       if(evap && phase!=="過熱蒸氣") warnings.add("出口未達過熱蒸氣。");
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
-      const pressureAir=airPressure(cp,s,bankAll,airOut,wo);
+      const pressureAir=distribution?distributedAirPressure(cp,s,bankAll,distribution.cells,tubeStates):
+        airPressure(cp,s,bankAll,airOut,wo);
+      // Identical tubes each own 1/count of the external heat-transfer area.
+      pressureAir.meanHa=tubeStates.reduce((sum,t)=>sum+t.ha,0)/count;
       // Local Re can enter the band even when the inlet Re is outside it.
       const blended=tubeStates.filter(t=>t.heatBlended).length;
       if(blended) pressureAir.sources.heat+=" · "+blended+" / "+count+" 管採平滑過渡";

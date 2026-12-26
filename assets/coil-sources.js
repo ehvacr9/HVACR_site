@@ -20,6 +20,6 @@ export function modelNames(s,pressureAir){
   const key=s.refHeat??(s.mode==="evap"?"jung":"shah");
   const drop=s.refDrop==="homogeneous"?"均相流 · "+studies.homogeneous.name+" / Blasius":studies.msh.name;
   const {heat,loss,basis}=pressureAir.sources;
-  const branch=pressureAir.factor.branch;
+  const branch=pressureAir.local?"風量加權":pressureAir.factor.branch;
   return [heat,loss+(branch?" · "+branch:"")+" · Kays–London "+basis.label,studies[key].name,drop];
 }

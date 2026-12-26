@@ -532,9 +532,19 @@ try{
   await submit();
   assert($(".network-map")?.children.length===48 && $("#results").textContent.includes("凝結水"),"蒸發器逐管除濕 "+$("#status").textContent);
   verifyShares();
+  assert($("#results").textContent.includes("風量加權等效壓降") && $("#results").textContent.includes("進風高度與沿程壓降"),"量測分布依各高度計算壓降");
+  for(const [key,label] of [["ha","氣側熱傳係數"],["airDrop","本排局部氣側壓降"]]){
+    $("#map-field").value=key;
+    $("#map-field").dispatchEvent(new Event("change"));
+    assert($("#map-plot").textContent.includes(label) && !/NaN|undefined/.test($("#map-plot").textContent),"逐管分布 "+label);
+  }
   $('[data-page="process"]').click();
   $("#physical-tube").value="24";
   $("#physical-tube").dispatchEvent(new Event("change"));
+  assert($(".calc-sections").textContent.includes("本管加權壓降") && $("#process").textContent.includes("逐排等效壓降"),"逐管與全盤管壓降推導");
+  const eqDrop=[...$("#process").querySelectorAll(".calc-line")].find(el=>el.textContent.includes("風量加權等效壓降"));
+  const airDropRow=[...$("#results").querySelectorAll("tr")].find(el=>el.textContent.includes("風量加權等效壓降"));
+  assert(Number(airDropRow.cells[1].textContent)===+Number(eqDrop.querySelector("b span[title]").title).toFixed(3),"逐排壓降與報告精度一致");
   assert($(".calc-sections").textContent.includes("局部熱傳因子") && $("#process").textContent.includes("熱傳式指數"),"波浪型逐管熱傳推導");
   assert($(".calc-sections").textContent.includes("高 Re 式權重") &&
     $(".calc-sections").textContent.includes("對數割線斜率") &&

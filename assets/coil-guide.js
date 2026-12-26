@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=41";
+import {fluidLabel,groups} from "./coil-model.js?v=42";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -154,7 +154,7 @@ const extra={
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
   routes:["管號序列","每路一行，依冷媒流向輸入數字，每支管恰好使用一次。行數等於迴路數時直連出口集管，多出的一行為共同尾管。"],
-  airProfileMode:["進風分布","沒有量測資料時維持均勻進風。自訂時沿迎風面高度量測風速，各管分配依風速曲線積分，總風量由空氣側設定。"],
+  airProfileMode:["進風分布","沒有量測資料時維持均勻進風。量測分布依各高度風速積分並保持總風量，逐管計算氣側熱傳與壓降。風量加權的等效壓降不代表各高度靜壓差相同。"],
   airProfile:["外框尺寸與測點","首行輸入外框高 H 和頂緣至首管中心距 d。後續輸入向下量的測點位置 y 和風速 V。有效範圍扣除上下各 3 mm。","y, V","mm, m/s"],
   airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
   airDrop:["空氣側壓降","依片型選取乾面摩擦因子。自動模式採合併式，保留密度變化項，不另加進出口局部損失。","f"],
