@@ -13,7 +13,7 @@ for(const [mode,start,routes] of [
   ["evap",296,"1 2\n3 4 8 7 6 5 9\n10 11 12 16 15 14 13"],
   ["dew",310,"9 5 6 7 8 4 3\n13 14 15 16 12 11 10\n2 1"]
 ]){
-  const s={...base,mode,routes,sat:mode==="evap"?8:45};
+  const s={...base,mode,routes,commonInlet:mode==="evap",sat:mode==="evap"?8:45};
   const {links}=parseRoutes(routes,s);
   let previous,peak=0,maxPass=0;
   for(let flow=start;flow<start+15;flow++){
@@ -29,7 +29,7 @@ for(const [mode,start,routes] of [
     assert.match(r.models[1],/本站平滑過渡/);
     for(const t of r.tubeStates){
       const g=t.detail.g;
-      assert.ok(t.waveHeatBlended);
+      assert.ok(t.heatBlended);
       assert.equal(g.colburnTrace.blend.z,(g.re-800)/400);
       assert.notEqual(g.colburnTrace.blend.weight,r.bankAll.colburnTrace.blend.weight);
     }

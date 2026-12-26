@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=33";
+import {fluidLabel,groups} from "./coil-model.js?v=34";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -140,14 +140,14 @@ const extra={
   flowBasis:["流率類型","選擇質量或進口實際體積作為總流率基準。"],
   refVolume:["冷媒體積流率","進口狀態下所有迴路的實際體積流率，兩相採均相密度。","V̇ᵣ","m³/h"],
   fluid:["冷媒種類"],
-  dpLimit:["冷媒壓降上限","優化時只保留總冷媒壓降不高於此值的方案。留空不限制。","ΔPmax","kPa"],
+  routePreset:["接管配置","同排沿高度、跨排沿深度往返，選擇起始側後按迴路數分路，保留一支共同尾管。"],
   estimate:["等長估算","勾選後假設各迴路等長均流，略過逐管分流與進風分布。"],
   lossBasis:["自訂 f 的試驗基準","以試驗反算摩擦因子時是否已扣除進出口損失，決定能否另外指定局部損失係數。"],
   kc:["進口收縮損失","僅自訂芯體摩擦時，另計進口收縮損失。","Kc"],
   ke:["出口擴張損失","僅自訂芯體摩擦時，另計出口擴張損失。","Ke"],
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
-  routes:["管號序列","留空時於求解階段優化接管。手動輸入依冷媒流向，每支管恰好出現一次。"],
+  routes:["管號序列","依冷媒流向輸入數字。每行一條支路，最後一行為共同尾管，每支管恰好使用一次。"],
   airProfile:["進風分布","首行為框高及首管中心邊距，後續各行為位置與速度。","y, V","mm, m/s"],
   airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
   airDrop:["空氣側壓降","依片型選取乾面摩擦因子。自動模式採合併式，保留密度變化項，不另加進出口局部損失。","f"],
@@ -270,7 +270,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
   let selected=0,focus,hover;
   function refresh(){
     const key=hover||focus;
-    const routing=selected===6&&["estimate","routes","dpLimit","airProfile"].includes(key);
+    const routing=selected===6&&["estimate","routes","routePreset","airProfile"].includes(key);
     const index=routing?5:[2,3,4,0,1,6,7][selected];
     const title=titles[index];
     $("detail-title").textContent=title;
@@ -379,7 +379,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
           label(390,310,"單排無列距 "+sub("P","l")))+
         note(390,340,inline?"相鄰欄同高":n>1?"相鄰欄偏移 0.5 "+sub("P","t"):"單欄無偏移")+
         rect(588,48,253,158,"#edf4f5","#91a9b7")+
-        (network?mark("paths",lines+label(735,235, "並聯支路 "+value("paths")+" 路 · 示意前 "+shown+" 路")+label(735,273,"實體管數 "+fmt(total)+" 支")+note(735,313,$("coil").dataset.duty==="evap"?"共用入口後分流，接管順序見報告":"支路匯合後共用尾管，接管順序見報告")):
+        (network?mark("paths",lines+label(735,235, "並聯支路 "+value("paths")+" 路 · 示意前 "+shown+" 路")+label(735,273,"實體管數 "+fmt(total)+" 支")+note(735,313,"支路匯合後共用尾管，接管順序見報告")):
         mark("paths",(series?lines:label(735,126,"總管數須可被迴路數整除"))+
           note(735,226,"迴路數＝冷媒並聯流路總數")+
           label(735,252,sub("N","c")+" = "+value("paths")+" 路"+(series?` · ${nc>shown?"僅示前 4 路":"全部示出"} · ${series===1?"直通管":"每路示一回彎"}`:"")))+

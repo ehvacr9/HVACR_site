@@ -14,7 +14,7 @@ export const cond12={
 
 // EVAP6n.dat / .opc. Enter paths in flow order, store IFROM upstream links.
 export const evap6={
-  mode:"evap",fluid:"R32",rows:3,across:16,paths:2,id:9.22,od:10.01,pt:25.4,pl:22.23,
+  mode:"evap",commonInlet:true,fluid:"R32",rows:3,across:16,paths:2,id:9.22,od:10.01,pt:25.4,pl:22.23,
   length:454,fp:2.004,th:.2032,kf:221.6,kt:386.001,styleFin:"wave",
   air:26.6667,atm:101.324997,rh:50,sat:8,xin:.21,mass:150/3600,flow:932.9762606447857,
   airProfile:"413.709991 10.005\n0.7 1.87\n205.2 0.79\n298.5 1.37\n412.4 1.69",

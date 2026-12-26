@@ -1,9 +1,9 @@
 import {modelNames} from "./coil-sources.js?v=4";
-import {airPressure} from "./coil-air.js?v=7";
+import {airPressure} from "./coil-air.js?v=8";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=9";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=10";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
@@ -487,7 +487,7 @@ function solveCore(cp,s,steps,section) {
 }
 
 // Cond_1000_July_2018.for: iterate row temperatures and parallel drops.
-// COND links point downstream. EVAP IFROM points upstream to one common inlet.
+// Both UI modes use a common outlet. Only imported EVAP IFROM data point upstream.
 export {solveNetwork as solveCondenserNetwork};
 export function solveNetwork(cp,s,links,progress){
   return withCoilStates(cp,session=>finishNetwork(session,s,solveNetworkTrial(session,s,links,progress)));
@@ -511,11 +511,17 @@ export function solveNetworkTrial(cp,s,links,progress){
   const count=s.rows*s.across;
   const cuts=tubeGrid(count,s.ncuts??8).perTube;
   requireValid((evap||s.mode==="dew") && links?.length===count && links.every(v=>Number.isInteger(v)&&v>=0&&v<=count),"接管資料無效。");
+  const commonInlet=evap&&s.commonInlet===true;
   const incoming=Array(count+1).fill(0);
   for(const to of links) incoming[to]++;
-  const starts=links.map((_,i)=>i+1).filter(i=>!incoming[i]);
+  let starts=links.map((_,i)=>i+1).filter(i=>!incoming[i]);
   const joins=incoming.map((v,i)=>v>1?i:0).filter(Boolean);
   requireValid(incoming[0]===1 && joins.length===1 && starts.length===incoming[joins[0]],"僅支援一次分流或匯流。");
+  if(s.branchStarts){
+    const ids=new Set(s.branchStarts);
+    requireValid(s.branchStarts.length===starts.length && starts.every(id=>ids.has(id)),"支路順序與接管不一致。");
+    starts=s.branchStarts;
+  }
   const seen=new Set();
   function walk(i,end){
     const list=[];
@@ -526,7 +532,7 @@ export function solveNetworkTrial(cp,s,links,progress){
     return list;
   }
   const branches=starts.map(i=>walk(i,joins[0])),tail=walk(joins[0],0);
-  if(evap){
+  if(commonInlet){
     tail.reverse();
     for(const ids of branches) ids.reverse();
   }
@@ -577,7 +583,7 @@ export function solveNetworkTrial(cp,s,links,progress){
   function path(ids,mass,p,h,branch){
     let last;
     for(const [index,i] of ids.entries()){
-      const j=evap?(ids[index+1]??0):links[i-1];
+      const j=commonInlet?(ids[index+1]??0):links[i-1];
       const cc=j?Math.hypot((row(i)-row(j))*s.pl,(y(i)-y(j))*s.pt):0;
       const prev=i-s.across,neighbor=prev+(row(i)%2?1:-1);
       const cell=distribution?.cells[i-1];
@@ -612,7 +618,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       }
       for(const message of last.warnings) warnings.add(message);
       tubeStates[i-1]={tubeId:i,next:j,branch,row:row(i)+1,slot:(i-1)%s.across+1,steps:last.steps,dp:last.dp,
-        waveHeatBlended:!!grid.colburnTrace.blend,
+        heatBlended:!!grid.colburnTrace.blend,
         wIn:wMix,wOut:outW[i],cond:last.cond,acceleration:last.acceleration,ua:last.ua,hi:last.hi,friction:last.friction,bend:last.local,airMass,detail:last.detail,
         airIn:inlet,airOut:last.air,mass,pIn:p,pOut:last.p,hIn:h,hOut:last.h,heat:last.heat,cc};
       out[i]=last.air;
@@ -629,15 +635,15 @@ export function solveNetworkTrial(cp,s,links,progress){
   for(let pass=1;pass<=maxPass;pass++){
     warnings.clear();
     const before=out.slice(),beforeW=outW.slice();
-    const trunk=evap?path(tail,s.mass,pin,hin,0):null;
+    const trunk=commonInlet?path(tail,s.mass,pin,hin,0):null;
     const ends=branches.map((ids,i)=>path(ids,s.mass*shares[i],trunk?.p??pin,trunk?.h??hin,i+1));
     const mean=k=>ends.reduce((v,item,i)=>v+shares[i]*item[k],0);
-    const p=mean("p"),end=evap?{p,h:mean("h"),tout:prop("T","P",p,"H",mean("h"))-273.15}:path(tail,s.mass,p,mean("h"),0);
+    const p=mean("p"),end=commonInlet?{p,h:mean("h"),tout:prop("T","P",p,"H",mean("h"))-273.15}:path(tail,s.mass,p,mean("h"),0);
     const error=max(...ends.map(item=>abs(item.p-p)));
     const delta=abs(end.h-previous)/max(abs(hin-end.h),1);
     const loss=ends.map(t=>(trunk?.p??pin)-t.p);
     const entry={pass,error,delta:pass===1?null:delta,shares:[...shares],pOut:end.p,hOut:end.h,
-      loss,tailDrop:evap?pin-trunk.p:p-end.p,method:"收斂"};
+      loss,tailDrop:commonInlet?pin-trunk.p:p-end.p,method:"收斂"};
     history.push(entry);
     // Cond_1000_July_2018.for 719–725 plus branch and air stability checks.
     const drift=max(...out.map((temp,id)=>abs(temp-before[id])));
@@ -662,7 +668,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
       const pressureAir=airPressure(cp,s,bankAll,airOut,wo);
       // Local Re can enter the band even when the inlet Re is outside it.
-      const blended=tubeStates.filter(t=>t.waveHeatBlended).length;
+      const blended=tubeStates.filter(t=>t.heatBlended).length;
       if(blended) pressureAir.sources.heat+=" · "+blended+" / "+count+" 管採平滑過渡";
       if(pressureAir.warning) warnings.add(pressureAir.warning);
       if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
@@ -679,7 +685,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
       const summary=capacity(energy,shr,imbalance);
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      return {commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:pressureAir.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p};

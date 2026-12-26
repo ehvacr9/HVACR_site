@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=14";
+import {math} from "./coil-math.js?v=15";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -129,6 +129,10 @@ function waveReduction(factor,bindings){
 }
 
 const slopeFormulas={
+  slitLow:"1 + E0 − 0.0455 / 2 × √(reF) × ln((p − t) / dc) − 0.003 × reF × d / dc × ln(a / b)",
+  slitHigh:"1 + E0 − √(n / reF) × ((5.5756 × ln(n / reF) + 24.2028) / 2 + 5.5756) × ln((p − t) / dc) + √(reF) × (0.0046 × (ln(reF) + 2) − 0.0433) / 2 × ln(n)",
+  louverLow:"1 + E0 − 2.1059 × n^0.55 × ln(p / dc) / (ln(reF) − 3.2)^2",
+  louverHigh:"1 + E0 − 0.40774 × n^0.7 × ln(p / b) / (ln(reF) − 4.4)^2 + 0.0814 × ln(b / a)",
   31:"1 + E0 + ln(reF) × (E0 − 0.0045) × (−0.0316 − 0.0171 × ln(n × tanTheta))",
   35:"1 + E0",
   38:"2 + E0 + 0.245 × ln(reF) × (E0 + 0.574) / (ln(reF) − 5.26)",
@@ -138,22 +142,24 @@ const slopeFormulas={
 // Adaptive fits use the two endpoint Re values. Only the original cubic
 // evaluates both branches at the same inlet or local Re.
 function airFactor(key,title,trace,result,bindings){
-  if(!trace.wave) return factorLine(key,title,trace,result);
-  const powers=key==="j"?waveHeat:waveReduction;
+  if(!trace.band) return factorLine(key,title,trace,result);
+  const powers=!trace.wave?()=>"":key==="j"?waveHeat:waveReduction;
   const {method,minSlope}=trace.band;
-  const check=`<p>以 ${key==="j"?"Re · j":"Re² · f"} 檢查固定物性下的趨勢。原過渡帶最小對數斜率 ${number(minSlope)}（81 點），低於 0.01 時搜尋單調區間。</p>`;
+  const check=trace.wave?`<p>以 ${key==="j"?"Re · j":"Re² · f"} 檢查固定物性下的趨勢。原過渡帶最小對數斜率 ${number(minSlope)}（81 點），低於 0.01 時搜尋單調區間。</p>`:"";
   if(!trace.blend) return check+powers(trace,bindings)+factorLine(key,title,trace,result);
   const {lower,upper,z,weight,low,high,secant,yLow,yHigh,power}=trace.blend;
   const left=key+"Low",right=key+"High";
+  const reKey=trace.wave?"reF":"re";
   const inputs={...bindings,fs:trace.fs,tanTheta:trace.tanTheta,
     bandL:lower,bandH:upper,responseL:yLow,responseH:yHigh,slopeL:low.slope,slopeH:high.slope,secant,
     blendZ:z,blendW:weight,[left]:low.value,[right]:high.value};
   const branch=(name,label,fit,side)=>{
     const reF=fit.terms[0][1];
-    const at={...inputs,reF,...Object.fromEntries(fit.terms.map((term,i)=>["E"+i,term[2]]))};
-    return `<p>${label} · Wang 等（2002）式 (${fit.equation}) · Re = ${number(reF)}</p>`+
+    const at={...inputs,[reKey]:reF,...Object.fromEntries(fit.terms.map((term,i)=>["E"+i,term[2]]))};
+    const ref=trace.wave?"Wang 等（2002）式 ("+fit.equation+")":fit.equation.startsWith("slit")?"Wang 等（2001）":"Wang 等（1999）";
+    return `<p>${label} · ${ref} · Re = ${number(reF)}</p>`+
       powers(fit,at)+factorLine(name,label,fit,fit.value)+
-      (side?line("slope"+side,"端點對數斜率",slopeFormulas[fit.equation],at,fit.slope):"");
+      (side?line("slope"+side,"端點對數斜率",slopeFormulas[fit.equation].replaceAll("reF",reKey),at,fit.slope):"");
   };
   if(method==="rational"){
     const exponent=power===2?"²":"";
@@ -162,13 +168,13 @@ function airFactor(key,title,trace,result,bindings){
       line("responseL","下界響應",`bandL${exponent} × ${left}`,inputs,yLow)+
       line("responseH","上界響應",`bandH${exponent} × ${right}`,inputs,yHigh)+
       line("secant","對數割線斜率","ln(responseH / responseL) / ln(bandH / bandL)",inputs,secant)+
-      line("blendZ","過渡帶位置","ln(reF / bandL) / ln(bandH / bandL)",inputs,z)+
+      line("blendZ","過渡帶位置",`ln(${reKey} / bandL) / ln(bandH / bandL)`,inputs,z)+
       line("blendW","高 Re 式權重","(secant × blendZ² + slopeL × blendZ × (1 − blendZ)) / (secant + (slopeL + slopeH − 2 × secant) × blendZ × (1 − blendZ))",inputs,weight)+
-      line(key,title,`(responseL × exp(blendW × ln(responseH / responseL))) / reF${exponent}`,inputs,result);
+      line(key,title,`(responseL × exp(blendW × ln(responseH / responseL))) / ${reKey}${exponent}`,inputs,result);
   }
   return check+`<p>本站三次過渡 · 兩式均代入本次 Re，其中一式延伸至原分段外。</p>`+
     branch(left,"低 Re 式",low)+branch(right,"高 Re 式",high)+
-    line("blendZ","過渡帶位置",`(reF − ${lower}) / (${upper} − ${lower})`,inputs,z)+
+    line("blendZ","過渡帶位置",`(${reKey} − ${lower}) / (${upper} − ${lower})`,inputs,z)+
     line("blendW","高 Re 式權重","blendZ² × (3 − 2 × blendZ)",inputs,weight)+
     line(key,title,`(1 − blendW) × ${left} + blendW × ${right}`,inputs,result);
 }
@@ -358,7 +364,7 @@ export function renderNetworkProcess(root,r,s,overview){
     <div class="calc-tools"><label>實體管號<select id="physical-tube"></select></label>
     <label>管內段號<select id="physical-cut"></select></label></div></section><div class="calc-sections"></div>`;
   const tubes=root.querySelector("#physical-tube"),cuts=root.querySelector("#physical-cut"),detail=root.querySelector(".calc-sections");
-  for(const t of r.tubeStates) tubes.add(new Option(`第 ${t.tubeId} 管 · 第 ${t.row} 排 · ${t.branch?"支路 "+t.branch:s.mode==="evap"?"共用入口":"共同尾管"}`,t.tubeId));
+  for(const t of r.tubeStates) tubes.add(new Option(`第 ${t.tubeId} 管 · 第 ${t.row} 排 · ${t.branch?"支路 "+t.branch:r.commonInlet?"共用入口":"共同尾管"}`,t.tubeId));
   let selected;
   let localHeat="";
   function show(){
@@ -370,13 +376,13 @@ export function renderNetworkProcess(root,r,s,overview){
       selected=t;
       const g=t.detail.g,j=g.colburnTrace;
       const inputs={...g,cp:g.air.cp,mu:g.air.mu};
-      localHeat=j.wave?block("第 "+t.tubeId+" 管 · 局部空氣側熱傳",
-        "Wang、Hwang、Lin（2002） · "+escape(j.branch),
+      localHeat=block("第 "+t.tubeId+" 管 · 局部空氣側熱傳",
+        escape(j.branch),
         table(["局部質量通量 kg/(m²·s)","膜黏度 Pa·s","膜比熱 J/(kg·K)","Pr"],
-          [[g.fluxF,g.air.mu,g.air.cp,g.pr]])+
-        line("reF","局部雷諾數","fluxF × dc / mu",inputs,g.re)+
+          [[g.flux,g.air.mu,g.air.cp,g.pr]])+
+        line(j.wave?"reF":"re","局部雷諾數",j.wave?"fluxF × dc / mu":"flux × dc / mu",inputs,g.re)+
         airFactor("j","局部熱傳因子",j,g.j,inputs)+
-        line("ha","局部氣膜係數","j × fluxF × cp / pr^(2/3)",inputs,g.ha,filmUnit)):"";
+        line("ha","局部氣膜係數",j.wave?"j × fluxF × cp / pr^(2/3)":"j × flux × cp / pr^0.66667",inputs,g.ha,filmUnit));
     }
     detail.innerHTML=localHeat+segment({...t.detail,models:r.models},{...s,paths:1,mass:t.mass,air:t.airIn},t.detail.trace.records[cuts.selectedIndex]);
     fitMath(detail);

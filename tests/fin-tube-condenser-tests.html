@@ -71,11 +71,12 @@ try{
   assert($("#status").textContent.includes("比較圖"),"構型檢核");
   $("#staggered").click();
   setFields({rows:4,length:900});
-  assert(!$("#routing")&&!$("#balance")&&!$("#cond12")&&!$("#estimate").checked&&!$("#routes").value,"不預設接管或分流模型");
+  assert($("#routePreset").value==="row" && !$("#estimate").checked && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
+  const beforeStop=$("#routes").value;
   nodes[6].click();$("#go").click();
-  assert($("#go").disabled && !$("#stop-run").hidden,"留空才在求解時搜尋接管");
+  assert($("#go").disabled && !$("#stop-run").hidden,"實體接管可停止求解");
   $("#stop-run").click();
-  assert(!$("#go").disabled && !$("#routes").value && !$(".share-value"),"停止搜尋保留空白");
+  assert(!$("#go").disabled && $("#routes").value===beforeStop,"停止保留預設接管");
   nodes[5].click();
   assert($("#network-panel").offsetWidth===0 && $("#circuit-view").hidden && $("#fin-rows").querySelectorAll("a").length===8,"關聯式只顯示文獻與公式");
   const originalFin=$("#styleFin").value;
@@ -103,40 +104,35 @@ try{
   setFields({styleFin:originalFin,airHeat:"auto"});
   nodes[6].click();
   const tube=id=>$('[data-circuit-tube="'+id+'"]');
-  const connect=(...ids)=>ids.forEach(id=>tube(id).querySelector("text").dispatchEvent(new MouseEvent("click",{bubbles:true})));
-  const routeAction=name=>$('[data-route="'+name+'"]').click();
   const initial={rows:$("#rows").value,across:$("#across").value,paths:$("#paths").value};
   setFields({rows:2,across:4,paths:2});
-  connect(7,8,4,4);
-  assert($("#routes").value==="7 8 4" && $('[data-from="8"][data-to="4"]') && $(".route-hint").textContent.includes("已接入"),"連續接管與阻擋重複");
-  $("#go").click();
-  assert(!$("#go").disabled && $("#status").textContent.includes("尚未完成") && $("#routes").value==="7 8 4","手動草稿不可被自動覆寫");
-  routeAction("next");
-  connect(5,6,2,1,3);
-  assert($("#routes").value==="7 8 4\n5 6 2 1" && !$(".share-value") && $(".route-hint").textContent.includes("保留"),"保留共用管及未接完不求解");
-  routeAction("pop");
-  routeAction("next");
-  connect(3,1);
-  assert($("#routes").value==="7 8 4\n5 6 2\n3 1" && $('[data-port="out"][data-end="1"]') &&
-    $('[data-from="4"][data-to="3"][data-path="2"]'),"尾管完成時採求解器支路順序");
-  routeAction("undo");
-  assert($("#routes").value.endsWith("\n3") && !$(".share-value"),"完成後可復原上一步");
-  routeAction("pop");
-  connect(1,3);
-  routeAction("edit");
-  routeAction("clear");
-  assert($("#routes").value==="\n5 6 2\n1 3" && tube(7).dataset.path==="","清空一路保留空行");
-  connect(4,8,7);
-  assert($("#routes").value==="4 8 7\n5 6 2\n1 3","重接第一路");
-  routeAction("reset");
-  assert(!$("#routes").value && !$(".circuit-link"),"整組重新接管");
-  routeAction("undo");
-  assert($("#routes").value==="4 8 7\n5 6 2\n1 3","復原重新接管");
-  setFields({...initial,routes:""});
+  const choices=new Set();
+  for(const routePreset of ["row","rowReverse","depth","depthReverse"]){
+    setFields({routePreset});
+    const text=$("#routes").value;
+    choices.add(text);
+    tube(7).querySelector("text").dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    assert($("#routes").value===text && text.split("\n").length===3 && $('[data-port="out"][data-end="'+text.split("\n").at(-1)+'"]'),"管號圖僅檢視 "+routePreset);
+  }
+  assert(choices.size===4,"四種固定接管");
+  const manual="7 8 4\n5 6 2\n3 1";
+  setFields({routes:manual});
+  assert($("#routePreset").value==="manual" && $('[data-port="out"][data-end="1"]') &&
+    $('[data-from="4"][data-to="3"][data-path="1"]'),"依文字行序匯入多支共同尾管");
+  setFields({routePreset:"row"});
+  setFields({routePreset:"manual"});
+  assert($("#routes").value===manual,"切回手動保留草稿");
+  for(const routes of ["7 8 4",manual+" 3",manual+"a"]){
+    setFields({routes});
+    $("#go").click();
+    assert(!$("#go").disabled && !$(".circuit-link") && $("#routes").value===routes,"錯誤接管不覆寫");
+  }
+  setFields({...initial,routePreset:"row"});
+  let networkTests=false;
   $("#estimate").click();
   assert(!$("[data-route]") && !$(".circuit-link"),"等長估算不提供實體接管");
   async function submit(){
-    if(!$("#routes").value&&!$("#estimate").checked) $("#estimate").click();
+    if(!networkTests&&!$("#estimate").checked) $("#estimate").click();
     nodes[6].click();$("#go").click();
     for(let i=0;i<300 && $("#go").disabled;i++) await new Promise(r=>setTimeout(r,100));
     assert(!$("#go").disabled,"逾時");
@@ -157,6 +153,16 @@ try{
   assert($("#case-table tr:nth-child(1) td:last-child").textContent==="0","等效風量的總負荷差為零");
   $("#clear-case").click();
   assert($("#comparison").hidden && !$("#pin-case").disabled,"清除比較基準");
+  for(const [styleFin,flow,year] of [["slit",890,"2001"],["louver",1270,"1999"]]){
+    setFields({styleFin,airBasis:"flow",flow});
+    await submit();
+    assert($("#results").textContent.includes("本站平滑過渡"),styleFin+" 報告列出實際分段");
+    $('[data-page="process"]').click();
+    const text=$("#process").textContent;
+    assert((text.match(/端點對數斜率/g)||[]).length===2 && text.includes("Wang 等（"+year+"）") &&
+      text.includes("高 Re 式權重") && !/NaN|undefined|Infinity|slopeL|responseH|blendZ/.test(text),styleFin+" 熱傳過渡推導");
+    $('[data-page="input"]').click();
+  }
   setFields({styleFin:"wave",airBasis:"flow",flow:1270});
   await submit();
   assert($("#results").textContent.includes("本站平滑過渡"),"報告識別過渡模型");
@@ -313,20 +319,22 @@ try{
   setFields({ncuts:""});
   assert(!$("#ncuts").value && $("#grid-info").textContent.includes("128 段"),"恢復自動切段");
   function loadCase(sample){
+    networkTests=true;
     if($("#estimate").checked) $("#estimate").click();
     setFields({control:"fixed",airBasis:"flow",flowBasis:"mass",airHeat:"auto",airDrop:"auto",refDrop:"msh"});
-    const {mode,routing,balance,sat,sh,...fields}=sample;
+    const {mode,routing,balance,sat,sh,commonInlet,...fields}=sample;
+    if(commonInlet){delete fields.routes;fields.routePreset="row"}
     setFields({...fields,temp:mode==="evap"?sat:sat+sh});
     if(mode!=="evap")setFields({pressure:2794.781});
   }
   const ratios=()=>[...doc.querySelectorAll("#circuit-view .share-value")].map(el=>el.textContent);
-  function verifyShares(evap,optimized){
+  function verifyShares(){
     const table=[...doc.querySelectorAll("#results table")].find(t=>t.caption?.textContent.startsWith("冷媒流向"));
     const rows=[...table.tBodies[0].rows];
-    const reported=(evap?rows.slice(1):rows.slice(0,-1)).map(r=>r.cells[2].textContent+"%");
+    const reported=rows.slice(0,-1).map(r=>r.cells[2].textContent+"%");
     nodes[6].click();
     assert($(".circuit-status").textContent==="報告分流" && ratios().join()===reported.join(),"報告與接管圖分流一致");
-    if(optimized) assert(optimized.join()===reported.join(),"優化與報告一致");
+    assert(rows.at(-1).textContent.includes("尾管"),"末行顯示共同尾管");
     assert(doc.documentElement.scrollWidth<=375,"接管分流圖手機寬度");
     $('[data-page="report"]').click();
   }
@@ -346,10 +354,10 @@ try{
   nodes[6].click();
   await new Promise(r=>setTimeout(r,600));
   assert(ratios().length===3 && ratios().every(v=>v==="—") && $(".circuit-status").textContent.includes("求解後"),"不預先求解分流");
-  routeAction("edit");
+
   await submit();
-  assert($("#routes").value===cond12.routes && $("#route-trials").hidden,"手動接管原樣求解");
-  verifyShares(false);
+  assert($("#routes").value===cond12.routes && !$("#route-trials"),"手動接管原樣求解");
+  verifyShares();
   assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
   $('[data-page="process"]').click();
   $('[data-page="report"]').click();
@@ -369,16 +377,9 @@ try{
   $("#evaporator").click();
   loadCase(evap6);
   nodes[6].click();
-  setFields({routes:""});
-  connect(24,40);
-  assert($("#routes").value==="24 40" && $('[data-port="in"][data-end="24"]') && tube(40).dataset.path==="0","先接蒸發器共用入口");
-  setFields({routes:evap6.routes.replace(/ 16$/,"")});
-  $('[data-line="2"]').click();
-  tube(16).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
-  assert($("#routes").value===evap6.routes,"手動輸入後用鍵盤接續接管");
-  assert($('[data-port="in"][data-end="24"]') && $('[data-port="out"][data-end="1"]') &&
-    $('[data-from="25"][data-to="42"][data-path="1"]') && $('[data-from="25"][data-to="10"][data-path="2"]') &&
-    $("#route-info").textContent.includes("第 25 管後"),"蒸發器實際流向");
+  const tail=$("#routes").value.split("\n").at(-1);
+  assert(doc.querySelectorAll('[data-port="in"]').length===2 && $('[data-port="out"][data-end="'+tail+'"]') &&
+    $("#route-info").textContent.includes("匯入第 "+tail+" 管"),"蒸發器兩支路匯流至末行");
   $("#control").value="target";
   $("#control").dispatchEvent(new Event("input",{bubbles:true}));
   assert(!$("#target").disabled && $("#ncuts").value==="4","蒸發器反求分段");
@@ -396,8 +397,8 @@ try{
   assert($("#target").disabled && $("#control").value==="fixed","恢復固定流量");
   assert($("#airProfile").value.includes("205.2 0.79") && !$("#estimate").checked,"EVAP6n 分流");
   await submit();
-  assert($(".network-map")?.children.length===48 && $("#results").textContent.includes("凝結水"),"蒸發器逐管除濕");
-  verifyShares(true);
+  assert($(".network-map")?.children.length===48 && $("#results").textContent.includes("凝結水"),"蒸發器逐管除濕 "+$("#status").textContent);
+  verifyShares();
   $('[data-page="process"]').click();
   $("#physical-tube").value="24";
   $("#physical-tube").dispatchEvent(new Event("change"));
@@ -405,23 +406,18 @@ try{
   assert($(".calc-sections").textContent.includes("高 Re 式權重") &&
     $(".calc-sections").textContent.includes("對數割線斜率") &&
     $("#results").textContent.includes("3 / 48 管採平滑過渡"),"局部 Re 決定各管過渡權重");
-  assert($("#process").textContent.includes("P, Q = 0") && $("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"共用入口推導");
+  assert($("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"蒸發器逐管推導");
   $('[data-page="input"]').click();
   $("#condenser").click();
   assert(!$("#estimate").checked && $("#routes").value.includes("19 39 20 40"),"接管快照");
   nodes[6].click();
-  setFields({ncuts:1,routes:""});
-  assert(!$(".circuit-link") && !ratios().length,"未接管時不預設流向與分流比");
-  $("#go").click();
-  for(let i=0;i<900 && $("#go").disabled;i++) await new Promise(r=>setTimeout(r,100));
-  const optimized=ratios();
-  assert($("#workspace").dataset.view==="report" && $(".network-map") && $("#route-trials .selected") && $(".circuit-status").textContent==="報告分流" && optimized.length===3 &&
-    optimized.every(v=>v.endsWith("%")) && doc.querySelectorAll(".circuit-link").length===39,"優化同步更新圖面及支路比例");
-  verifyShares(false,optimized);
+  setFields({ncuts:1,routePreset:"depth"});
+  assert($(".circuit-link") && ratios().every(v=>v==="—"),"新配置清除上次分流比");
+  await submit();
+  assert($("#workspace").dataset.view==="report" && $(".network-map") && ratios().length===3 &&
+    ratios().every(v=>v.endsWith("%")) && doc.querySelectorAll(".circuit-link").length===39,"固定配置的分流比 "+$("#status").textContent);
+  verifyShares();
   assert(!/EVAP-COND/.test(doc.body.textContent),"關聯式及報告採學術文獻名稱");
-  nodes[6].click();
-  $("#undo-route").click();
-  assert(!$("#routes").value && !$(".circuit-link") && !ratios().length,"還原後清除優化接管圖與分流比");
 
   log.textContent="PASS "+checks+" 項數值檢查及介面流程";
 }catch(e){log.textContent="FAIL "+e.stack;throw e}

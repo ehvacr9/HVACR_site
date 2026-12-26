@@ -1,64 +1,68 @@
 import assert from "node:assert/strict";
 import init from "../assets/coolprop/coolprop.js";
 import {defaults,solveNetwork} from "../assets/coil-model.js";
-import {parseRoutes,routeDraft} from "../assets/coil-network.js";
-import {cond12,evap6} from "./coil-samples.js";
-import {routeCandidates,optimizeRoutes} from "../assets/coil-routing.js";
+import {parseRoutes} from "../assets/coil-network.js";
+import {presetRoutes} from "../assets/coil-routing.js";
+import {evap6} from "./coil-samples.js";
 
-// An empty line is an editable path, never a zero-length solver branch.
+const presets=["row","rowReverse","depth","depthReverse"];
 for(const mode of ["dew","evap"]){
+  for(let rows=1;rows<=6;rows++){
+    for(const paths of [2,3,rows*8-1]){
+      const s={mode,rows,across:8,paths};
+      const choices=new Set();
+      for(const kind of rows===1?presets.slice(0,2):presets){
+        const text=presetRoutes(s,kind);
+        const route=parseRoutes(text,s);
+        const sizes=route.paths.map(ids=>ids.length);
+        assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1);
+        assert.equal(route.tail.length,1);
+        assert.equal(route.links[route.tail[0]-1],0);
+        assert.equal(route.paths.length,paths);
+        for(const ids of route.paths) assert.equal(route.links[ids.at(-1)-1],route.tail[0]);
+        assert.equal(new Set([...route.tail,...route.paths.flat()]).size,rows*8);
+        assert.ok(!choices.has(text));
+        choices.add(text);
+      }
+    }
+  }
   const s={mode,rows:2,across:4,paths:2};
-  const draft=routeDraft("\n8 7\n4 1",s);
-  assert.deepEqual(draft.lines,[[],[8,7],[4,1]]);
-  assert.deepEqual(draft.tail,mode==="evap"?[]:[4,1]);
-  assert.equal(draft.owner.get(7),1);
-  assert.equal(draft.remaining,4);
-  assert.equal(draft.empty,1);
-  assert.throws(()=>parseRoutes("\n8 7\n4 1",s),/支路/);
-  assert.throws(()=>routeDraft("5\n1 5",s),/重複/);
-  assert.throws(()=>routeDraft("9",s),/整數/);
-  assert.throws(()=>routeDraft("1 2 3 4 5 6 7",s),/剩餘管數/);
-  assert.equal(routeDraft("1，2\n3 4\n5,6 7 8",s).remaining,0);
+  assert.throws(()=>presetRoutes({...s,paths:1},"row"),/至少 2 路/);
+  assert.throws(()=>presetRoutes({...s,paths:8},"row"),/共同尾管/);
+  assert.throws(()=>parseRoutes("1 2\n3 4",s),/支路/);
+  assert.throws(()=>parseRoutes("1 2\n3 4\n5 6 7",s),/缺少/);
+  assert.throws(()=>parseRoutes("1 2\n3 4\n1 6 7 8",s),/重複/);
+  assert.throws(()=>parseRoutes("1 2\n3 4\n5 6 7 9",s),/整數/);
+  for(const id of ["1e0","-1","1.0","A"]) assert.throws(()=>parseRoutes(id+" 2\n3 4\n5 6 7 8",s),/數字/);
+  const manual=parseRoutes("7，8 4\r\n5,6 2\r\n3 1",s);
+  assert.deepEqual(manual.paths,[[7,8,4],[5,6,2]]);
+  assert.deepEqual(manual.tail,[3,1]);
+  assert.deepEqual(manual.links,[0,3,1,3,6,2,8,4]);
 }
 
 const cp=await init();
-for(const sample of [cond12,evap6]){
-  const s={...defaults,...sample,airMix:"enthalpy",ncuts:1};
-  const before=JSON.stringify(s),seen=new Set(),steps=[];
-  for(const c of routeCandidates(s,s.routes)){
-    const route=parseRoutes(c.text,s);
-    assert.equal(route.paths.length,s.paths);
-    assert.equal(new Set([...route.tail,...route.paths.flat()]).size,s.rows*s.across);
-    assert.ok(!seen.has(c.links.join()));
-    seen.add(c.links.join());
+for(const props of [{mode:"dew",fluid:"R134a"},{mode:"evap",fluid:"R410A",sat:7,paths:8,mass:.06,air:27,rh:50}]){
+  for(const kind of presets){
+    const s={...defaults,styleFin:"plain",airMix:"enthalpy",...props};
+    const {links,paths,tail}=parseRoutes(presetRoutes(s,kind),s);
+    const branchStarts=paths.map(p=>p[0]);
+    const r=solveNetwork(cp,{...s,branchStarts},links);
+    assert.deepEqual(r.branches,paths);
+    assert.deepEqual(r.tail,tail);
+    assert.equal(r.commonInlet,false);
+    assert.equal(r.tubeStates[tail[0]-1].branch,0);
+    assert.equal(r.tubeStates[tail[0]-1].mass,s.mass);
+    paths.forEach((ids,i)=>assert.equal(r.tubeStates[ids[0]-1].mass,s.mass*r.shares[i]));
+    assert.ok(Math.abs(r.shares.reduce((sum,x)=>sum+x,0)-1)<1e-10);
+    assert.ok(r.summary.pass && r.error<500 && r.imbalance<=.1);
+    assert.throws(()=>solveNetwork(cp,{...s,branchStarts:[1]},links),/支路順序/);
+    console.log(s.mode,kind,r.pass,"passes",r.summary.qKW,"kW");
   }
-  const {best,trials}=optimizeRoutes(cp,s,s.routes,p=>steps.push(p));
-  assert.equal(trials.length,seen.size);
-  assert.equal(steps.at(-1).count,trials.length);
-  assert.equal(JSON.stringify(s),before);
-  assert.ok(trials.filter(t=>!t.error&&t.complete===best.complete).every(t=>t.q<=best.q));
-  const parsed=parseRoutes(best.text,s);
-  assert.deepEqual(best.links,parsed.links);
-  const verify=solveNetwork(cp,s,parsed.links);
-  assert.deepEqual(parsed.paths,verify.branches);
-  assert.deepEqual(parsed.tail,verify.tail);
-  const lines=s.routes.split("\n"),evap=s.mode==="evap";
-  const trunk=evap?lines.shift():lines.pop();
-  const shuffled=evap?[trunk,...lines.reverse()]:[...lines.reverse(),trunk];
-  const manual=parseRoutes(shuffled.join("\n"),s);
-  assert.deepEqual(manual,parseRoutes(s.routes,s));
-  const actual=solveNetwork(cp,s,manual.links);
-  assert.deepEqual(manual.paths,actual.branches);
-  assert.deepEqual(manual.tail,actual.tail);
-  assert.equal(verify.summary.qKW,best.q);
-  assert.equal(verify.dp,best.dp);
-  assert.deepEqual(verify.shares,best.shares);
-  assert.ok(verify.summary.pass && verify.error<500);
-  console.log(s.mode,best.name,best.q,best.dp);
 }
-const small={...defaults,mode:"dew",fluid:"R134a",rows:2,across:4,paths:2,flow:750,mass:.01,airMix:"enthalpy",ncuts:2};
-assert.throws(()=>routeCandidates({...small,paths:1}),/至少 2 路/);
-assert.throws(()=>optimizeRoutes(cp,{...small,dpLimit:.001},""),/超過/);
-const {best,trials}=optimizeRoutes(cp,small,"1 2 2");
-assert.ok(trials[0].error);
-assert.equal(parseRoutes(best.text,small).links.length,8);
+// Only the legacy EVAP6n fixture runs in upstream IFROM order.
+const sample={...defaults,...evap6,airMix:"enthalpy"};
+const legacy=parseRoutes(sample.routes,sample);
+const check=solveNetwork(cp,sample,legacy.links);
+assert.ok(check.commonInlet);
+assert.deepEqual(legacy.paths,check.branches);
+assert.deepEqual(legacy.tail,check.tail);

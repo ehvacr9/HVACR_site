@@ -1,4 +1,4 @@
-import {waveFactor,waveFit} from "./coil-wave.js?v=1";
+import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=1";
 // Literature identifiers in coil-sources.js. SI, Darcy factors (4 × Fanning).
 const {max,min,sqrt,log,PI}=Math;
 
@@ -20,56 +20,69 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
     // Wang, Hwang & Lin (2002), IJR 25, p. 678, Eqs. (31)–(37).
     // Both Re and Dh use the minimum flow area. Fs is clear spacing.
     const fs=p-t,k=waveSlope;
-    const result=waveFactor(re,1,{n,a,b,dc,dh,fs},R=>{
+    const result=surfaceFactor("wave",re,1,{n,a,b,dc,dh,fs},R=>{
       const z=log(n*k);
       const q=-.0316-.0171*z;
       const j1=.0045-.491*R**q*v**(-.109*z)*
         (dc/dh)**(.542+.0471*n)*gap**.984*(fs/a)**(-.349);
-      return waveFit(31,1+j1+log(R)*q*(j1-.0045),.882,
+      return surfaceFit(31,1+j1+log(R)*q*(j1-.0045),.882,
         ["reF",R,j1],["Dc/dhF",dc/dh,-2.72+6.84*k],["fs/Pt",fs/a,2.66*k],
         ["fs/Dc",gap,-1.58],["tanTheta",k,-.2]);
     },R=>{
       const j1=-.0545-.0538*k-.302*n**(-.24)*(fs/b)**(-1.3)*v**.379*(b/dh)**(-1.35)*k**(-.256);
       const j2=-1.29*v**(1.77-9.43*k)*(dc/dh)**(.229-1.43*k)*
         n**(-.166-1.08*k)*(fs/a)**(-.174*log(.5*n));
-      return waveFit(35,1+j1,.0646,
+      return surfaceFit(35,1+j1,.0646,
         ["reF",R,j1],["Dc/dhF",dc/dh,j2],["fs/Pt",fs/a,-1.03],
         ["Pl/Dc",b/dc,.432],["tanTheta",k,-.692],["Nr",n,-.737]);
     });
     if(trace) Object.assign(trace,result,{wave:true,fs,tanTheta:k,...waveGeometry,method:result.branch,branch:"波浪型鰭片 · "+result.branch});
     return result.value;
   }
-  if(style==="slit"){
-    const k=2.2/.99;
-    if(n>2 && re<=700) return product("裂口型鰭片 · Nr > 2 且 Re ≤ 700",.9047,[
-      ["Re",re,(-.2555-.0312/gap-.0487*n)],
-      ["(Fp−δ)/Dc",gap,(.9703-.0455*sqrt(re)-.4986*log(a/b)**2)],
-      ["Pt/Pl",(a/b),(.2405-.003*re*d/dc+5.5349*gap)],
-      ["SS/SH",k,(-.0305)],
-      ["Nr",n,.0782]]);
-    return product("裂口型鰭片 · 一般式",1.0691,[
-      ["Re",re,(-.535+.017*a/b-.0107*n)],
-      ["(Fp−δ)/Dc",gap,(.4115+sqrt(n/re)*(5.5756*log(n/re)+24.2028))],
-      ["SS/SH",k,(.2646+1.0491*k*log(k)-.216*k**3)],
-      ["Nr",n,(.3749+.0046*sqrt(re)*r-.0433*sqrt(re))]]);
+  if(style==="slit"||style==="louver"){
+    const slit=style==="slit",name=slit?"裂口型鰭片":"百葉窗型鰭片";
+    // Wang, Lee & Sheu (2001), ReDc = 700 for 3–6 rows.
+    // Wang et al. (1999), round-tube louver, ReDc = 1000 for all rows.
+    // Slopes include every Re-dependent exponent of Re × j.
+    const k=slit?2.2/.99:1.4/2.4,h=diameter(0);
+    function low(R){
+      if(slit){
+        const e=-.2555-.0312/gap-.0487*n;
+        const slope=1+e-.0455/2*sqrt(R)*log(gap)-.003*R*d/dc*log(a/b);
+        return surfaceFit("slitLow",slope,.9047,
+          ["Re",R,e],["(Fp−δ)/Dc",gap,.9703-.0455*sqrt(R)-.4986*log(a/b)**2],
+          ["Pt/Pl",a/b,.2405-.003*R*d/dc+5.5349*gap],["SS/SH",k,-.0305],["Nr",n,.0782]);
+      }
+      const e=-.991-.1055*v**3.1*log(k),r=log(R);
+      return surfaceFit("louverLow",1+e-2.1059*n**.55*log(u)/(r-3.2)**2,14.3117,
+        ["Re",R,e],["Fp/Dc",u,-.7344+2.1059*n**.55/(r-3.2)],
+        ["SLH/SLP",k,.08485*v**(-4.4)*n**(-.68)],["Fp/Pl",p/b,-.1741*log(n)],
+        ["Pl/Pt",v,-1.724]);
+    }
+    function high(R){
+      const r=log(R);
+      if(slit){
+        const e=-.535+.017*a/b-.0107*n,c=5.5756*log(n/R)+24.2028;
+        const slope=1+e-sqrt(n/R)*(c/2+5.5756)*log(gap)+sqrt(R)*(.0046*(r+2)-.0433)/2*log(n);
+        return surfaceFit("slitHigh",slope,1.0691,
+          ["Re",R,e],["(Fp−δ)/Dc",gap,.4115+sqrt(n/R)*c],
+          ["SS/SH",k,.2646+1.0491*k*log(k)-.216*k**3],
+          ["Nr",n,.3749+.0046*sqrt(R)*r-.0433*sqrt(R)]);
+      }
+      const e=-.6027+.02593*(b/h)**.52*n**(-.5)*log(k);
+      return surfaceFit("louverHigh",1+e-.40774*n**.7*log(p/b)/(r-4.4)**2+.0814*log(v),1.1373,
+        ["Re",R,e],["Fp/Pl",p/b,-.4776+.40774*n**.7/(r-4.4)],
+        ["SLH/SLP",k,-.58655*(p/h)**2.3*v**(-1.6)*n**(-.65)],
+        ["Pl/Pt",v,.0814*(r-3)],["Nr",n,.3545]);
+    }
+    const result=slit&&n<=2?{...high(re),branch:"一般式"}:
+      surfaceFactor(style,re,1,{n,a,b,dc,dh:h,fs:p-t,d,p},low,high);
+    if(trace) Object.assign(trace,result,{method:result.branch,branch:name+" · "+result.branch});
+    return result.value;
   }
-  if(style==="louver"){
-    const k=1.4/2.4,h=diameter(0);
-    if(re<1000) return product("百葉窗型鰭片 · Re < 1000",14.3117,[
-      ["Re",re,(-.991-.1055*v**3.1*log(k))],
-      ["Fp/Dc",u,(-.7344+2.1059*n**.55/(r-3.2))],
-      ["SLH/SLP",k,(.08485*v**(-4.4)*n**(-.68))],
-      ["Fp/Pl",(p/b),(-.1741*log(n))],
-      ["Pl/Pt",v,(-1.724)]]);
-    return product("百葉窗型鰭片 · Re ≥ 1000",1.1373,[
-      ["Re",re,(-.6027+.02593*(b/h)**.52*n**(-.5)*log(k))],
-      ["Fp/Pl",(p/b),(-.4776+.40774*n**.7/(r-4.4))],
-      ["SLH/SLP",k,(-.58655*(p/h)**2.3*v**(-1.6)*n**(-.65))],
-      ["Pl/Pt",v,(.0814*(r-3))],
-      ["Nr",n,.3545]]);
-  }
+  // Wang, Chi & Chang (2000), N=1. See ENCIT 2008 paper 11_5312, Eq. (19).
   return n===1
-    ? product("平板型鰭片 · 單排",.018,[["Re",re,-.29],["Pt/Pl",a/b,1.9-.23*r],
+    ? product("平板型鰭片 · 單排",.108,[["Re",re,-.29],["Pt/Pl",a/b,1.9-.23*r],
       ["Fp/Dc",u,-1.084],["Fp/Dh",p/dh,-.786],["Fp/Pt",p/a,-.236+.126*r]])
     : product("平板型鰭片 · 多排",.086,[["Re",re,-.361-.042*n/r+.158*log(n*u**.41)],
       ["Nr",n,-1.224-.076*(b/dh)**1.42/r],["Fp/Dc",u,-.083+.058*n/r],

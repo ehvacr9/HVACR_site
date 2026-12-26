@@ -1,6 +1,6 @@
 import {studies} from "./coil-sources.js?v=4";
-import {waveGeometry,waveSlope} from "./coil-correlations.js?v=9";
-import {waveFactor,waveFit} from "./coil-wave.js?v=1";
+import {waveGeometry,waveSlope} from "./coil-correlations.js?v=10";
+import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=1";
 
 const transition="本站依管排數、管距、管徑與鰭片淨間距分別調整 j、f 過渡帶";
 
@@ -8,8 +8,8 @@ const transition="本站依管排數、管距、管徑與鰭片淨間距分別�
 export const fins={
   plain:{name:"平板型鰭片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
   wave:{name:"波浪型鰭片",j:"wave",geometry:`錯列人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。原式 (31)、(35) 以 Re = 1000 分段，${transition}`,f:"wave",terms:`淨間距 Fs、波紋角 θ、管距及排數。原式 (38)、(43) 以 Re = 1000 分段，${transition}`},
-  slit:{name:"裂口型鰭片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。排數 > 2 且 Re ≤ 700 採低速式",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
-  louver:{name:"百葉窗型鰭片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。分界 Re = 1000",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
+  slit:{name:"裂口型鰭片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。1～2 排採一般式，3～6 排在 Re 700 附近自適應過渡",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
+  louver:{name:"百葉窗型鰭片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。Re 1000 附近自適應過渡",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
 };
 // Match the data reduction of the actual correlation, not just the fin shape.
 // Wang, Recent Progress on Airside Performance..., Table 6, note 1 (round
@@ -27,7 +27,7 @@ export function airSources(s,trace){
   const fin=fins[s.styleFin??"plain"];
   if(!fin) throw new RangeError("不支援此鰭片形狀。");
   const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name+
-    (trace?.wave?" · 進風基準"+trace.method:"");
+    (trace?.band?" · 進風基準"+trace.method:"");
   const loss=s.airDrop==="power"?"自訂 f 冪律":fin.name+" · "+studies[fin.f].name;
   const key=s.airDrop==="power"?(s.lossBasis==="core"?"core":"combined"):fin.f;
   const basis=frictionBases[key];
@@ -52,11 +52,11 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
       // Wang, Hwang & Lin (2002), IJR 25, 678–679, Eqs. (38)–(47).
       // Fs is the clear fin spacing. Dh = 4 Ac L / Ao with L = Nr Pl.
       const fs=p-t,k=waveSlope;
-      const result=waveFactor(reF,2,{n,a,b,dc,dh:dhF,fs},R=>{
+      const result=surfaceFactor("wave",reF,2,{n,a,b,dc,dh:dhF,fs},R=>{
         const r=Math.log(R);
         const f1=-.574-.137*(r-5.26)**.245*(a/dc)**(-.765)*(dc/dhF)**(-.243)
           *(fs/dhF)**(-.474)*k**(-.217)*n**.035;
-        return waveFit(38,2+f1+.245*r*(f1+.574)/(r-5.26),4.37,
+        return surfaceFit(38,2+f1+.245*r*(f1+.574)/(r-5.26),4.37,
           ["reF",R,f1],["fs/dhF",fs/dhF,-3.05*k],["Pl/Pt",v,-.192*n],
           ["Dc/dhF",dc/dhF,.2054],["Nr",n,-.646*k]);
       },R=>{
@@ -66,7 +66,7 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
         // Eq. (46) uses Pt/Dc, not Pl/Pt as in some secondary transcriptions.
         const f3=.302*R**.03*(a/dc)**.026;
         const slope=2+f1-.0923*f2*Math.log(k)/r+.03*f3*Math.log(fs/b);
-        return waveFit(43,slope,.228,
+        return surfaceFit(43,slope,.228,
           ["reF",R,f1],["tanTheta",k,f2],["fs/Pl",fs/b,f3],["Pl/Dc",b/dc,-.306+3.63*k],
           ["Dc/dhF",dc/dhF,.383],["Pl/Pt",v,-.247]);
       });
@@ -112,7 +112,7 @@ export function airPressure(cp,s,g,airOut,wo){
   const automatic=[s.airHeat!=="power"?"j":"",s.airDrop!=="power"?"f":""].filter(Boolean).join("、");
   const outside=s.styleFin==="wave"&&automatic?waveRange(g):[];
   const rangeWarning=outside.length?"波浪型 "+automatic+" 超出 Wang 等（2002）表 2 範圍（"+outside.join("、")+"），屬外推估算。":"";
-  const warning=[rangeWarning,g.colburnTrace.band?.warning&&"波浪型 j "+g.colburnTrace.band.warning,
+  const warning=[rangeWarning,g.colburnTrace.band?.warning&&sources.fin.name+" j "+g.colburnTrace.band.warning,
     factor.band?.warning&&"波浪型 f "+factor.band.warning].filter(Boolean).join(" ");
   // Never apply stale manual coefficients to an inclusive factor, including
   // worker jobs that did not pass through the form's disabled controls.

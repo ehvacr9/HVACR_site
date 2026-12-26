@@ -16,7 +16,7 @@ const [air,atm,rh,sat,xin,mass]=opc.slice(1).map(l=>Number(l.split(",")[1]));
 const cp=await init();
 const vol=cp.HAPropsSI("V","T",air+273.15,"P",atm*1000,"R",rh);
 const flow=Number(dat.find(l=>l.startsWith("Air vol.")).split(":")[1])*60*1.199782*vol;
-const s={...defaults,mode:"evap",fluid,air,atm,rh:rh*100,sat,xin,mass:mass/3600,
+const s={...defaults,mode:"evap",commonInlet:true,fluid,air,atm,rh:rh*100,sat,xin,mass:mass/3600,
   rows:3,across:16,paths:2,id,od,pt,pl,length,fp,th,kf:kf*1000,kt:kt*1000,
   styleFin:"wave",flow};
 const cuts=process.argv.find(a=>a.startsWith("--cuts="))?.slice(7);

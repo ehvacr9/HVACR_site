@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=43">
+  <link rel="stylesheet" href="assets/coil.css?v=44">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -108,18 +108,24 @@
             </div>
             <section id="network-panel" class="model-grid" aria-labelledby="routing-title">
               <div id="route-design">
-                <h3 id="routing-title">接管與分流設計</h3>
-                <output id="route-info" aria-live="polite"></output>
-                <small id="network-note"></small>
-                <label>優化時冷媒壓降上限 · kPa
-                  <input type="number" id="dpLimit" name="dpLimit" step="any" min="0.001" placeholder="選填 · 不限">
+                <h3 id="routing-title">接管與分流</h3>
+                <label>接管配置
+                  <select id="routePreset" aria-describedby="network-note">
+                    <option value="row">同排蛇形 · 迎風側起</option>
+                    <option value="rowReverse">同排蛇形 · 背風側起</option>
+                    <option value="depth">跨排蛇形 · 迎風側起</option>
+                    <option value="depthReverse">跨排蛇形 · 背風側起</option>
+                    <option value="manual">自訂管號</option>
+                  </select>
                 </label>
+                <small id="network-note"></small>
               </div>
               <div id="routing-editor">
-                <label><span id="route-label">管號順序</span>
-                  <textarea id="routes" rows="4" placeholder="留空於求解時自動設計，或點選圖面管號" spellcheck="false" maxlength="6000"></textarea>
+                <label>編輯管號
+                  <textarea id="routes" rows="5" placeholder="每行一條支路，最後一行為共同尾管" aria-describedby="route-help route-info" spellcheck="false" maxlength="6000" wrap="off"></textarea>
                 </label>
-                <small>由迎風排起逐排從上往下編號。按冷媒流向點管，按「下一路」換行。可用空格或逗號分隔。</small>
+                <small id="route-help">每行一條支路，最後一行為共同尾管。依冷媒流向輸入管號，以空格或逗號分隔。修改即轉為自訂。</small>
+                <output id="route-info" aria-live="polite"></output>
                 <details id="air-profile-details">
                   <summary>進風分布 · 選填</summary>
                   <label>高度與風速資料<textarea id="airProfile" rows="5" spellcheck="false" maxlength="800" placeholder="留空採均勻進風" aria-describedby="air-profile-help"></textarea></label>
@@ -129,11 +135,6 @@
             </section>
             <dl id="solve-check"></dl>
             <button type="submit" id="go">計算並產生報告</button>
-            <button type="button" id="optimize" hidden>重新優化接管並產生報告</button>
-            <div id="solver-trials">
-              <div id="route-trials" hidden></div>
-              <button type="button" id="undo-route" hidden>還原優化前接管</button>
-            </div>
           </div>
         </div>
         <div class="run">
@@ -204,7 +205,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=79"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=80"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>
