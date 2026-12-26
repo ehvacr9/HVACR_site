@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=36";
+import {fluidLabel,groups} from "./coil-model.js?v=38";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -143,6 +143,7 @@ const extra={
   routePreset:["接管配置","同排沿高度、跨排沿深度往返，預設等長並聯直接接至出口集管。總管數無法整除時，各路最多相差一支。"],
   estimate:["等長估算","勾選後假設各迴路等長均流，略過集管壓降、逐管分流與進風分布。"],
   headerMode:["進出口集管","U 型同端進出，Z 型異端進出。依支路行序沿兩支集管等距分布，逐段計算沿程摩擦。理想集管忽略壓降。"],
+  headerPhase:["進口兩相分配","均相流採等焓支取。氣液分離依 Ablanque 等人（2010）式（7），在水平集管向上支取時，以局部質量流率比求支口乾度，剩餘冷媒流向下一支口。Seeger 空氣／水資料外推至冷媒與異徑支口，僅供敏感度分析，不適用垂直集管或水平側接。"],
   headerLoss:["集管壓降模型","90° 銳邊三通以熱傳管內徑作支口徑。Idelchik 分流與 Crane 匯流係數以共用腿動壓為基準，靜壓降另扣動壓回復。兩相採均相估算。僅沿程摩擦可供基準比較。"],
   headerIn:["進口集管內徑","分流集管的流道內徑，沿程流量在各支口後遞減。","Dᵢₙ","mm"],
   headerOut:["出口集管內徑","匯流集管的流道內徑，沿程流量隨各支路匯入而增加。","Dₒᵤₜ","mm"],

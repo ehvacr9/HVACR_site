@@ -67,10 +67,17 @@ function headerReport(r){
   const {headers:h}=r;
   if(!h) return "";
   const tee=h.geo.model==="tee";
+  const phase=h.geo.phase==="seeger"?"氣液分離 · Seeger 向上支取":"均相流 · 等焓支取";
+  const distribution=h.inlet.splits?table("進口兩相分配 · "+phase,
+    ["支路","分流比 %","流量 g/s","支口前乾度","支取乾度","入口乾度","入口比焓 kJ/kg"],
+    h.inlet.splits.map(({feed,branchMass,xb,inlet,limited},i)=>["B"+(i+1),n(r.shares[i]*100,4),n(branchMass*1000,5),
+      n(feed.x,6),limited?"1（限幅）":n(xb,6),inlet.x===null?inlet.state:n(inlet.x,6),n(inlet.h/1000,5)]))+
+    '<p class="network-meta">支取乾度以分流前壓力為準，入口乾度以支路實際入口壓力及比焓計算。'+
+    (h.geo.phase==="seeger"?"水平主管向上支取，異徑冷媒三通屬外推，僅供敏感度分析。":"")+'</p>':"";
   const components=tee?table("集管靜壓收支 · 流量加權 Pa",["集管","沿程摩擦","三通局部項","動壓回復","淨靜壓降"],
     [["進口",h.inlet,r.drops.inlet],["出口",h.collector,r.drops.outlet]].map(([name,{weighted:c},dp])=>
       [name,n(c.friction),n(c.local),n(c.recovery),n(dp)])):"";
-  return `<p class="network-meta">支口按 B1 至 B${r.branches.length} 等距排列。表中壓降沿各路累計，總壓降按流量加權${r.tail.length?"後加共同尾管壓降":""}。${tee?"淨靜壓降＝沿程摩擦＋三通局部項－動壓回復。回復為負表示加速，淨壓降為負表示靜壓回升。90° 銳邊三通採均相估算，未計氣液分離及高差。":"僅計水平光滑管摩擦，忽略三通與動壓變化。"}</p>`+components+
+  return `<p class="network-meta">支口按 B1 至 B${r.branches.length} 等距排列。表中壓降沿各路累計，總壓降按流量加權${r.tail.length?"後加共同尾管壓降":""}。${tee?"淨靜壓降＝沿程摩擦＋三通局部項－動壓回復。回復為負表示加速，淨壓降為負表示靜壓回升。90° 三通壓降採局部均相密度，未計高差。":"僅計水平光滑管摩擦，忽略三通與動壓變化。"}</p>`+distribution+components+
     table("各支路壓降平衡 · Pa",["支路","進口集管","盤管支路","出口集管","路徑合計","折算末壓偏差"],
       h.paths.map((b,i)=>["B"+(i+1),n(b.inlet),n(b.coil),n(b.outlet),n(b.loss),n(b.residual,5)]));
 }
@@ -83,7 +90,11 @@ function headerTrace(r){
       t.q===null?"單相":n(t.q,5),n(t.rho,5),n(t.mu*1e6,5),n(t.velocity,5),n(t.re,1),n(t.f,7),n(t.dp,6)]));
   const taps=(name,side)=>side.taps.length?table(name+" · 三通靜壓降 Pa",["支口","分支流量比","共用腿 Re","共用動壓","直通 K","直通 ΔP","側支 K","側支 ΔP"],
     side.taps.map(t=>["B"+(t.index+1),n(t.ratio,5),n(t.re,1),n(t.dynamic),n(t.run?.K,5),n(t.run?.dp),n(t.branch.K,5),n(t.branch.dp)])):"";
-  return segments("進口集管",h.inlet)+taps("分流",h.inlet)+segments("出口集管",h.collector)+taps("匯流",h.collector)+
+  const splits=h.inlet.splits;
+  const division=splits?table("支口分相與焓流 · 分流前壓力基準",["支口","流入 g/s","支取比","流入乾度","支取乾度","直通乾度","支取比焓 kJ/kg","直通比焓 kJ/kg"],
+    splits.map((b,i)=>["B"+(i+1),n(b.mass*1000,5),n(b.ratio,6),n(b.feed.x,6),n(b.xb,6),n(b.xr,6),n(b.hb/1000,5),b.hr===null?"末路":n(b.hr/1000,5)]))+
+    '<p>支口氣相質量最大殘差 '+h.inlet.vaporError.toExponential(3)+' kg/s，支路合計與集管入口焓流差 '+h.inlet.energyError.toExponential(3)+' W。分相守恆在各支口當地壓力檢核，支口間允許等焓閃蒸。</p>':"";
+  return division+segments("進口集管",h.inlet)+taps("分流",h.inlet)+segments("出口集管",h.collector)+taps("匯流",h.collector)+
     table("各路壓力 · 同一匯流基準",["支路","分率 %","支路入口 kPa","支路末端 kPa","進口集管 Pa","出口集管 Pa","路徑壓降 Pa","修正末壓偏差 Pa"],
       h.paths.map((b,i)=>["B"+(i+1),n(100*r.shares[i],5),n(b.pIn/1000,6),n(b.pOut/1000,6),n(b.inlet,5),n(b.outlet,5),n(b.loss,5),n(b.residual,6)]));
 }
@@ -161,7 +172,7 @@ export function networkViews(r,s){
       r.control.trials.map((t,i)=>[i+1,n(t.mass,7),n(t.p/1000),t.phase,n(t.actual,5),n(t.setH/1000),n(t.h/1000),t.pass])):"")+
     `<h3>實體管網路 · 分流與混風</h3>`+
     (coupled?`<p>各路初始均分。${r.headers?"路徑壓降含進口集管、盤管支路與出口集管":"理想集管忽略進、出口集管壓降"}，支路末管不加回彎。${direct?"":"共同尾管以全流量計算一次。"}出口比焓依質量分率加權，混合後以壓力及比焓求溫度。</p>
-    <p>本站參考 Trace71.for 的阻力法，將各路末壓折算至同一出口，再平衡全路徑壓降。以路徑壓降除以分率的 1.75 次方，取阻力的 −1/1.75 次方後歸一化。分率更新採 0.1～0.6 的鬆弛係數。最多 80 輪。</p>
+    <p>本站參考 Trace71.for 的阻力法，將各路末壓折算至同一出口，再平衡全路徑壓降。以路徑壓降除以分率的 1.75 次方，取阻力的 −1/1.75 次方後歸一化。分率更新採 0.1～0.6 的鬆弛係數。最多 ${r.maxPass} 輪。${r.headers?.geo.phase==="seeger"?"各路入口比焓最大變化須小於 0.1 J/kg，本輪為 "+n(r.history.at(-1).inletDrift,7)+" J/kg。":""}</p>
     <p>直管摩擦 ${n(r.drops.straight)}、回彎 ${n(r.drops.bend)}、加速 ${n(r.drops.acceleration)} Pa。進、出口集管加權壓降分別為 ${n(r.drops.inlet??0)}、${n(r.drops.outlet??0)} Pa。總壓降 ${n(r.dp)} Pa。</p>`+headerTrace(r):
     `    <p>總壓降按各管冷媒流率占總流率的比例加權${direct?"，支路末管不加回彎":"，共用管計一次"}。直管摩擦 ${n(r.drops.straight)}、回彎 ${n(r.drops.bend)}、加速 ${n(r.drops.acceleration)} Pa。總壓降 ${n(r.dp)} Pa。</p>
     <p>${direct?"各路由等分流量起算，迭代平衡末端壓力。出口集管採絕熱混合，不另計集管壓降。以質量分率加權末端壓力與比焓，再由混合狀態求出口溫度。":r.commonInlet?"共用入口後分流，依各支路末端流率加權出口壓力與焓。混風同步守恆水分。":"支路初始等分，以質量流率加權混合末端壓力與焓，再計算共同尾管。"}後排按錯列投影重疊寬度分配乾空氣流量，以質量加權混合比焓。</p>
@@ -171,8 +182,8 @@ export function networkViews(r,s){
     ${iter4a&&r.balance==="balfl6"?"<p>ITER4A 內層若連續兩輪末壓偏差低於 1 Pa，第 13 輪起可暫時固定分流更新風場。超過 20 輪仍需調整分流時，改用 BALFL1 新舊分率的平均值。</p>":""}
     `)+
     `<p>至少 13 輪。末壓最大偏差本輪小於 ${coupled?n(r.history.at(-1).tolerance,6):500} Pa，前輪小於本輪容差兩倍，出口焓變相對殘差本輪小於 0.2%、前輪小於 0.5%，各管出風溫度變化小於 0.0001 K。</p>`+
-    table("分流收斂歷程 · 支路"+order,["輪次","更新方式","各支路質量分率 %",coupled?"各路徑壓降 kPa":"各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
-      [t.pass,t.relaxation?t.method+" × "+n(t.relaxation,4):t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
+    table("分流收斂歷程 · 支路"+order,["輪次","更新方式","各支路質量分率 %",...(r.headers?.inlet.splits?["支路入口乾度","入口焓變 J/kg"]:[]),coupled?"各路徑壓降 kPa":"各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
+      [t.pass,t.relaxation?t.method+" × "+n(t.relaxation,4):t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),...(t.inletX?[t.inletX.map(v=>v===null?"單相":n(v,6)).join(" ／ "),n(t.inletDrift,6)]:[]),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
         n(t.error,5),t.delta==null?"—":n(100*t.delta,6),n(t.drift,7),t.moistDrift.toExponential(2),t.waterError.toExponential(2),n(t.pOut/1000)]))+
     (r.distribution?`<p>有效高度 ${n(r.distribution.H)} mm · 風速沿高度線性內插。依空氣進口風量正規化，空氣壓降另以全迎風面平均風速估算。</p>`+
       table("DISTR4 · 逐管風量分配",["管號","下界 mm","上界 mm","乾空氣分率 %","局部／平均風速","Re","氣側 h W/(m²·K)"],

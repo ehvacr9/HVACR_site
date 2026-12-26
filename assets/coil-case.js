@@ -14,6 +14,12 @@ export function caseRows(r,s){
       ["進出口集管","",r.headers?r.headers.geo.mode+" 型":"理想集管"],
       ["集管壓降模型","",r.headers?r.headers.geo.model==="tee"?"摩擦＋三通與動壓回復":"僅沿程摩擦":"忽略壓降"],
       ["分流變異係數 CV","%",r.flowCV],
+      ...(r.headers?.inlet.splits?[
+        ["進口兩相分配","",r.headers.geo.phase==="seeger"?"氣液分離 · Seeger 向上支取":"均相流 · 等焓支取"],
+        ["進口集管焓流殘差","W",r.headers.inlet.energyError],
+        ...r.headers.inlet.splits.flatMap(({inlet},i)=>[
+          ["B"+(i+1)+" 入口乾度","",inlet.x??inlet.state],["B"+(i+1)+" 入口比焓","kJ/kg",inlet.h/1000]])
+      ]:[]),
       ["進口集管加權壓降","Pa",r.drops.inlet??0],["出口集管加權壓降","Pa",r.drops.outlet??0],
       ...(r.headers?[r.headers.inlet,r.headers.collector].flatMap(({weighted:c},i)=>{
         const name=i?"出口集管":"進口集管";

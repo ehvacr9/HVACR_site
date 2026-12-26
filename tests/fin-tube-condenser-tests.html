@@ -75,6 +75,7 @@ try{
   assert($("#routePreset").value==="row" && !$("#estimate").checked && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
   assert($("#headerMode").value==="U" && !$("#headerIn").disabled && $(".header-caption").textContent.includes("U 型"),"預設同端進出");
   assert($("#headerLoss").value==="tee" && $(".header-caption").textContent.includes("90° 三通"),"預設沿程與三通模型");
+  assert($("#headerPhase").disabled && $("#headerPhase").closest("label").hidden,"冷凝器隱藏進口分相");
   setFields({headerIn:5});
   assert($("#fix-input").textContent.includes("三通模型"),"三通管徑限制");
   setFields({headerIn:22,headerLoss:"friction"});
@@ -460,8 +461,28 @@ try{
     $(".calc-sections").textContent.includes("對數割線斜率") &&
     $("#results").textContent.includes("3 / 48 管採平滑過渡"),"局部 Re 決定各管過渡權重");
   assert($("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"蒸發器逐管推導");
+  assert($("#headerPhase").value==="homogeneous" && $("#results").textContent.includes("均相流 · 等焓支取"),"蒸發器預設等焓支取");
+  nodes[6].click();
+  setFields({headerMode:"ideal"});
+  assert($("#headerPhase").disabled && !$(".header-quality"),"理想集管關閉分相並清除舊值");
+  setFields({headerMode:"Z",headerPhase:"seeger"});
+  assert(!$("#headerPhase").disabled && $(".header-caption").textContent.includes("向上支取") &&
+    $(".pickup-detail").textContent.includes("水平集管"),"蒸發器選用支口分相");
+  await submit();
+  assert($("#results").textContent.includes("氣液分離 · Seeger") && $("#results").textContent.includes("入口乾度"),"分相報告 "+$("#status").textContent);
+  verifyShares();
+  const qualities=[...doc.querySelectorAll(".header-quality")].map(v=>v.textContent);
+  assert(qualities.length===2 && qualities[0]!==qualities[1],"各支路標示入口乾度及比焓");
+  $('[data-page="process"]').click();
+  const split=$("#branch-equations");
+  assert(split.querySelector("math") && split.textContent.includes("預測支取乾度") &&
+    split.textContent.includes("直通比焓") && !/undefined|NaN|Infinity|—/.test(split.textContent),"支口分相公式及數值");
+  $("#header-branch").selectedIndex=1;
+  $("#header-branch").dispatchEvent(new Event("change"));
+  assert(split.textContent.includes("末路承接") && !split.textContent.includes("直通比焓"),"末路無虛構直通腿");
   $('[data-page="input"]').click();
   $("#condenser").click();
+  assert($("#headerPhase").disabled && !$(".pickup-detail") && !$(".header-quality"),"切回冷凝器清除蒸發器分相圖與乾度");
   assert(!$("#estimate").checked && $("#routes").value.includes("19 39 20 40"),"接管快照");
   nodes[6].click();
   setFields({ncuts:1,routePreset:"depth",headerMode:"Z"});

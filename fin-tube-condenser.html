@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=47">
+  <link rel="stylesheet" href="assets/coil.css?v=48">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -135,6 +135,12 @@
                     </select>
                   </label>
                   <div id="header-dims">
+                    <label hidden>進口兩相分配
+                      <select id="headerPhase" aria-describedby="header-note" disabled>
+                        <option value="homogeneous">均相流 · 等焓支取</option>
+                        <option value="seeger">氣液分離 · 向上支取（Seeger）</option>
+                      </select>
+                    </label>
                     <label>集管壓降模型
                       <select id="headerLoss" aria-describedby="header-note">
                         <option value="tee">沿程摩擦＋90° 三通與動壓回復</option>
@@ -226,7 +232,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=83"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=84"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

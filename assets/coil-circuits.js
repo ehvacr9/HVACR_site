@@ -33,6 +33,19 @@ function port([x,y],id,kind,side,branch){
     <text x="${tx}" y="${y+4}" fill="white" font-size="12">${kind}</text></g>`;
 }
 
+// The routing diagram encodes connection order, not gravity direction.
+function pickupDetail(){
+  return `<svg class="pickup-detail" viewBox="0 0 236 74" role="img" aria-label="水平進口集管，支口垂直向上，直通餘流往下一支口">
+    <path d="M5 39H95V7H113V39H231V59H5Z" stroke="#41665e" fill="#fff3df"/>
+    <path d="M5 49H231V58H5Z" fill="#afd8ec"/>
+    <path d="M12 44H89Q104 44 104 29V10" stroke="#b45309" fill="none" stroke-width="2"/>
+    ${arrow(104,9,-90,"#b45309")}
+    <path d="M12 54H222" stroke="#03699d" stroke-width="2"/>${arrow(224,54,0,"#03699d")}
+    <text x="5" y="31" fill="#185a4a">水平集管</text><text x="122" y="19" fill="#9a3412">向上支取</text>
+    <text x="231" y="72" text-anchor="end" fill="#335c73">餘流往下一支口</text>
+  </svg>`;
+}
+
 // Show the outlet connections separately from the side projection so lines
 // from different rows never cross the tube numbers or imply extra U-bends.
 function headerDiagram(paths,s){
@@ -51,7 +64,8 @@ function headerDiagram(paths,s){
       (ideal?"":paths.slice(1).map((_,i)=>arrow(x,y+dir*(i*30+19),dir*90,"#246555")).join(""));
   };
   const exit=reverse?43:bottom;
-  return `<div class="header-caption">${ideal?"理想集管":s.headerMode+" 型 · 首末支口距 "+size(s.headerSpan)+" mm"}${ideal?"":s.headerLoss==="tee"?" · 90° 三通":" · 僅摩擦"}</div>
+  return `<div class="header-caption">${ideal?"理想集管":s.headerMode+" 型 · 首末支口距 "+size(s.headerSpan)+" mm"}${ideal?"":s.headerLoss==="tee"?" · 90° 三通":" · 僅摩擦"}${s.headerPhase==="seeger"?" · 向上支取分相":s.headerPhase==="homogeneous"?" · 均相流":""}</div>
+    ${s.headerPhase==="seeger"?pickupDetail()+'<small>下圖按支口順序排列，方向代表流向。</small>':""}
     <div class="outlet-header"><svg viewBox="0 0 236 ${height}" role="img" aria-label="進出口集管與支路管號">
     <g fill="#185a4a"><text x="4" y="18">進口${ideal?"":" Ø"+size(s.headerIn)}</text>
     <text x="232" y="${reverse||ideal?18:height-8}" text-anchor="end">出口${ideal?"":" Ø"+size(s.headerOut)}</text></g>
@@ -225,6 +239,14 @@ export function connectCircuits(root){
         const path=headers.paths[index],note=document.createElement("span");
         note.className="header-loss";
         note.textContent="集管 ΔP　進 "+path.inlet.toFixed(2)+" ／ 出 "+path.outlet.toFixed(2)+" Pa";
+        const split=headers.inlet.splits?.[index];
+        if(split){
+          const quality=document.createElement("span");
+          quality.className="header-quality";
+          quality.textContent="入口 "+(split.inlet.x===null?split.inlet.state:"x = "+split.inlet.x.toFixed(5))+
+            " · "+(split.hb/1000).toFixed(2)+" kJ/kg";
+          button.append(quality);
+        }
         if(headers.geo.model==="tee"){
           const label=(name,c)=>name+" · 摩擦 "+c.friction.toFixed(2)+"，三通 "+c.local.toFixed(2)+"，回復 "+c.recovery.toFixed(2)+" Pa";
           note.title=label("進口",headers.inlet.costs[index])+"\n"+label("出口",headers.collector.costs[index]);

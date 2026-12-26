@@ -1,16 +1,16 @@
 import {studies} from "./coil-sources.js?v=4";
-import {connectCircuits} from "./coil-circuits.js?v=7";
-import {math} from "./coil-math.js?v=17";
+import {connectCircuits} from "./coil-circuits.js?v=8";
+import {math} from "./coil-math.js?v=18";
 import {airSources,fins} from "./coil-air.js?v=8";
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=5";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=6";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=28";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=37";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=29";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=38";
 import {presetRoutes} from "./coil-routing.js?v=10";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=21";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=22";
 
-import {connectGuide} from "./coil-guide.js?v=46";
+import {connectGuide} from "./coil-guide.js?v=47";
 
 import {reportHTML} from "./coil-report.js?v=15";
 const $=id=>document.getElementById(id);
@@ -117,7 +117,7 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=38",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=39",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -428,9 +428,12 @@ function invalidate(){
   $("header-dims").hidden=ideal;
   for(const node of $("header-dims").querySelectorAll("select,input,button")) node.disabled=ideal;
   const headerLoss=$("headerLoss").value;
+  const phase=$("headerPhase");
+  phase.disabled=phase.closest("label").hidden=ideal||!evap;
   $("header-note").textContent=ideal?"忽略集管壓降，供基準比較。":
     "依支路行序等距接入。B1 端進口，"+(headerMode==="U"?"B1":"末路")+" 端出口。"+
-    (headerLoss==="tee"?"支口採熱傳管內徑，兩相採均相估算，未計相分離。":"僅計水平光滑管摩擦，供比較。");
+    (headerLoss==="tee"?"支口採熱傳管內徑，三通壓降採局部均相密度。":"僅計水平光滑管摩擦。")+
+    (!evap?"":phase.value==="seeger"?"水平集管向上支取，優先抽氣。空氣／水試驗外推，僅供敏感度分析。":"各路等焓支取，入口乾度隨局部壓力變化。");
 
   $("network-panel").hidden=!network;
   $("control-field").hidden=!network;
@@ -470,6 +473,7 @@ function invalidate(){
     if(network){
       s.headerMode=headerMode;
       if(!ideal) s.headerLoss=headerLoss;
+      if(!phase.disabled) s.headerPhase=phase.value;
       grid=tubeGrid(s.rows*s.across,s.ncuts??8);
       gridField="routes";
       layout=readLayout(s);

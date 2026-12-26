@@ -9,10 +9,12 @@ export function headerGeometry(s){
   if(!valid(s.headerIn,2,300)||!valid(s.headerOut,2,300)||!valid(s.headerSpan,1,20000))
     throw new RangeError("集管內徑須為 2～300 mm，首末支口距須為 1～20000 mm。");
   const model=s.headerLoss??"tee";
+  const phase=s.mode==="evap"?s.headerPhase??"homogeneous":null;
+  if(phase!==null&&!["homogeneous","seeger"].includes(phase)) throw new RangeError("進口集管分相模型無效。");
   if(!["tee","friction"].includes(model)) throw new RangeError("集管壓降模型無效。");
   if(model==="tee"&&!(s.id>0&&s.id<=Math.min(s.headerIn,s.headerOut)))
     throw new RangeError("90° 三通模型要求集管內徑不小於熱傳管內徑。");
-  return {mode:s.headerMode,model,branch:model==="tee"?s.id/1000:null,inlet:s.headerIn/1000,outlet:s.headerOut/1000,
+  return {mode:s.headerMode,model,phase,branch:model==="tee"?s.id/1000:null,inlet:s.headerIn/1000,outlet:s.headerOut/1000,
     length:s.headerSpan/1000/(s.paths-1)};
 }
 
@@ -95,24 +97,71 @@ function finish(segments,taps,costs,shares){
   return {segments,taps,costs,weighted,loss:costs.map(net)};
 }
 
+// Static enthalpy and equilibrium quality at ONE pressure plane. A leg
+// can flash again after its local pressure change. Never report x > 1.
+function flash(prop,p,h){
+  const hl=prop("H","P",p,"Q",0),hv=prop("H","P",p,"Q",1);
+  if(!(hv>hl&&Number.isFinite(h))) throw new RangeError("無法計算集管飽和比焓。");
+  const x=(h-hl)/(hv-hl);
+  return {p,h,hl,hv,x:x>=0&&x<=1?x:null,state:x<0?"過冷液":x>1?"過熱蒸氣":"飽和"};
+}
+
+// Seeger (KIT, eq. 6.11), horizontal main / upward take-off. Use the
+// MASS FLOW ratio in Ablanque et al. (2010), §2.2.2 eq. (7), not a
+// mass flux ratio for unequal bores. Extrapolation for refrigerants.
+function splitAtTap(prop,phase,p,h,branchMass,runMass,pIn){
+  const feed=flash(prop,p,h),mass=branchMass+runMass,ratio=branchMass/mass;
+  const {x,hl,hv}=feed;
+  const active=phase==="seeger"&&runMass>0&&x>0&&x<1;
+  const target=active?x*ratio**(-.8):x;
+  // Since r <= 1, x*r^(-.8) >= x and r*x*r^(-.8) <= x. Only
+  // the pure vapor bound can bind. Compute the run by phase balance.
+  const xb=active?Math.min(1,target):x;
+  // When almost all mass turns, 1 - r^0.2 loses precision. Evaluate
+  // the small vapor remainder directly, except on the pure-vapor bound.
+  let xr=runMass===0?null:x;
+  if(active) xr=target>1?(mass*x-branchMass)/runMass:
+    -mass*x*Math.expm1(.2*Math.log1p(-runMass/mass))/runMass;
+  const hb=active?(xb===1?hv:hl+xb*(hv-hl)):h;
+  const hr=runMass===0?null:active?hl+xr*(hv-hl):h;
+  const inlet=flash(prop,pIn,hb);
+  const vaporError=x===null?null:mass*x-branchMass*xb-runMass*(xr??0);
+  return {feed,mass,branchMass,runMass,ratio,active,target,limited:target>1,
+    xb,xr,hb,hr,inlet,vaporError};
+}
+
 // Every branch takes its own side leg plus only the preceding run legs.
 // The remaining flow passes the straight leg before entering the next span.
 export function divideHeader(prop,geo,shares,total,pin,hin){
-  const segments=[],taps=[],costs=[],remaining=[];
-  let fraction=0,upstream=zero();
+  const segments=[],taps=[],costs=[],remaining=[],splits=[];
+  let fraction=0,upstream=zero(),h=hin;
   for(let i=shares.length-1;i>=0;i--) remaining[i]=fraction+=shares[i];
   for(let i=0;i<shares.length;i++){
-    const tap=geo.model==="tee"?tee(prop,geo,true,i,pin-net(upstream),hin,total*remaining[i],total*shares[i]):null;
+    const p=pin-net(upstream),branchMass=total*shares[i],runMass=total*(remaining[i+1]??0);
+    const tap=geo.model==="tee"?tee(prop,geo,true,i,p,h,total*remaining[i],branchMass):null;
     if(tap) taps.push(tap);
     costs.push(add(upstream,tap?.branch));
     if(!(pin>net(costs[i]))) throw new RangeError("分流三通後壓力不足，請檢查管徑及流量。");
+    if(geo.phase){
+      const split=splitAtTap(prop,geo.phase,p,h,branchMass,runMass,pin-net(costs[i]));
+      splits.push(split);
+      h=split.hr;
+    }
     if(i===shares.length-1) break;
     const run=add(upstream,tap?.run);
-    const seg=section(prop,i,i+1,pin-net(run),hin,total*remaining[i+1],geo.inlet,geo.length);
+    const seg=section(prop,i,i+1,pin-net(run),h,runMass,geo.inlet,geo.length);
     segments.push(seg);
     upstream=add(run,null,seg.dp);
   }
-  return finish(segments,taps,costs,shares);
+  const result=finish(segments,taps,costs,shares);
+  if(geo.phase){
+    const energyError=splits.reduce((v,b)=>v+b.branchMass*b.hb,0)-total*hin;
+    const vaporError=Math.max(...splits.map(b=>Math.abs(b.vaporError??0)));
+    if(!(Math.abs(energyError)<1e-8*Math.max(1,Math.abs(total*hin))&&vaporError<1e-10*total))
+      throw new RangeError("進口集管分相未通過氣相質量或焓流守恆檢核。");
+    Object.assign(result,{splits,energyError,vaporError});
+  }
+  return result;
 }
 
 // March from the blind end. Evaluate the common-leg density at the

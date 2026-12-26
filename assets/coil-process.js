@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=17";
+import {math} from "./coil-math.js?v=18";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -380,6 +380,31 @@ function teeEquations(t,diameter){
     (t.run?leg(t.run,false):"");
 }
 
+function phaseEquations(b){
+  if(!b) return "";
+  const {feed,inlet}=b;
+  const data={...feed,feedH:feed.h,feedX:feed.x,teeMass:b.mass,teeBranch:b.branchMass,teeRatio:b.ratio,
+    runMass:b.runMass,rawX:b.target,takeX:b.xb,runX:b.xr,takeH:b.hb,hinL:inlet.hl,hinV:inlet.hv};
+  const row=(symbol,label,expr,v,u)=>line(symbol,label,expr,data,v,u);
+  const note=!b.runMass?"末路承接全部餘流。":b.active?
+    "水平集管向上支取 · Seeger，依 Ablanque 等人（2010）式（7）取局部質量流率比。"+(b.limited?"預測超過 1，按純蒸氣支取。":""):
+    "此支口等焓支取。";
+  return '<p>'+note+'支取與直通乾度以同一支口前壓力計算。支路經局部壓降後按實際入口壓力重新求乾度。</p>'+
+    table(["支口前壓力 Pa","流入比焓 J/kg","流入 kg/s","直通 kg/s","入口壓力 Pa"],
+      [[feed.p,feed.h,b.mass,b.runMass,inlet.p]])+
+    row("teeRatio","支口質量流率比","teeBranch / teeMass",b.ratio)+
+    (feed.x===null?"":row("feedX","支口前乾度","(feedH − hl) / (hv − hl)",feed.x))+
+    (b.active?
+      row("rawX","預測支取乾度","feedX × teeRatio^(−0.8)",b.target)+
+      row("takeX","支取乾度","min(1,rawX)",b.xb)+
+      row("takeH","支取比焓","hl + takeX × (hv − hl)",b.hb,"J/kg")+
+      row("runX","直通乾度","(teeMass × feedX − teeBranch × takeX) / runMass",b.xr)+
+      row("runH","直通比焓","hl + runX × (hv − hl)",b.hr,"J/kg"):
+      row("takeH","支取比焓","feedH",b.hb,"J/kg"))+
+    (inlet.x===null?"<p>支路入口為"+inlet.state+"，無兩相乾度。</p>":
+      row("inletX","支路入口乾度","(takeH − hinL) / (hinV − hinL)",inlet.x));
+}
+
 function headerCalculation(r){
   if(!r.headers) return "";
   const {inlet,collector,paths}=r.headers;
@@ -440,6 +465,7 @@ function showHeaderStep(root,r){
       row("pathWeight","分流權重","oldShare × (firstDP / pathDP)^(1 / 1.75)",data.pathWeight)+
       row("newShare","更新質量分率","oldShare + relaxation × (pathWeight / weightSum − oldShare)",data.newShare)+
       row("pathMass","支路質量流率","newShare × mass",b.mass,"kg/s")+
+      phaseEquations(r.headers.inlet.splits?.[i])+
       (tap?[r.headers.inlet,r.headers.collector].map(({costs},side)=>{
         const c=costs[i];
         return line(side?"outletDP":"inletDP",side?"出口集管累計":"進口集管累計","teeFriction + teeLocal − teeRecovery",

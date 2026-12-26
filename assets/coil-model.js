@@ -3,7 +3,7 @@ import {airPressure} from "./coil-air.js?v=8";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {headerGeometry,divideHeader,collectHeader} from "./coil-headers.js?v=2";
+import {headerGeometry,divideHeader,collectHeader} from "./coil-headers.js?v=3";
 import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=10";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
@@ -643,14 +643,16 @@ export function solveNetworkTrial(cp,s,links,progress){
   requireValid((evap?["balfl2","balfl5"]:["balfl6","quadratic"]).includes(balance),"分流模式無效。");
   let secant,storedCount=0;
   const stored=shares.map(()=>0);
-  const maxPass=coupled||s.control==="iter4a"?80:40;
+  const separating=geo?.phase==="seeger";
+  const maxPass=separating?140:coupled||s.control==="iter4a"?80:40;
   let relaxation=.6;
   for(let pass=1;pass<=maxPass;pass++){
     warnings.clear();
     const before=out.slice(),beforeW=outW.slice();
     const trunk=commonInlet?path(tail,s.mass,pin,hin,0):null;
     const inlet=geo&&divideHeader(prop,geo,shares,s.mass,pin,hin);
-    const ends=branches.map((ids,i)=>path(ids,s.mass*shares[i],trunk?.p??(pin-(inlet?.loss[i]??0)),trunk?.h??hin,i+1));
+    const ends=branches.map((ids,i)=>path(ids,s.mass*shares[i],trunk?.p??(pin-(inlet?.loss[i]??0)),
+      trunk?.h??inlet?.splits?.[i].hb??hin,i+1));
     const collector=geo&&collectHeader(prop,geo,shares,s.mass,ends);
     const exits=ends.map((e,i)=>e.p-(collector?.loss[i]??0));
     const weighted=values=>values.reduce((sum,v,i)=>sum+shares[i]*v,0);
@@ -666,6 +668,12 @@ export function solveNetworkTrial(cp,s,links,progress){
     const tolerance=coupled?min(1,max(.01,(pin-p)*1e-4)):500;
     const entry={pass,error,delta:pass===1?null:delta,shares:[...shares],pOut:end.p,hOut:end.h,
       loss,tailDrop:commonInlet?pin-trunk.p:p-end.p,method:"收斂"};
+    if(inlet?.splits){
+      entry.inletX=inlet.splits.map(b=>b.inlet.x);
+      entry.inletH=inlet.splits.map(b=>b.hb);
+      const last=history.at(-1);
+      entry.inletDrift=last?max(...entry.inletH.map((h,i)=>abs(h-last.inletH[i]))):null;
+    }
     history.push(entry);
     if(coupled) entry.tolerance=tolerance;
     if(geo) Object.assign(entry,{inlet:inlet.loss,collector:collector.loss});
@@ -678,7 +686,8 @@ export function solveNetworkTrial(cp,s,links,progress){
     const waterError=abs(cond-dry*s.across*(w-wo));
     entry.moistDrift=max(...outW.map((v,i)=>abs(v-beforeW[i])));
     entry.waterError=waterError;
-    if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>=minPass && error<tolerance && prevError<2*tolerance && delta<.002 && change<.005 && (!mix||drift<.0001)){
+    if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>=minPass && error<tolerance && prevError<2*tolerance && delta<.002 && change<.005 && (!mix||drift<.0001)
+        && (!separating||entry.inletDrift<.1)){
       const airOut=mix?airT(tubeStates.slice(-s.across).reduce((sum,t)=>sum+t.airMass*outH[t.tubeId],0)/(dry*s.across),wo):
         out.slice(-s.across).reduce((v,t)=>v+t,0)/s.across;
       const state=outlet(prop,end.p,end.h,end.tout),{phase}=state;
@@ -712,10 +721,15 @@ export function solveNetworkTrial(cp,s,links,progress){
         }))};
         if(max(...inlet.loss.map(abs),...collector.loss.map(abs))>pin*.03)
           warnings.add("集管靜壓變化超過入口壓力 3%，請檢查管徑與密度變化。");
+        if(separating){
+          warnings.add("Seeger 分相僅適用水平集管向上支取。空氣／水試驗外推至冷媒及異徑支口，僅供敏感度分析，未計支管高差與組成分離。");
+          const limited=inlet.splits.filter(b=>b.limited).length;
+          if(limited) warnings.add(limited+" 個支口的預測乾度超過 1，按純蒸氣支取，剩餘兩相流依守恆分配。");
+        }
         if(geo.model==="tee"){
           const taps=[...inlet.taps,...collector.taps];
           if(taps.some(t=>t.q!==null)||ends.some(t=>prop("Q","P",t.p,"H",t.h)>=0))
-            warnings.add("三通係數外推至兩相冷媒，採均相流估算。未模擬氣液分離與各路乾度偏差。");
+            warnings.add("三通壓降係數外推至兩相冷媒，三腿共用局部均相密度。"+(separating?"":"未模擬氣液分離。"));
           if(taps.some(t=>t.re<4000))
             warnings.add("部分三通共用腿 Re 低於 4000，紊流局部損失係數屬外推。");
           if(geo.length<=max(geo.inlet,geo.outlet))
@@ -732,7 +746,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
       const summary=capacity(energy,shr,imbalance);
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {headers,flowCV,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      return {maxPass,headers,flowCV,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:pressureAir.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p};
@@ -798,7 +812,7 @@ export function solveNetworkTrial(cp,s,links,progress){
     shares=weights.map(v=>v/sum);
   }
   const last=history.at(-1);
-  throw new RangeError(`支路平衡 ${last.pass} 輪未收斂。末壓偏差 ${last.error.toFixed(3)} Pa，焓殘差 ${(100*last.delta).toPrecision(3)}%，風溫變化 ${last.drift.toExponential(3)} K，含濕量變化 ${last.moistDrift.toExponential(3)} kg/kg，水量殘差 ${last.waterError.toExponential(3)} kg/s。`+(coupled?"請增加每管基礎段數，並檢查集管尺寸與支路配置。":""));
+  throw new RangeError(`支路平衡 ${last.pass} 輪未收斂。末壓偏差 ${last.error.toFixed(3)} Pa，焓殘差 ${(100*last.delta).toPrecision(3)}%，風溫變化 ${last.drift.toExponential(3)} K，含濕量變化 ${last.moistDrift.toExponential(3)} kg/kg，水量殘差 ${last.waterError.toExponential(3)} kg/s。`+(separating?"支路入口比焓變化 "+last.inletDrift.toPrecision(4)+" J/kg。":"")+(coupled?"請增加每管基礎段數，並檢查集管尺寸與支路配置。":""));
 }
 
 // cdmode_d.for: match outlet enthalpy at the requested bubble-point offset.
