@@ -351,7 +351,7 @@ function balance(r,s){
 export function renderNetworkProcess(root,r,s,overview){
   const bindings={...r,...r.summary,dry:r.dryMass,hSolved:r.outletH,hAir:r.inH,refDuty:r.energy};
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,bindings,v,u);
-  const balance=block("全盤管熱量與熱平衡","coil-model.js · solveNetworkTrial。共用管只計一次，空氣吸熱為正。",
+  const balance=block("全盤管熱量與熱平衡","coil-model.js · solveNetworkTrial。"+(r.tail.length?"共用管只計一次":"各路匯入絕熱出口集管")+"，空氣吸熱為正。",
     row("ua","整體熱導","Σ UAᵢ",r.ua,"W/K")+
     row("refDuty","冷媒側熱量","mass × (hin − h)",r.energy,"W")+
     row("airDuty","空氣側熱量","dry × (hSolved − hAir)",r.airDuty,"W")+

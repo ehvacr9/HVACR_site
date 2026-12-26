@@ -515,8 +515,13 @@ export function solveNetworkTrial(cp,s,links,progress){
   const incoming=Array(count+1).fill(0);
   for(const to of links) incoming[to]++;
   let starts=links.map((_,i)=>i+1).filter(i=>!incoming[i]);
-  const joins=incoming.map((v,i)=>v>1?i:0).filter(Boolean);
-  requireValid(incoming[0]===1 && joins.length===1 && starts.length===incoming[joins[0]],"僅支援一次分流或匯流。");
+  // Node 0 is the outlet header. A physical junction exists only when
+  // there is a shared tube (or an upstream IFROM test fixture).
+  const joins=incoming.flatMap((v,i)=>v>1?[i]:[]);
+  const join=joins[0];
+  requireValid(joins.length===1 && starts.length===incoming[join] &&
+    (join===0?!commonInlet:incoming[0]===1),"各支路須直接接出口集管，或一次匯入共同尾管。");
+  requireValid(starts.length===s.paths,"接管支路數與迴路數不一致。");
   if(s.branchStarts){
     const ids=new Set(s.branchStarts);
     requireValid(s.branchStarts.length===starts.length && starts.every(id=>ids.has(id)),"支路順序與接管不一致。");
@@ -531,7 +536,7 @@ export function solveNetworkTrial(cp,s,links,progress){
     }
     return list;
   }
-  const branches=starts.map(i=>walk(i,joins[0])),tail=walk(joins[0],0);
+  const branches=starts.map(i=>walk(i,join)),tail=walk(join,0);
   if(commonInlet){
     tail.reverse();
     for(const ids of branches) ids.reverse();
@@ -638,7 +643,11 @@ export function solveNetworkTrial(cp,s,links,progress){
     const trunk=commonInlet?path(tail,s.mass,pin,hin,0):null;
     const ends=branches.map((ids,i)=>path(ids,s.mass*shares[i],trunk?.p??pin,trunk?.h??hin,i+1));
     const mean=k=>ends.reduce((v,item,i)=>v+shares[i]*item[k],0);
-    const p=mean("p"),end=commonInlet?{p,h:mean("h"),tout:prop("T","P",p,"H",mean("h"))-273.15}:path(tail,s.mass,p,mean("h"),0);
+    // Ideal, adiabatic outlet header. Match branch end pressures and
+    // flash the mass-weighted enthalpy, without an extra bend or tube.
+    const p=mean("p"),h=mean("h");
+    const end=tail.length&&!commonInlet?path(tail,s.mass,p,h,0):
+      {p,h,tout:prop("T","P",p,"H",h)-273.15};
     const error=max(...ends.map(item=>abs(item.p-p)));
     const delta=abs(end.h-previous)/max(abs(hin-end.h),1);
     const loss=ends.map(t=>(trunk?.p??pin)-t.p);

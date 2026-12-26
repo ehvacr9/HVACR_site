@@ -1,16 +1,16 @@
 import {studies} from "./coil-sources.js?v=4";
-import {connectCircuits} from "./coil-circuits.js?v=4";
+import {connectCircuits} from "./coil-circuits.js?v=5";
 import {math} from "./coil-math.js?v=15";
 import {airSources,fins} from "./coil-air.js?v=8";
 import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=3";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=25";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=34";
-import {presetRoutes} from "./coil-routing.js?v=9";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=18";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=26";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=35";
+import {presetRoutes} from "./coil-routing.js?v=10";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=19";
 
-import {connectGuide} from "./coil-guide.js?v=43";
+import {connectGuide} from "./coil-guide.js?v=44";
 
 import {reportHTML} from "./coil-report.js?v=15";
 const $=id=>document.getElementById(id);
@@ -117,7 +117,7 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=35",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=36",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -402,10 +402,16 @@ function readLayout(s){
   if(single && menu.value.startsWith("depth")) menu.value=menu.value.endsWith("Reverse")?"rowReverse":"row";
   const manual=menu.value==="manual";
   $("network-note").textContent=manual?"管號從迎風第一排起，逐排由上往下編號。每支管限用一次。":
-    (single?"沿管排高度分路。":menu.value.startsWith("depth")?"沿氣流深度往返，支路可跨多排。":"沿每排高度往返，再接相鄰排。")+"各支路相差至多一支，匯入一支共同尾管。";
+    (single?"沿管排高度分路。":menu.value.startsWith("depth")?"沿氣流深度往返，支路可跨多排。":"沿每排高度往返，再接相鄰排。")+"各路直連出口集管，分流比依末壓平衡求解。";
+  $("route-help").textContent="依流向輸入管號，以空格或逗號分隔。每路一行，"+(Number.isInteger(s.paths)?"共 "+s.paths+" 行。":"行數同迴路數。")+"共同尾管選填，另加末行。修改即轉為自訂。";
   if(!manual){
-    field.value="";
-    field.value=presetRoutes(s,menu.value);
+    try{
+      const preset=presetRoutes(s,menu.value);
+      if(field.value!==preset) field.value=preset;
+    }catch(error){
+      field.value="";
+      throw error;
+    }
   }
   return parseRoutes(field.value,s);
 }
@@ -457,7 +463,11 @@ function invalidate(){
       const {links,paths,tail}=layout;
       s.links=links;
       s.branchStarts=paths.map(ids=>ids[0]);
-      $("route-info").textContent=`${paths.length} 條支路 · 匯入第 ${tail[0]} 管 · 共同尾管 ${tail.length} 支`;
+      const lengths=paths.map(ids=>ids.length),min=Math.min(...lengths),max=Math.max(...lengths);
+      const size=min===max?`等長並聯 · 每路 ${min} 支`:
+        ($("routePreset").value==="manual"?"不等長":"總管數無法整除")+` · 每路 ${min}～${max} 支`;
+      $("route-info").textContent=`${paths.length} 條支路 · ${size} · `+
+        (tail.length?`匯入第 ${tail[0]} 管 · 共同尾管 ${tail.length} 支`:"直連出口集管");
       s.airMix="enthalpy";
       s.airProfile=$("airProfile").value;
       if(targetMode){

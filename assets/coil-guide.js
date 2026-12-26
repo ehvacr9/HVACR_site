@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=34";
+import {fluidLabel,groups} from "./coil-model.js?v=35";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -140,14 +140,14 @@ const extra={
   flowBasis:["流率類型","選擇質量或進口實際體積作為總流率基準。"],
   refVolume:["冷媒體積流率","進口狀態下所有迴路的實際體積流率，兩相採均相密度。","V̇ᵣ","m³/h"],
   fluid:["冷媒種類"],
-  routePreset:["接管配置","同排沿高度、跨排沿深度往返，選擇起始側後按迴路數分路，保留一支共同尾管。"],
+  routePreset:["接管配置","同排沿高度、跨排沿深度往返，預設等長並聯直接接至出口集管。總管數無法整除時，各路最多相差一支。"],
   estimate:["等長估算","勾選後假設各迴路等長均流，略過逐管分流與進風分布。"],
   lossBasis:["自訂 f 的試驗基準","以試驗反算摩擦因子時是否已扣除進出口損失，決定能否另外指定局部損失係數。"],
   kc:["進口收縮損失","僅自訂芯體摩擦時，另計進口收縮損失。","Kc"],
   ke:["出口擴張損失","僅自訂芯體摩擦時，另計出口擴張損失。","Ke"],
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
-  routes:["管號序列","依冷媒流向輸入數字。每行一條支路，最後一行為共同尾管，每支管恰好使用一次。"],
+  routes:["管號序列","每路一行，依冷媒流向輸入數字，每支管恰好使用一次。行數等於迴路數時直連出口集管，多出的一行為共同尾管。"],
   airProfile:["進風分布","首行為框高及首管中心邊距，後續各行為位置與速度。","y, V","mm, m/s"],
   airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
   airDrop:["空氣側壓降","依片型選取乾面摩擦因子。自動模式採合併式，保留密度變化項，不另加進出口局部損失。","f"],
@@ -379,7 +379,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
           label(390,310,"單排無列距 "+sub("P","l")))+
         note(390,340,inline?"相鄰欄同高":n>1?"相鄰欄偏移 0.5 "+sub("P","t"):"單欄無偏移")+
         rect(588,48,253,158,"#edf4f5","#91a9b7")+
-        (network?mark("paths",lines+label(735,235, "並聯支路 "+value("paths")+" 路 · 示意前 "+shown+" 路")+label(735,273,"實體管數 "+fmt(total)+" 支")+note(735,313,"支路匯合後共用尾管，接管順序見報告")):
+        (network?mark("paths",lines+label(735,235, "並聯支路 "+value("paths")+" 路 · 示意前 "+shown+" 路")+label(735,273,"實體管數 "+fmt(total)+" 支")+note(735,313,"預設直連出口集管，接管順序見報告")):
         mark("paths",(series?lines:label(735,126,"總管數須可被迴路數整除"))+
           note(735,226,"迴路數＝冷媒並聯流路總數")+
           label(735,252,sub("N","c")+" = "+value("paths")+" 路"+(series?` · ${nc>shown?"僅示前 4 路":"全部示出"} · ${series===1?"直通管":"每路示一回彎"}`:"")))+
@@ -557,7 +557,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
       });
       return label(470,23,(network?"實體管網":"代表迴路")+" · "+nc+" 迴路"+(nc>8?"（顯示前 8 路）":""))+
         pipe("M190 55V285 M750 55V285",12)+route+arrow("M50 170H180")+arrow("M760 170H890")+
-        label(110,146,"入口")+label(825,146,"出口")+
+        label(110,146,"入口")+label(825,146,network?"出口集管":"出口")+
         note(470,338,network?"支路拓撲示意 · 各路實際流量由壓降平衡決定":"單路流量 "+splitFlow+" kg/s");
     }
     if(index===6){

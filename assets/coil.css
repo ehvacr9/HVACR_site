@@ -599,6 +599,8 @@ body:has(#cp-loading[open]) {overflow:hidden}
 .circuit-warning,.common-path,.circuit-sequence {background:#f0f5f6;border-radius:5px;color:#33485c;padding:10px 12px;overflow-wrap:anywhere}
 .circuit-warning {margin-bottom:10px;border-left:3px solid #cc7324;background:#fff7ec;color:#8b461d}
 .circuit-side {display:grid;gap:2px}
+.outlet-header {max-height:260px;overflow:auto;background:#f1f7f5;border-radius:5px;padding:5px}
+.outlet-header svg {display:block;width:100%;max-width:264px;margin:auto;font:600 13px system-ui;font-variant-numeric:tabular-nums}
 .circuit-thead,#circuit-view [data-branch] {display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;gap:5px 9px;align-items:center}
 .circuit-thead {font-size:12px;font-weight:600;color:#526c66;padding:9px}
 .circuit-branches {display:grid;gap:5px;max-height:465px;overflow:auto;padding:3px;margin:-3px -3px 9px}

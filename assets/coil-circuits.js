@@ -33,6 +33,23 @@ function port([x,y],id,kind,side,branch){
     <text x="${tx}" y="${y+4}" fill="white" font-size="12">${kind}</text></g>`;
 }
 
+// Show the outlet connections separately from the side projection so lines
+// from different rows never cross the tube numbers or imply extra U-bends.
+function outletHeader(paths){
+  const height=paths.length*26+8,mid=height/2;
+  const branches=paths.map((ids,i)=>{
+    const y=17+i*26,ink=color(i+1),id=ids.at(-1);
+    return `<g data-path="${i+1}" data-header-tube="${id}" fill="${ink}">
+      <text x="5" y="${y+4}">B${i+1}</text><text x="83" y="${y+4}" text-anchor="end">#${id}</text>
+      <path d="M90 ${y}H124" stroke="${ink}" stroke-width="2"/>${arrow(124,y,0,ink)}</g>`;
+  });
+  return `<div class="outlet-header"><svg viewBox="0 0 236 ${height}" role="img" aria-label="各支路末管直連出口集管">
+    ${branches.join("")}
+    <rect x="126" y="5" width="11" height="${height-10}" rx="5" fill="#d3e7e1" stroke="#246555"/>
+    <path d="M137 ${mid}H168" stroke="#246555" stroke-width="2"/>${arrow(168,mid,0,"#246555")}
+    <text x="176" y="${mid+4}" fill="#185a4a">出口集管</text></svg></div>`;
+}
+
 function bankSvg(s,layout,shift){
   const {rows,across}=s;
   const count=rows*across;
@@ -83,17 +100,21 @@ function bankSvg(s,layout,shift){
         owner[id]=i;
         if(k) link(ids[k-1],id,i);
       }
-      const isInlet=i!==0;
-      const id=isInlet?ids[0]:ids.at(-1),next=isInlet?ids[1]:ids.at(-2);
-      // Prefer the outside of the bank, clear of the split/merge lines.
-      const row=Math.floor((id-1)/across);
-      let side=isInlet?-1:1;
-      if(rows>1 && row===0) side=-1;
-      else if(rows>1 && row===rows-1) side=1;
-      else if(next) side=Math.sign(coords(id)[0]-coords(next)[0])||side;
-      ports.push(port(coords(id),id,isInlet?"入":"出",side,i));
-      if(!i||!tail.length) return;
-      link(ids.at(-1),tail[0],i,"merge");
+      function addPort(inlet){
+        const id=inlet?ids[0]:ids.at(-1),next=inlet?ids[1]:ids.at(-2);
+        const row=Math.floor((id-1)/across);
+        // A single-tube parallel branch has both ports on this tube.
+        let side=inlet?-1:1;
+        if(next || tail.length){
+          if(rows>1 && row===0) side=-1;
+          else if(rows>1 && row===rows-1) side=1;
+          else if(next) side=Math.sign(coords(id)[0]-coords(next)[0])||side;
+        }
+        ports.push(port(coords(id),id,inlet?"入":"出",side,i));
+      }
+      if(i) addPort(true);
+      if(!i||!tail.length) addPort(false);
+      else link(ids.at(-1),tail[0],i,"merge");
     });
   }
   const tubes=Array.from({length:count},(_,index)=>{
@@ -127,7 +148,7 @@ export function connectCircuits(root){
     box.hidden=!i;
     if(!i) return;
     const branch=paths[i-1].join(" → "),common=tail.join(" → ");
-    box.textContent="B"+i+"　入口 → "+branch+" → 匯流 → "+common+" → 出口";
+    box.textContent="B"+i+"　入口 → "+branch+(common?" → 匯流 → "+common:"")+" → 出口集管";
   }
   function pin(i){
     locked=locked===i?0:i;
@@ -155,14 +176,15 @@ export function connectCircuits(root){
     locked=active=0;
     root.classList.remove("isolated");
     const note=job.estimate?"等長估算不指定實體接管。取消勾選後可編輯管號。":
-      issue||"實體接管至少需 2 路，並預留 1 支共用管。請確認管排與迴路數。";
+      issue||"請確認管排與迴路數，實體接管至少需 2 路。";
+    const shared=layout?.tail.length>0;
     root.innerHTML=`<div class="circuit-heading"><h3>冷媒接管圖</h3>
-      <span>${!layout?"管號索引":"支路匯流後共用出口"}</span>
+      <span>${!layout?"管號索引":shared?"匯流後經共同尾管":"各迴路直連出口集管"}</span>
       <strong class="circuit-status" role="status"></strong></div>
       <div class="circuit-columns"><div class="circuit-board">
         <div class="circuit-scale"><span>迎風側</span><b>空氣流向　⟶</b><span>背風側</span></div>
         <div class="circuit-scroll">${bankSvg(s,layout,shift)}</div>
-        <div class="circuit-key">${layout?`入　冷媒入口　 ·　 出　冷媒出口<br>實線為管間流向，虛線為匯流連接。`:""}管位示意，非加工尺寸。</div>
+        <div class="circuit-key">${layout?"入　冷媒入口　 ·　 出　"+(shared?"共同出口，虛線表示匯流。":"支路末管，直接接至出口集管。")+"<br>":""}管位示意，非加工尺寸。</div>
       </div><div class="circuit-side">
         <div class="circuit-warning" role="status" hidden></div>
         <div class="circuit-paths"></div>
@@ -175,12 +197,12 @@ export function connectCircuits(root){
     }
     if(!layout) return;
     const {paths,tail}=layout;
-    const common=`<div class="common-path"><b>共同尾管 · 100%</b>
-      <div>匯流 → ${tail.join(" → ")} → 出口</div></div>`;
+    const common=shared?`<div class="common-path"><b>共同尾管 · 100%</b>
+      <div>匯流 → ${tail.join(" → ")} → 出口集管</div></div>`:outletHeader(paths);
     const branches=paths.map((ids,k)=>`<button type="button" data-branch="${k+1}" aria-pressed="false" style="--route:${color(k+1)}">
       <b>B${k+1}</b><span>${ids.length===1?"#"+ids[0]:"#"+ids[0]+" → #"+ids.at(-1)}</span>
       <strong class="share-value">—</strong><i></i></button>`).join("");
-    find(".circuit-paths").innerHTML=`<div class="circuit-thead"><b>支路</b><span>入口 → 匯流</span><span>分流比</span></div>
+    find(".circuit-paths").innerHTML=`<div class="circuit-thead"><b>支路</b><span>入口 → ${shared?"匯流":"出口"}</span><span>分流比</span></div>
       <div class="circuit-branches">${branches}</div>${common}
       <div class="circuit-sequence" hidden></div><small>點選支路或管號可鎖定流向，再點一次可解除。</small>`;
     find(".circuit-status").textContent=shares?"報告分流":"求解後顯示分流比";

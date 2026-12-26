@@ -73,6 +73,9 @@ try{
   setFields({rows:4,length:900});
   assert($("#routePreset").value==="row" && !$("#estimate").checked && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
   const beforeStop=$("#routes").value;
+  const defaultPaths=beforeStop.split("\n").map(line=>line.split(" "));
+  assert(defaultPaths.length===4 && defaultPaths.every(line=>line.length===16) &&
+    $("#route-info").textContent.includes("等長並聯") && !$(".common-path"),"預設 64 管均分成四條並聯迴路");
   nodes[6].click();$("#go").click();
   assert($("#go").disabled && !$("#stop-run").hidden,"實體接管可停止求解");
   $("#stop-run").click();
@@ -112,13 +115,27 @@ try{
     const text=$("#routes").value;
     choices.add(text);
     tube(7).querySelector("text").dispatchEvent(new MouseEvent("click",{bubbles:true}));
-    assert($("#routes").value===text && text.split("\n").length===3 && $('[data-port="out"][data-end="'+text.split("\n").at(-1)+'"]'),"管號圖僅檢視 "+routePreset);
+    const lines=text.split("\n");
+    assert($("#routes").value===text && lines.length===2 && !$(".junction") &&
+      lines.every((line,i)=>{
+        const ids=line.split(" "),path='[data-path="'+(i+1)+'"]';
+        return ids.length===4 && $(path+'[data-port="out"][data-end="'+ids.at(-1)+'"]') &&
+          $(path+'[data-header-tube="'+ids.at(-1)+'"]') && $(path+'[data-port="in"][data-end="'+ids[0]+'"]');
+      }),"各路末管直連集管 "+routePreset);
   }
   assert(choices.size===4,"四種固定接管");
+  setFields({routes:"7 8 4 3\n5 6 2 1"});
+  $('[data-branch="2"]').click();
+  assert($("#routePreset").value==="manual" && $(".circuit-sequence").textContent.endsWith("1 → 出口集管") &&
+    !$(".common-path") && !$(".junction"),"兩行自訂接管無共同尾管");
+  setFields({paths:8,routePreset:"row"});
+  assert(doc.querySelectorAll('[data-port="in"]').length===8 && doc.querySelectorAll('[data-port="out"]').length===8 &&
+    !$(".circuit-link"),"每管獨立直通出口集管");
+  setFields({paths:2});
   const manual="7 8 4\n5 6 2\n3 1";
   setFields({routes:manual});
   assert($("#routePreset").value==="manual" && $('[data-port="out"][data-end="1"]') &&
-    $('[data-from="4"][data-to="3"][data-path="1"]'),"依文字行序匯入多支共同尾管");
+    $('[data-from="4"][data-to="3"][data-path="1"]') && $(".common-path") && !$(".outlet-header"),"依文字行序匯入多支共同尾管");
   setFields({routePreset:"row"});
   setFields({routePreset:"manual"});
   assert($("#routes").value===manual,"切回手動保留草稿");
@@ -328,13 +345,14 @@ try{
     if(mode!=="evap")setFields({pressure:2794.781});
   }
   const ratios=()=>[...doc.querySelectorAll("#circuit-view .share-value")].map(el=>el.textContent);
-  function verifyShares(){
+  function verifyShares(shared=false){
     const table=[...doc.querySelectorAll("#results table")].find(t=>t.caption?.textContent.startsWith("冷媒流向"));
     const rows=[...table.tBodies[0].rows];
-    const reported=rows.slice(0,-1).map(r=>r.cells[2].textContent+"%");
+    const reported=rows.slice(0,Number($("#paths").value)).map(r=>r.cells[2].textContent+"%");
     nodes[6].click();
     assert($(".circuit-status").textContent==="報告分流" && ratios().join()===reported.join(),"報告與接管圖分流一致");
-    assert(rows.at(-1).textContent.includes("尾管"),"末行顯示共同尾管");
+    assert(rows.length===reported.length+Number(shared) && rows.at(-1).textContent.includes("尾管")===shared &&
+      !!$(".common-path")===shared,"僅自訂尾管時附加共同流路");
     assert(doc.documentElement.scrollWidth<=375,"接管分流圖手機寬度");
     $('[data-page="report"]').click();
   }
@@ -357,7 +375,7 @@ try{
 
   await submit();
   assert($("#routes").value===cond12.routes && !$("#route-trials"),"手動接管原樣求解");
-  verifyShares();
+  verifyShares(true);
   assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
   $('[data-page="process"]').click();
   $('[data-page="report"]').click();
@@ -377,9 +395,8 @@ try{
   $("#evaporator").click();
   loadCase(evap6);
   nodes[6].click();
-  const tail=$("#routes").value.split("\n").at(-1);
-  assert(doc.querySelectorAll('[data-port="in"]').length===2 && $('[data-port="out"][data-end="'+tail+'"]') &&
-    $("#route-info").textContent.includes("匯入第 "+tail+" 管"),"蒸發器兩支路匯流至末行");
+  assert(doc.querySelectorAll('[data-port="in"]').length===2 && doc.querySelectorAll('[data-port="out"]').length===2 &&
+    $("#route-info").textContent.includes("每路 24 支") && $(".outlet-header"),"蒸發器兩支路等長並聯");
   $("#control").value="target";
   $("#control").dispatchEvent(new Event("input",{bubbles:true}));
   assert(!$("#target").disabled && $("#ncuts").value==="4","蒸發器反求分段");
@@ -412,10 +429,11 @@ try{
   assert(!$("#estimate").checked && $("#routes").value.includes("19 39 20 40"),"接管快照");
   nodes[6].click();
   setFields({ncuts:1,routePreset:"depth"});
+  assert($("#route-info").textContent.includes("無法整除") && $("#routes").value.split("\n").length===3,"40 支 3 路明示長度差且無隱含尾管");
   assert($(".circuit-link") && ratios().every(v=>v==="—"),"新配置清除上次分流比");
   await submit();
   assert($("#workspace").dataset.view==="report" && $(".network-map") && ratios().length===3 &&
-    ratios().every(v=>v.endsWith("%")) && doc.querySelectorAll(".circuit-link").length===39,"固定配置的分流比 "+$("#status").textContent);
+    ratios().every(v=>v.endsWith("%")) && doc.querySelectorAll(".circuit-link").length===37,"固定配置的分流比 "+$("#status").textContent);
   verifyShares();
   assert(!/EVAP-COND/.test(doc.body.textContent),"關聯式及報告採學術文獻名稱");
 
