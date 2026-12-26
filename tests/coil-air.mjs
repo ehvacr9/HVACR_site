@@ -73,15 +73,14 @@ for(const [styleFin,branch,dp] of [
 }
 assert.equal(seen.size,4);
 // Independent log-space evaluation of Wang et al. (2002), Eqs. 31–47.
-// Include the discontinuity at 1000, both Re limits and a second geometry.
+// Preserve both published fits, including their different limits at Re=1000.
 const wave={styleFin:"wave"};
 const nominal={a:.0254,b:.022,n:4,p:.002,t:.00012,dc:.00976};
 function jWave(g,re,dh,trace){
   return colburn("wave",g.n,re,g.dc-2*g.t,g.dc,g.a,g.b,g.p,g.t,dh,trace);
 }
 for(const [re,eq,expected,expectedJ] of [
-  [300,38,.168944157855084,.0315640222432652],[999.999999,38,.0662943674157903,.0188631067488934],
-  [1000,43,.0605538802299295,.0165250245641758],[8000,43,.029948230601564,.00642088144321535]
+  [300,38,.168944157855084,.0315640222432652],[8000,43,.029948230601564,.00642088144321535]
 ]){
   const trace={};
   close(jWave(nominal,re,.002508549903540581,trace),expectedJ,1e-12);
@@ -92,6 +91,60 @@ for(const [re,eq,expected,expectedJ] of [
   close(factor.f,expected,1e-12);
 }
 const second={a:.03175,b:.025,n:2,p:.0021,t:.0001,dc:.012};
+function factors(g,dh,re){
+  const trace={},j=jWave(g,re,dh,trace),factor=frictionFactor(wave,g,re,dh);
+  return {j,f:factor.f,trace,factor};
+}
+for(const [g,dh,jL,jH,fL,fH] of [
+  [nominal,.002508549903540581,.0188631067411606,.0165250245641758,.0662943673658887,.0605538802299295],
+  [second,.0027,.0233392733709014,.0183157198871487,.0778222014809106,.0638010922210419]
+]){
+  const at=re=>factors(g,dh,re);
+  const {trace,factor,j,f}=at(1000);
+  close(trace.blend.low.value,jL,1e-12);
+  close(trace.blend.high.value,jH,1e-12);
+  close(factor.blend.low.value,fL,1e-12);
+  close(factor.blend.high.value,fH,1e-12);
+  close(j,(jL+jH)/2,1e-12);
+  close(f,(fL+fH)/2,1e-12);
+  for(const re of [800,1000,1200]){
+    const h=.001,left=at(re-h),mid=at(re),right=at(re+h);
+    for(const key of ["j","f"]){
+      close(left[key],right[key],2e-7);
+      close((mid[key]-left[key])/h,(right[key]-mid[key])/h,2e-9);
+    }
+    if(re===1000) continue;
+    assert.equal(mid.trace.blend,undefined);
+    assert.equal(mid.factor.blend,undefined);
+    assert.equal(mid.trace.equation,re===800?31:35);
+    assert.equal(mid.factor.equation,re===800?38:43);
+  }
+  let prev=at(800);
+  for(let re=801;re<1200;re++){
+    const next=at(re);
+    for(const item of [next.trace,next.factor]){
+      const {low,high,weight}=item.blend;
+      const z=(re-800)/400;
+      close(weight,3*z**2-2*z**3,1e-14);
+      for(const fit of [low,high]){
+        assert.equal(fit.terms[0][1],re);
+        close(fit.value,fit.terms.reduce((v,[,b,e])=>v*b**e,fit.constant),1e-14);
+      }
+      close(item.value,low.value+weight*(high.value-low.value),1e-14);
+    }
+    // At fixed properties h scales as j Re and core loss as f Re².
+    if(g===nominal) assert.ok(next.j*re>prev.j*(re-1));
+    assert.ok(next.f*re**2>prev.f*(re-1)**2);
+    prev=next;
+  }
+}
+const nearSwitch={...base,...wave,flow:1270};
+const customHeat=solve(cp,{...nearSwitch,airHeat:"power",jC:.012,jM:0});
+assert.equal(customHeat.g.j,.012);
+assert.ok(!customHeat.g.colburnTrace.blend && customHeat.pressureAir.factor.blend);
+const customDrop=solve(cp,{...nearSwitch,airDrop:"power",fC:.04,fM:0});
+assert.equal(customDrop.pressureAir.f,.04);
+assert.ok(customDrop.g.colburnTrace.blend && !customDrop.pressureAir.factor.blend);
 close(jWave(second,725,.0027),.0267696593611073,1e-12);
 close(jWave(second,3600,.0027),.00948138818667301,1e-12);
 close(frictionFactor(wave,second,725,.0027).f,.0988738759813717,1e-12);

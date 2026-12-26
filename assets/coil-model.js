@@ -1,9 +1,9 @@
 import {modelNames} from "./coil-sources.js?v=4";
-import {airPressure} from "./coil-air.js?v=5";
+import {airPressure} from "./coil-air.js?v=6";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=7";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=8";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
@@ -612,6 +612,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       }
       for(const message of last.warnings) warnings.add(message);
       tubeStates[i-1]={tubeId:i,next:j,branch,row:row(i)+1,slot:(i-1)%s.across+1,steps:last.steps,dp:last.dp,
+        waveHeatBlended:!!grid.colburnTrace.blend,
         wIn:wMix,wOut:outW[i],cond:last.cond,acceleration:last.acceleration,ua:last.ua,hi:last.hi,friction:last.friction,bend:last.local,airMass,detail:last.detail,
         airIn:inlet,airOut:last.air,mass,pIn:p,pOut:last.p,hIn:h,hOut:last.h,heat:last.heat,cc};
       out[i]=last.air;
@@ -660,6 +661,9 @@ export function solveNetworkTrial(cp,s,links,progress){
       if(evap && phase!=="過熱蒸氣") warnings.add("出口未達過熱蒸氣。");
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
       const pressureAir=airPressure(cp,s,bankAll,airOut,wo);
+      // Local Re can enter the band even when the inlet Re is outside it.
+      const blended=tubeStates.filter(t=>t.waveHeatBlended).length;
+      if(blended) pressureAir.sources.heat+=" · "+blended+" / "+count+" 管採平滑過渡";
       if(pressureAir.warning) warnings.add(pressureAir.warning);
       if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
       const models=modelNames(s,pressureAir);

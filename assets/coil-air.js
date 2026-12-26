@@ -1,10 +1,12 @@
 import {studies} from "./coil-sources.js?v=4";
-import {waveGeometry,waveSlope} from "./coil-correlations.js?v=7";
+import {waveGeometry,waveSlope,waveBand,waveFactor} from "./coil-correlations.js?v=8";
+
+const transition=`本站於 Re ${waveBand.lower}–${waveBand.upper} 平滑銜接兩式`;
 
 // Dry surface heat transfer and friction are selected independently.
 export const fins={
   plain:{name:"平板型鰭片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
-  wave:{name:"波浪型鰭片",j:"wave",geometry:`錯列人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。最窄截面 Re < 1000 採式 (31)，其餘採式 (35)`,f:"wave",terms:"淨間距 Fs、波紋角 θ、管距及排數，以 Re = 1000 分段"},
+  wave:{name:"波浪型鰭片",j:"wave",geometry:`錯列人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。原式 (31)、(35) 以 Re = 1000 分段，${transition}`,f:"wave",terms:`淨間距 Fs、波紋角 θ、管距及排數。原式 (38)、(43) 以 Re = 1000 分段，${transition}`},
   slit:{name:"裂口型鰭片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。排數 > 2 且 Re ≤ 700 採低速式",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
   louver:{name:"百葉窗型鰭片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。分界 Re = 1000",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
 };
@@ -16,7 +18,7 @@ const frictionBases={
   plain:{label:"合併式",note:"平板型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。"},
   louver:{label:"合併式",note:"百葉窗型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。扁管資料須另核對。"},
   slitF:{label:"合併式",note:"Kim 與 Jacobi 報告附錄 A 反算 f 時只扣除密度變化項，進出口損失已包含在 f 內。"},
-  wave:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，採名義波紋角 ${(Math.atan(waveSlope)*180/Math.PI).toFixed(2)}°。Re < 1000 採式 (38)，Re ≥ 1000 採式 (43)，不另加 Kc、Ke。`},
+  wave:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，採名義波紋角 ${(Math.atan(waveSlope)*180/Math.PI).toFixed(2)}°。式 (38)、(43) 不另加 Kc、Ke，${transition}。`},
   combined:{label:"合併式",note:"自訂 f 已含進出口損失，只另計密度變化的影響。"},
   core:{label:"分列式",separate:true,note:"自訂 f 僅含芯體摩擦。依同一試驗基準另計進口收縮與出口擴張損失。"}
 };
@@ -24,7 +26,7 @@ export function airSources(s,trace){
   const fin=fins[s.styleFin??"plain"];
   if(!fin) throw new RangeError("不支援此鰭片形狀。");
   const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name+
-    (trace?.equation?" · 進風基準式 ("+trace.equation+")":"");
+    (trace?.wave?" · 進風基準"+trace.method:"");
   const loss=s.airDrop==="power"?"自訂 f 冪律":fin.name+" · "+studies[fin.f].name;
   const key=s.airDrop==="power"?(s.lossBasis==="core"?"core":"combined"):fin.f;
   const basis=frictionBases[key];
@@ -49,21 +51,22 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
       // Wang, Hwang & Lin (2002), IJR 25, 678–679, Eqs. (38)–(47).
       // Fs is the clear fin spacing. Dh = 4 Ac L / Ao with L = Nr Pl.
       const fs=p-t,k=waveSlope;
-      const result={fs,tanTheta:k,...waveGeometry};
-      if(reF<1000){
+      const result=waveFactor(reF,fs,fit=>{
         const f1=-.574-.137*(r-5.26)**.245*(a/dc)**(-.765)*(dc/dhF)**(-.243)
           *(fs/dhF)**(-.474)*k**(-.217)*n**.035;
-        return {...result,equation:38,branch:"式 (38) · Re < 1000",...product(4.37,
+        return fit(38,4.37,
           ["reF",reF,f1],["fs/dhF",fs/dhF,-3.05*k],["Pl/Pt",v,-.192*n],
-          ["Dc/dhF",dc/dhF,.2054],["Nr",n,-.646*k])};
-      }
-      const f1=-.141*(fs/b)**.0512*k**(-.472)*v**.35*(a/dhF)**(.449*k)*n**(-.049+.237*k);
-      const f2=-.562*r**(-.0923)*n**.013;
-      // Eq. (46) uses Pt/Dc, not Pl/Pt as in some secondary transcriptions.
-      const f3=.302*reF**.03*(a/dc)**.026;
-      return {...result,equation:43,branch:"式 (43) · Re ≥ 1000",...product(.228,
-        ["reF",reF,f1],["tanTheta",k,f2],["fs/Pl",fs/b,f3],["Pl/Dc",b/dc,-.306+3.63*k],
-        ["Dc/dhF",dc/dhF,.383],["Pl/Pt",v,-.247])};
+          ["Dc/dhF",dc/dhF,.2054],["Nr",n,-.646*k]);
+      },fit=>{
+        const f1=-.141*(fs/b)**.0512*k**(-.472)*v**.35*(a/dhF)**(.449*k)*n**(-.049+.237*k);
+        const f2=-.562*r**(-.0923)*n**.013;
+        // Eq. (46) uses Pt/Dc, not Pl/Pt as in some secondary transcriptions.
+        const f3=.302*reF**.03*(a/dc)**.026;
+        return fit(43,.228,
+          ["reF",reF,f1],["tanTheta",k,f2],["fs/Pl",fs/b,f3],["Pl/Dc",b/dc,-.306+3.63*k],
+          ["Dc/dhF",dc/dhF,.383],["Pl/Pt",v,-.247]);
+      });
+      return {...result,f:result.value};
     }
     case "slit":
       return product(1.024,["Re",reF,-.5123],["Fp/Dc",u,-.7315],["Nr Pl/Dc",n*b/dc,.1666]);

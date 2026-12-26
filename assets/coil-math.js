@@ -1,6 +1,7 @@
 // Render the solver's expression notation without evaluating it.
 const symbols={
   minArea:"A_c",sigmaAir:"σ",fluxF:"G_c",reF:"Re_Dc",dhF:"D_h,c",
+  blendZ:"ξ",blendW:"w",jLow:"j_31",jHigh:"j_35",fLow:"f_38",fHigh:"f_43",
   fs:"F_s",pd:"P_d",xf:"X_f",
   tubeArea:"A_t",areaRatio:"A_r",rho1:"ρ_1",rho2:"ρ_2",rhoM:"ρ_m",kc:"K_c",ke:"K_e",
   entryLoss:"ΔP_i",accelLoss:"ΔP_a",coreLoss:"ΔP_f",exitLoss:"ΔP_e",

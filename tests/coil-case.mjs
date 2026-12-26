@@ -43,8 +43,14 @@ for(const config of [
   if(s.mode==="evap") assert.ok(r.pressureAir.accelLoss<0);
   if(s.routes && s.styleFin==="wave"){
     assert.match(exported.get("氣側熱傳依據"),/Hwang.*2002.*式/);
+    // EVAP6n: nonuniform flow puts only part of the coil in the band.
+    const mixed=r.tubeStates.filter(t=>t.detail.g.colburnTrace.blend);
+    assert.ok(mixed.length>0 && mixed.length<r.tubeStates.length);
     for(const {detail:{g}} of r.tubeStates){
-      assert.equal(g.colburnTrace.equation,g.re<1000?31:35);
+      if(g.re>800 && g.re<1200){
+        const {low,high,weight}=g.colburnTrace.blend;
+        assert.equal(g.j,(1-weight)*low.value+weight*high.value);
+      }else assert.equal(g.colburnTrace.equation,g.re<1000?31:35);
       near(g.ha,g.j*g.fluxF*g.air.cp/g.pr**(2/3));
     }
     assert.equal(r.pressureAir.factor.equation,r.pressureAir.reF<1000?38:43);
