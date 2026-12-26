@@ -275,7 +275,7 @@
           <p>本工具供初步選型與比較。代表迴路採等長均分與相同進風，實體接管支援一次分流或匯流。相界及乾濕轉換採局部細分，建議加倍基礎段數檢查結果。風量以入口狀態計，推導中帶號熱量以空氣吸熱為正。</p>
           <p>空氣熱傳依鰭片形狀採 Wang 等人（1999–2002）的乾面關聯式。波浪型限錯列圓管與人字波紋。氣側壓降採 Kays–London 密度修正。蒸發器濕段依片型、尺寸與局部 Re 選用濕面式，超出範圍時沿用乾面因子。領口外徑取管外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
           <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。預設冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦預設採 Müller–Steinhagen–Heck，蒸發另計加速壓降。兩相回彎採 Domanski &amp; Hermes (2008)，代表迴路假設中心距等於段距，實體模式依管心座標計算。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合冷媒採 CoolProp 擬純流體模型，尚未以實測混合冷媒逐一驗證。</p>
-          <p>沿程按管段或壓力變化更新物性，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱。波浪型與百葉窗型濕面摩擦式採每排每米管長的平均凝結量，暫按合併式處理進出口損失。裂口型濕面限未塗層試件。UA 為顯熱基準。管壁熱阻含鰭管接觸項，未計結霜、污垢及風機熱。</p>
+          <p>沿程按管段或壓力變化更新物性，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱。波浪型與百葉窗型濕面摩擦式採每排每米管長的平均凝結量，依<a href="https://me.nycu.edu.tw/uploads/research_file/file/5a8fc8f31d41c82e660002c4/Thermal_Design_of_Heat_Exchangers.pdf#page=111" target="_blank" rel="noopener">圓管合併式</a>處理進出口損失。原刊濕面反算式尚未核實，報告另列假設分列 Kc、Ke 的壓降供比較。裂口型濕面限未塗層試件。UA 為顯熱基準。管壁熱阻含鰭管接觸項，未計結霜、污垢及風機熱。</p>
           <p>物性來自 <a href="https://coolprop.org/">CoolProp</a>。尚未以實測盤管校正，定案前請與廠商選型資料核對。</p>
         </details>
       </div>
@@ -298,7 +298,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=90"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=91"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

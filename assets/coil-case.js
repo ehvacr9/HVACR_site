@@ -56,6 +56,12 @@ export function caseRows(r,s){
       ["平均密度 ρm","kg/m³",r.pressureAir.rhoM]
     ]),
     ["進出口損失基準","",r.pressureAir.sources.basis.note],
+    ...(r.pressureAir.endCheck?[
+      ["濕面分列假設進口增量","Pa",r.pressureAir.endCheck.inletExtra],
+      ["濕面分列假設出口增量","Pa",r.pressureAir.endCheck.outletExtra],
+      ["濕面分列假設增量","Pa",r.pressureAir.endCheck.endExtra],
+      ["濕面分列假設壓降（僅供比較）","Pa",r.pressureAir.endCheck.comparisonDrop]
+    ]:[]),
     ["進口收縮係數 Kc","",r.pressureAir.kc],["出口擴張係數 Ke","",r.pressureAir.ke],
     ["進口收縮 ΔPi","Pa",r.pressureAir.entryLoss],["摩擦項 ΔPf","Pa",r.pressureAir.coreLoss],
     ["加速壓降 ΔPa","Pa",r.pressureAir.accelLoss],["出口回復 ΔPe","Pa",r.pressureAir.exitLoss],

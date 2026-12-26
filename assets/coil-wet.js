@@ -5,12 +5,12 @@ import {finDimensions} from "./coil-correlations.js?v=11";
 // Dimensions below in mm, all solver fields in g in SI.
 export const wetStudy="Wang、Hsieh、Lin (1997)";
 export const wetStudies={
-  plain:{name:wetStudy,url:"https://doi.org/10.1115/1.2824075",title:"平板型",range:"2、4、6 排，Pt 25.4、Pl 22、Fp 1.82–3.20 mm，300 < Re < 5500。試件 Dc 10.23、片厚 0.13 mm。",basis:"式 (25) 的濕面 f 分列進出口損失，依濕面權重另估 Kc、Ke。"},
-  wave:{name:"Wang 等 (1999)",url:"https://doi.org/10.1002/cjce.5450770620",title:"人字波浪型",re:[300,3500],range:"1–6 排，Pt 25.4、Pl 19–22、Dc 8.62–10.38、Fp 1.7–3.1、片厚 0.12、波高 1.18–1.58 mm，Re 300–3500。",film:true},
-  slit:{name:"Kim & Jacobi (2000) 表 4.2–4.3",url:"https://fileserver-az.core.ac.uk/download/pdf/4822512.pdf#page=91",title:"未塗層裂口型",re:[550,2000],range:"2、3 排，Pt 21.65、Pl 12.7、管外徑 7.264、Fp 1.5–1.7、片厚 0.076 mm，Re 550–2000。",basis:"依 CR-26 附錄 A，f 合併進出口損失。僅採未塗層試件。"},
-  louver:{name:"Wang、Lin、Lee (2000)",url:"https://doi.org/10.1016/S0017-9310(99)00375-0",title:"圓管百葉窗型",re:[400,3000],range:"1、2 排，Pt 25.4、Pl 19–22、Dc 10.33、Fp 1.2–2.5、窗高 1.07、窗距 2–2.35 mm，窗距／Fp 0.8–1.94，Re 400–3000。",film:true}
+  plain:{ends:"core",name:wetStudy,url:"https://doi.org/10.1115/1.2824075",title:"平板型",range:"2、4、6 排，Pt 25.4、Pl 22、Fp 1.82–3.20 mm，300 < Re < 5500。試件 Dc 10.23、片厚 0.13 mm。",basis:"式 (25) 的濕面 f 分列進出口損失，依濕面權重另估 Kc、Ke。"},
+  wave:{ends:"assumedCombined",name:"Wang 等 (1999)",url:"https://doi.org/10.1002/cjce.5450770620",title:"人字波浪型",re:[300,3500],range:"1–6 排，Pt 25.4、Pl 19–22、Dc 8.62–10.38、Fp 1.7–3.1、片厚 0.12、波高 1.18–1.58 mm，Re 300–3500。",film:true},
+  slit:{ends:"combined",name:"Kim & Jacobi (2000) 表 4.2–4.3",url:"https://fileserver-az.core.ac.uk/download/pdf/4822512.pdf#page=91",title:"未塗層裂口型",re:[550,2000],range:"2、3 排，Pt 21.65、Pl 12.7、管外徑 7.264、Fp 1.5–1.7、片厚 0.076 mm，Re 550–2000。",basis:"依 CR-26 附錄 A，f 合併進出口損失。僅採未塗層試件。"},
+  louver:{ends:"assumedCombined",name:"Wang、Lin、Lee (2000)",url:"https://doi.org/10.1016/S0017-9310(99)00375-0",title:"圓管百葉窗型",re:[400,3000],range:"1、2 排，Pt 25.4、Pl 19–22、Dc 10.33、Fp 1.2–2.5、窗高 1.07、窗距 2–2.35 mm，窗距／Fp 0.8–1.94，Re 400–3000。",film:true}
 };
-export const filmBasis="水膜 Re 按每排每米管長的表面凝結量計算。濕面 f 暫按合併式處理，不另加 Kc、Ke。";
+export const filmBasis="濕面 f 依圓管合併式估算，Kc、Ke 不另加。原刊反算式未核實，另列分列假設的壓降增量，僅供敏感度比較。";
 const within=(v,a,b=a)=>v>=a-1e-9&&v<=b+1e-9;
 const {log,exp}=Math;
 function fit(constant,...terms){
@@ -158,8 +158,16 @@ export function wetWeight(margin){
 // The remaining area retains the dry inclusive f without extra K's.
 export function wetLoss(g,dryF,sigma){
   const {factor,f,style}=g.wetAir;
-  if(style!=="plain") return {f:dryF+factor*(f-dryF),kc:0,ke:0};
-  return {f:dryF+factor*(f-dryF),kc:factor*.42*(1-sigma**2)**2,ke:factor*(1-sigma)**2};
+  const ends=wetStudies[style].ends;
+  const result={f:dryF+factor*(f-dryF),kc:0,ke:0};
+  if(!factor||ends==="combined") return result;
+  const kc=factor*.42*(1-sigma**2)**2,ke=factor*(1-sigma)**2;
+  if(ends==="core") return {...result,kc,ke};
+  // Wang's round-tube recommendation (Heat Exchanger Design II, p. 37)
+  // is not direct proof of the 1999/2000 wet data reduction. Keep the
+  // alternative coefficients separate from the rating, even for one row.
+  if(ends==="assumedCombined") return {...result,alternative:{kc,ke}};
+  throw new RangeError("濕面摩擦因子缺少進出口損失基準。");
 }
 
 export function wetSources(s,pressure,coverage,warnings){
@@ -178,7 +186,8 @@ export function wetSources(s,pressure,coverage,warnings){
   if(s.airHeat!=="power") sources.heat+=" ／ 濕面 "+study.name;
   if(s.airDrop!=="power"&&(!study.film||coverage.filmData)){
     sources.loss+=" ／ 濕面 "+study.name;
-    sources.basis={label:style==="plain"?"乾濕分區":"合併式",note:study.basis??filmBasis};
-    if(study.film) warnings.add(filmBasis);
+    const assumed=study.ends==="assumedCombined";
+    sources.basis={label:assumed?"合併式（濕面假設）":study.ends==="core"?"乾濕分區":"合併式",note:study.basis??filmBasis};
+    if(assumed) warnings.add(filmBasis);
   }
 }

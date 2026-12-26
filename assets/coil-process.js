@@ -1,5 +1,5 @@
-import {wetBand,wetStudies,filmBasis} from "./coil-wet.js?v=2";
-import {math} from "./coil-math.js?v=21";
+import {wetBand,wetStudies,filmBasis} from "./coil-wet.js?v=3";
+import {math} from "./coil-math.js?v=22";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -210,12 +210,33 @@ function wetLines(g,loss){
       row("ke","加權出口擴張係數","wetShare × (1 − sigmaAir)²",loss.ke)):"");
 }
 
+// The two additional end terms are a sensitivity check, never part of dpAir.
+function endComparisonLines(loss,g,tube){
+  const test=loss.endCheck;
+  if(!test) return "";
+  const values={...loss,...test,n:g?.n,outer:g?.outer,wetShare:g?.wetAir?.factor};
+  const row=(key,title,expr)=>line(key,title,expr,values,test[key],"Pa");
+  const text="<p>濕面進出口損失敏感度 · 主結果採圓管合併式。下列分列假設採高 Re 近似，僅供比較，不計入報告主值。</p>";
+  const parts=loss.local?"<p>分別依首、末排各管的進風分率加權。</p>"+
+    table(["進口增量 Pa","出口增量 Pa"],[[test.inletExtra,test.outletExtra]]):
+    line("fBack",tube?"本排反算摩擦因子":"合併式反算摩擦因子",tube?
+      "(dpAir − entryLoss − accelLoss − exitLoss) × 2 × rhoM × minArea × n / (fluxF² × outer)":
+      "(2 × dpAir / fluxF² − (1 + sigmaAir²) × (1/rho2 − 1/rho1)) × rhoM × minArea / outer",values,test.fBack)+
+    row("inletExtra","假設分列的進口增量",tube&&tube.row!==1?"0":
+      "fluxF² / (2 × rho1) × wetShare × 0.42 × (1 − sigmaAir²)²")+
+    row("outletExtra","假設分列的出口增量",tube&&tube.row!==g.n?"0":
+      "fluxF² / (2 × rho2) × wetShare × (1 − sigmaAir)²");
+  return text+parts+row("endExtra","分列假設增量","inletExtra + outletExtra")+
+    row("comparisonDrop",tube?"分列假設本排壓降":"分列假設壓降","dpAir + endExtra");
+}
+
 function airSummary(loss){
   return block("空氣側 · 逐排等效壓降","Kays & London (1984) 式 (2-26a) · 本站依指定進風分布分排估算",
     "<p>各排按乾空氣流量分率加權，再沿深度累加。入口狀態一致，乾空氣分率等於入口風量分率。各管的熱傳與摩擦因子請見下方逐管推導。</p>"+
     table(["管排","收縮 Pa","摩擦 Pa","加速 Pa","回復 Pa","加權壓降 Pa"],
       loss.byRow.map((row,i)=>[i+1,row.entryLoss,row.coreLoss,row.accelLoss,row.exitLoss,row.dpAir]))+
     line("dpAir","風量加權等效壓降","entryLoss + coreLoss + accelLoss + exitLoss",loss,loss.dpAir,"Pa")+
+    endComparisonLines(loss)+
     "<p>各管外表面積相同，面積平均值僅供比較。壓降採用各管的局部摩擦因子，未模擬風箱再分配或動態積水。</p>"+
     table(["平均 h "+filmUnit,"平均 j","平均 f","最低沿程壓降 Pa","最高沿程壓降 Pa"],
       [[loss.meanHa,loss.j,loss.f,loss.minPath,loss.maxPath]]));
@@ -268,10 +289,11 @@ function airBlock(r,s,tube){
     table(["進口密度 ρ₁ kg/m³","出口密度 ρ₂ kg/m³","進口 Kc","出口 Ke"],[[loss.rho1,loss.rho2,loss.kc,loss.ke]])+
     row("rhoM","平均濕空氣密度","(rho1 + rho2)/2",loss.rhoM,"kg/m³")+
     row("entryLoss","進口收縮",tube&&tube.row!==1?"0":"fluxF²/2 × (1 − sigmaAir² + kc)/rho1",loss.entryLoss,"Pa")+
-    row("coreLoss",loss.sources.basis.separate?"芯體摩擦":"芯體摩擦與進出口損失","fluxF²/2 × f/rhoM × outer/minArea"+(tube?" / n":""),loss.coreLoss,"Pa")+
+    row("coreLoss",loss.endCheck?"摩擦項（假設含進出口損失）":loss.sources.basis.separate?"芯體摩擦":"芯體摩擦與進出口損失","fluxF²/2 × f/rhoM × outer/minArea"+(tube?" / n":""),loss.coreLoss,"Pa")+
     row("accelLoss","加速壓降","fluxF² × (1/rho2 − 1/rho1)",loss.accelLoss,"Pa")+
     row("exitLoss","出口回復",tube&&tube.row!==g.n?"0":"−fluxF²/2 × (1 − sigmaAir² − ke)/rho2",loss.exitLoss,"Pa")+
     row(tube?"stripDrop":"dpAir",tube?"本排局部氣側壓降":"空氣側總壓降","entryLoss + coreLoss + accelLoss + exitLoss",loss.dpAir,"Pa")+
+    endComparisonLines(loss,b,tube)+
     (tube?row("weightedDrop","本管加權壓降","airWeight × stripDrop",loss.weightedDrop,"Pa"):""));
 }
 

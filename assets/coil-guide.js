@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=44";
+import {fluidLabel,groups} from "./coil-model.js?v=45";
 
 const $=id=>document.getElementById(id);
 const definitions={

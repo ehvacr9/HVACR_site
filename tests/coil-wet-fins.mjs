@@ -59,7 +59,19 @@ for(const [style,[lo,hi,j,f]] of Object.entries(fits)){
   const r=solve(cp,s);
   assert.ok(r.pressureAir.wet.factor>0&&r.pressureAir.wet.f>0);
   assert.ok(reportHTML(r,s).includes(wetStudies[style].name));
+  if(sample.film){
+    const p=r.pressureAir;
+    close(p.endCheck.fBack,p.f);
+    close(p.dpAir,p.fluxF**2/2*(p.f*r.g.outer/(p.minArea*p.rhoM)+(1+p.sigmaAir**2)*(1/p.rho2-1/p.rho1)));
+    assert.ok(reportHTML(r,s).includes("濕面分列假設增量"));
+    const one=solve(cp,{...s,rows:1,kc:100,ke:100,lossBasis:"core"});
+    const l=one.pressureAir;
+    close(l.kc+l.ke,0);
+    close(l.endCheck.fBack,l.f);
+    assert.ok(l.endCheck.inletExtra>0&&l.endCheck.outletExtra>0);
+  }
   const fixed=solve(cp,{...s,airDrop:"power",fC:.045,fM:0,lossBasis:"core",kc:.2,ke:.4});
+  assert.equal(fixed.pressureAir.endCheck,undefined);
   close(fixed.g.f,.045);
   close(fixed.pressureAir.kc,.2);
   assert.ok(!fixed.g.wetAir.filmData);
@@ -70,6 +82,41 @@ for(const [style,[lo,hi,j,f]] of Object.entries(fits)){
   const normal=solve(cp,{...s,finProfile:"nominal"});
   assert.ok(normal.warnings.some(w=>w.includes("標準細部尺寸")));
   close(normal.pressureAir.wet.factor,0);
+  assert.equal(normal.pressureAir.endCheck,undefined);
+}
+
+// Baseline df51401, same geometry and humidity. A change to the reporting
+// convention must not silently add losses to the operating point.
+const before={
+  wave:[[21.28076088065216,3.7828706494145625],[23.068614963886834,3.67221430568282]],
+  louver:[[58.152986363656936,4.010729628207611],[60.569152436564664,3.968161809302213]]
+};
+function checkEnds(style,gradient,r,out,report){
+  const [dp,q]=before[style][Number(gradient)],test=r.pressureAir.endCheck;
+  close(r.dpAir,dp,1e-7);
+  close(r.summary.qKW,q,1e-7);
+  let inlet=0,exit=0;
+  for(const t of r.tubeStates){
+    const l=t.airLoss,w=t.detail.g.wetAir;
+    if(!w?.factor){
+      assert.equal(l.endCheck,undefined);
+      continue;
+    }
+    close(l.endCheck.fBack,l.f);
+    const dynamic=l.fluxF**2/2,share=l.weight*w.factor;
+    if(t.row===1) inlet+=share*dynamic*.42*(1-l.sigmaAir**2)**2/l.rho1;
+    else close(l.endCheck.inletExtra,0);
+    if(t.row===r.pressureAir.byRow.length) exit+=share*dynamic*(1-l.sigmaAir)**2/l.rho2;
+    else close(l.endCheck.outletExtra,0);
+  }
+  close(test.inletExtra,inlet);
+  close(test.outletExtra,exit);
+  close(test.endExtra,inlet+exit);
+  close(test.comparisonDrop,r.dpAir+inlet+exit);
+  close(out.get("濕面分列假設增量"),test.endExtra);
+  close(out.get("濕面分列假設壓降（僅供比較）"),test.comparisonDrop);
+  assert.ok(report.includes("濕面分列假設增量")&&test.endExtra>0);
+  console.log(style,gradient?"gradient":"uniform","baseline / rated / separate Pa",dp,r.dpAir,test.comparisonDrop);
 }
 
 function run(style,rh,gradient,wetModel="auto"){
@@ -85,6 +132,8 @@ function run(style,rh,gradient,wetModel="auto"){
   close(sum(states,t=>t.ha)/states.length,p.meanHa);
   close(sum(states,t=>sum(t.detail.trace.records,m=>m.moisture*m.weight)),r.surfaceWater);
   close(r.cond,r.dryMass*(r.w-r.wo),1e-8);
+  if(before[style]&&rh===50&&wetModel==="auto") checkEnds(style,gradient,r,out,report);
+  else assert.equal(p.endCheck,undefined);
   if(rh===20){
     assert.ok(!p.wet&&r.cond===0);
   }else if(wetModel==="dry"){

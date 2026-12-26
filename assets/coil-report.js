@@ -141,6 +141,10 @@ export function reportHTML(r,s){
     row("摩擦因子 f（"+r.pressureAir.sources.loss+"）","—",fmt(g.f,6)),
     row("最小流通面積","m²",fmt(r.pressureAir.minArea,6)),
     row("空氣側壓降 · Kays–London","Pa",g.dpAir),
+    ...(r.pressureAir.endCheck?[
+      row("濕面分列假設增量","Pa",r.pressureAir.endCheck.endExtra),
+      row("濕面分列假設壓降（僅供比較）","Pa",r.pressureAir.endCheck.comparisonDrop)
+    ]:[]),
     row("氣側熱傳係數","W/(m²·K)",r.pressureAir.meanHa??g.ha),row("平均表面溫度","°C",r.film)
   ]);
   const refrigerant=group("03　冷媒側進出狀態",[

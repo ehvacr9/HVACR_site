@@ -136,6 +136,8 @@ export function networkViews(r,s){
     ...(r.pressureAir.sources.fin.profileSize?[["鰭片形狀",r.pressureAir.sources.fin.name,r.pressureAir.sources.fin.profileLabel+" mm",r.pressureAir.sources.fin.profileSize]]:[]),
     ["熱傳依據",r.pressureAir.sources.heat,"壓降依據",r.models[1]],
     [r.pressureAir.local?"風量加權等效壓降 Pa":"空氣壓降估算 Pa",n(r.dpAir),"兩側熱量差 %",n(r.imbalance,5)],
+    ...(r.pressureAir.endCheck?[["濕面分列假設增量 Pa",n(r.pressureAir.endCheck.endExtra),
+      "分列假設壓降 Pa（僅供比較）",n(r.pressureAir.endCheck.comparisonDrop)]]:[]),
     ["冷媒進口 °C",n(r.tin),"冷媒出口 °C",n(r.tout)],
     ["入口絕壓 kPa",n(r.pin/1000),"出口絕壓 kPa",n(r.pout/1000)],
     ["乾空氣流率 kg/s",n(r.dryMass,6),"冷媒加速壓降 kPa",n(r.drops.acceleration/1000,6)],

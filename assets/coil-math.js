@@ -21,6 +21,7 @@ const symbols={
   bandL:"Re_L",bandH:"Re_H",responseL:"Y_L",responseH:"Y_H",slopeL:"d_L",slopeH:"d_H",secant:"s_Y",
   fs:"F_s",pd:"P_d",xf:"X_f",
   tubeArea:"A_t",areaRatio:"A_r",rho1:"ρ_1",rho2:"ρ_2",rhoM:"ρ_m",kc:"K_c",ke:"K_e",
+  fBack:"f_inv",inletExtra:"δP_c",outletExtra:"δP_e",endExtra:"δP_K",comparisonDrop:"ΔP_alt",
   entryLoss:"ΔP_i",accelLoss:"ΔP_a",coreLoss:"ΔP_f",exitLoss:"ΔP_e",
   waterL:"h_f,w",waterV:"h_g,w",waterHfg:"h_fg,w",
   turns:"N_b",height:"H_h",ac:"A_c,h",tout:"T_out",hinL:"h_f,in",hinV:"h_g,in",

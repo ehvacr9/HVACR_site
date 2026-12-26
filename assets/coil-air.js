@@ -1,4 +1,4 @@
-import {wetLoss} from "./coil-wet.js?v=2";
+import {wetLoss} from "./coil-wet.js?v=3";
 import {studies} from "./coil-sources.js?v=5";
 import {finDimensions} from "./coil-correlations.js?v=11";
 import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=2";
@@ -113,6 +113,13 @@ function checkDrop(dp,pressure){
   if(!(dp>0&&dp<.1*pressure))
     throw new RangeError("空氣側壓降超出正值且低於進口絕壓 10% 的適用範圍，請核對流量與阻力係數。");
 }
+// Sensitivity only. No part of this alternative enters the reported ΔP,
+// path costs, heat balance, or refrigerant iteration.
+function endComparison(dpAir,inletExtra,outletExtra){
+  const endExtra=inletExtra+outletExtra;
+  return {inletExtra,outletExtra,endExtra,comparisonDrop:dpAir+endExtra};
+}
+
 export function airPressure(cp,s,g,airOut,wo,strip=null){
   const {face,d,air,outer,total,gap,minArea,dhF,fluxF,reF}=g;
   const sigmaAir=minArea/face,tubeArea=Math.PI*d*total,areaRatio=outer/tubeArea;
@@ -145,15 +152,26 @@ export function airPressure(cp,s,g,airOut,wo,strip=null){
   const scale=fluxF**2/2;
   // Use the actual bank depth for the correlation, but only one row of
   // wetted surface per strip. The local width cancels from Ao / Ac.
-  const entryLoss=!strip||strip.row===1?scale*(1-sigmaAir**2+kc)/rho1:0;
+  const first=!strip||strip.row===1,last=!strip||strip.row===g.n;
+  const entryLoss=first?scale*(1-sigmaAir**2+kc)/rho1:0;
   const coreLoss=scale*f*outer/(rhoM*minArea)/(strip?g.n:1);
   const accelLoss=2*scale*(1/rho2-1/rho1);
-  const exitLoss=!strip||strip.row===g.n?-scale*(1-sigmaAir**2-ke)/rho2:0;
+  const exitLoss=last?-scale*(1-sigmaAir**2-ke)/rho2:0;
   const dpAir=entryLoss+coreLoss+accelLoss+exitLoss;
+  let endCheck;
+  if(correction?.alternative){
+    const alt=correction.alternative;
+    // Invert the combined pressure equation. For a strip, subtract only
+    // its actual boundary terms, using Ao/N and the local Gc and densities.
+    const densityTerm=strip?entryLoss+accelLoss+exitLoss:
+      scale*(1+sigmaAir**2)*(1/rho2-1/rho1);
+    const fBack=(dpAir-densityTerm)*rhoM/scale*minArea/outer*(strip?g.n:1);
+    endCheck={...endComparison(dpAir,first?scale*alt.kc/rho1:0,last?scale*alt.ke/rho2:0),fBack};
+  }
   // A single outlet row can recover static pressure.
   if(!strip) checkDrop(dpAir,air.pressure);
   return {minArea,gap,sigmaAir,fluxF,reF,dhF,tubeArea,areaRatio,factor,f,rho1,rho2,rhoM,kc,ke,
-    entryLoss,accelLoss,coreLoss,exitLoss,dpAir,sources,warning};
+    entryLoss,accelLoss,coreLoss,exitLoss,dpAir,sources,warning,endCheck};
 }
 
 // Prescribed velocity profile, not a plenum pressure/flow balance.
@@ -166,6 +184,7 @@ export function distributedAirPressure(cp,s,bank,cells,tubes){
   const warnings=new Set();
   const sources=airSources(s);
   let j=0,f=0,blended=0,kc=0,ke=0;
+  let hasComparison=false,inletExtra=0,outletExtra=0;
   for(const [i,t] of tubes.entries()){
     const g=t.detail.g,cell=cells[i];
     // g contains the local film and Gc but its outer and total refer to
@@ -176,6 +195,11 @@ export function distributedAirPressure(cp,s,bank,cells,tubes){
     }catch(error){
       if(!(error instanceof RangeError)) throw error;
       throw new RangeError("第 "+t.row+" 排第 "+t.slot+" 支（管號 "+t.tubeId+"）"+error.message);
+    }
+    if(loss.endCheck){
+      hasComparison=true;
+      inletExtra+=cell.amr*loss.endCheck.inletExtra;
+      outletExtra+=cell.amr*loss.endCheck.outletExtra;
     }
     if(loss.warning) warnings.add(loss.warning);
     if(loss.factor.blend) blended++;
@@ -207,6 +231,7 @@ export function distributedAirPressure(cp,s,bank,cells,tubes){
   const {minArea,gap,sigmaAir,dhF}=tubes[0].airLoss;
   sources.heat+=" · 逐管關聯式";
   sources.loss+=" · 逐管關聯式"+(blended?" · "+blended+" / "+tubes.length+" 管採平滑過渡":"");
-  return {...totals,dpAir,byRow,minPath,maxPath,local:true,minArea,gap,sigmaAir,dhF,kc,ke,sources,
+  const endCheck=hasComparison?endComparison(dpAir,inletExtra,outletExtra):undefined;
+  return {...totals,dpAir,endCheck,byRow,minPath,maxPath,local:true,minArea,gap,sigmaAir,dhF,kc,ke,sources,
     j:j/tubes.length,f:f/tubes.length,warning:[...warnings].join(" ")};
 }

@@ -1,20 +1,20 @@
-import {wetStudies,filmBasis,wetGeometryIssue} from "./coil-wet.js?v=2";
+import {wetStudies,filmBasis,wetGeometryIssue} from "./coil-wet.js?v=3";
 import {studies} from "./coil-sources.js?v=5";
 import {connectCircuits} from "./coil-circuits.js?v=8";
-import {math} from "./coil-math.js?v=21";
-import {airSources,fins,studyFins} from "./coil-air.js?v=11";
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=9";
+import {math} from "./coil-math.js?v=22";
+import {airSources,fins,studyFins} from "./coil-air.js?v=12";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=10";
 import init from "./coolprop/coolprop.js";
 import {connectAirProfile} from "./coil-air-profile.js?v=2";
-import {connectAirView} from "./coil-air-view.js?v=4";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=32";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=44";
+import {connectAirView} from "./coil-air-view.js?v=5";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=33";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=45";
 import {presetRoutes} from "./coil-routing.js?v=10";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=25";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=26";
 
-import {connectGuide} from "./coil-guide.js?v=53";
+import {connectGuide} from "./coil-guide.js?v=54";
 
-import {reportHTML} from "./coil-report.js?v=17";
+import {reportHTML} from "./coil-report.js?v=18";
 const $=id=>document.getElementById(id);
 const form=$("coil"), status=$("status"), results=$("results");
 let worker,evap;
@@ -124,7 +124,7 @@ const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass
 const updateGuide=connectGuide(evapDefaults);
 const profile=connectAirProfile($);
 const airView=connectAirView($);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=45",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=46",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -206,7 +206,8 @@ function updateModels(){
   }
   $("wetModel").disabled=!evap||manual;
   $("wet-definition").hidden=$("wetModel").disabled||$("wetModel").value==="dry";
-  $("wet-definition").innerHTML=study.title+'濕面採 <a target="_blank" rel="noopener" href="'+study.url+'">'+study.name+"</a>。錯列 "+study.range.replaceAll("<","&lt;")+(study.basis??filmBasis)+" 超出範圍的管段沿用乾面因子，保留除濕與濕鰭效率。";
+  const lossHint=airDrop==="power"?"自訂 f 以所選試驗基準處理。":study.basis??filmBasis;
+  $("wet-definition").innerHTML=study.title+'濕面採 <a target="_blank" rel="noopener" href="'+study.url+'">'+study.name+"</a>。錯列 "+study.range.replaceAll("<","&lt;")+lossHint+" 超出範圍的管段沿用乾面因子，保留除濕與濕鰭效率。";
   const dimensions=Object.fromEntries(["pt","pl","fp","th","od","rows"].map(id=>[id,$(id).valueAsNumber]));
   const issue=wetGeometryIssue({...dimensions,styleFin,finProfile:profile.value});
   $("wet-hint").textContent=
