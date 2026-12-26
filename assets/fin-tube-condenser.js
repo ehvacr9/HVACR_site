@@ -4,13 +4,14 @@ import {math} from "./coil-math.js?v=18";
 import {airSources,fins} from "./coil-air.js?v=8";
 import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=6";
 import init from "./coolprop/coolprop.js";
-import {connectAirProfile} from "./coil-air-profile.js?v=1";
+import {connectAirProfile} from "./coil-air-profile.js?v=2";
+import {connectAirView} from "./coil-air-view.js?v=1";
 import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=29";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=40";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=41";
 import {presetRoutes} from "./coil-routing.js?v=10";
 import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=22";
 
-import {connectGuide} from "./coil-guide.js?v=49";
+import {connectGuide} from "./coil-guide.js?v=50";
 
 import {reportHTML} from "./coil-report.js?v=15";
 const $=id=>document.getElementById(id);
@@ -72,6 +73,7 @@ function parameterCard(index){
   </div>${index===0?'<small id="air-info" aria-live="polite"></small>':""}${index===2?"<small>順排僅供圖解比較。計算採錯列。</small>":""}${index===1?'<small id="flow-info" aria-live="polite"></small><small id="fluid-info"></small>':""}</div></div>`;
 }
 $("parameters").innerHTML=[2,3,4,0,1].map(parameterCard).join("");
+$("air-info").after($("air-profile-template").content);
 // Keep step="any" for manually entered precision and imported sample values.
 const increments={
   pt:.1,pl:.1,od:.01,id:.01,fp:.1,th:.01,air:.1,atm:.01,
@@ -119,25 +121,29 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
 const profile=connectAirProfile($);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=41",import.meta.url),{type:"module"});
+const airView=connectAirView($);
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=42",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
 const solverIndex=panels.indexOf($("solver-panel"));
 const tree=$("coil-tree");
 const stages=[["尺寸規格",0,3],["操作條件",3,5],["計算設定",5,panels.length]];
-function showCircuits(visible){
-  $("coil-views").hidden=visible;
-  circuits.setActive(visible);
+function showDrawing(){
+  const air=!$("air-info").closest(".parameter-card").hidden;
+  const routing=!$("solver-panel").hidden&&!$("estimate").checked;
+  $("coil-views").hidden=air||routing;
+  circuits.setActive(routing);
+  airView.setActive(air);
 }
 function selectPanel(index){
   $("air-catalog").hidden=index!==5;
-  showCircuits(index===solverIndex&&!$("estimate").checked);
   updateGuide.select(index);
   panels.forEach((panel,i)=>{
     panel.hidden=i!==index;
     $("node-"+i).setAttribute("aria-pressed",i===index);
   });
+  showDrawing();
 }
 for(const [name,start,end] of stages){
   const group=document.createElement("div");
@@ -342,7 +348,7 @@ function values(){
 }
 // Validate the entire job, including fields outside the current tree node.
 // Native constraints remain authoritative for each individual input.
-function review(s,network,gridError){
+function review(s,network,gridError,profileError){
   const issues=new Map();
   const add=(id,msg)=>{
     const field=$(id),index=panels.findIndex(panel=>panel.contains(field));
@@ -360,6 +366,7 @@ function review(s,network,gridError){
   if(!$("staggered").checked) add("staggered","目前為比較圖。請切回錯列後計算。");
   const geometry=geometryIssue(s,network);
   if(geometry) add(...geometry);
+  if(profileError) add("airProfile",profileError);
   if(s.headerLoss==="tee"&&s.headerMode!=="ideal"){
     for(const key of ["headerIn","headerOut"])
       if(s[key]<s.id) add(key,"三通模型要求集管內徑至少為 "+s.id+" mm（熱傳管內徑）。");
@@ -426,6 +433,7 @@ function invalidate(){
   let gridError,gridField="ncuts",layout,shift=$("staggered").checked ? .5 : 0;
   const info=$("grid-info");
   delete info.dataset.cuts;
+  profile.show(evap);
   const network=!$("estimate").checked;
   const headerMode=network?$("headerMode").value:"ideal",ideal=headerMode==="ideal";
   $("header-dims").hidden=ideal;
@@ -439,7 +447,6 @@ function invalidate(){
     (!evap?"":phase.value==="seeger"?"水平集管向上支取，優先抽氣。空氣／水試驗外推，僅供敏感度分析。":"各路等焓支取，入口乾度隨局部壓力變化。");
 
   $("estimate-note").hidden=network;
-  profile.show(network);
   $("network-panel").hidden=!network;
   $("control-field").hidden=!network;
   $("iter4a-choice").hidden=$("iter4a-choice").disabled=evap;
@@ -473,6 +480,16 @@ function invalidate(){
   const flowInput=syncFlow();
   const s=values();
   s.flowInput=flowInput;
+  // Keep air preview and validation independent of the routing editor.
+  let dist,profileError;
+  const geometryOK=["rows","across","pt","length","od"].every(id=>$(id).validity.valid);
+  if(geometryOK){
+    try{
+      dist=profile.evaluate(s);
+      if(dist) shift=dist.shift/s.pt;
+    }catch(error){profileError=error.message}
+  }
+  airView.update(s,dist,geometryOK?profileError:"請先確認管排數、每排管數、段距、管徑與管長。");
   try{
     let grid;
     if(network){
@@ -495,10 +512,6 @@ function invalidate(){
         s.control=$("control").value;
         s.target=$("target").valueAsNumber;
       }
-      gridField="airProfile";
-      const dist=profile.evaluate(s);
-      if(dist) shift=dist.shift/s.pt;
-      if(dist) $("route-info").textContent+=` · 有效風場 ${+dist.H.toFixed(3)} mm`;
     }else grid=tubeGrid(s.rows*s.across/s.paths,s.ncuts);
     info.dataset.cuts=grid.perTube;
     info.textContent=s.length>0?
@@ -513,9 +526,9 @@ function invalidate(){
   }
   $("stop-run").hidden=true;
   if($("go").disabled&&worker){unlockLoading();worker.terminate();worker=null;$("go").disabled=false}
-  const issue=review(s,network,gridError);
+  const issue=review(s,network,gridError,profileError);
   circuits.update({s,layout,shift,estimate:!network,issue:issue?.msg});
-  showCircuits(network&&!$("solver-panel").hidden);
+  showDrawing();
   updateGuide();
   status.dataset.kind="";
   status.textContent="";

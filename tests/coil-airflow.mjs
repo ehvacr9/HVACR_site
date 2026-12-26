@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {airDistribution} from "../assets/coil-airflow.js";
+import {airSeries} from "../assets/coil-air-view.js";
 import {evap6} from "./coil-samples.js";
 
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-10,`${x} vs ${y}`);
@@ -30,4 +31,28 @@ for(const data of [uniform,linear,make("66 16\n10 2\n30 1"),airDistribution(evap
     }
   }
 }
-console.log("Airflow integration, wall extension, both stagger directions and mass conservation passed.");
+// The graph uses the same nominal face area as bank() even if H differs.
+const geometry={rows:3,across:3,pt:20,length:1000,flow:432};
+const flat=airSeries(geometry,null);
+close(flat.H,60);
+close(flat.read(0).speed,2);
+close(flat.read(60).speed,2);
+const measured=airDistribution({...geometry,airProfile:"70 10\n13 1\n53 3"});
+const graph=airSeries(geometry,measured);
+close(graph.top,3);
+close(graph.H,64);
+close(graph.read(30).measured,2);
+close(graph.read(0).measured,1);
+close(graph.read(64).measured,3);
+for(const cell of measured.cells.slice(0,geometry.across)){
+  const {lo,hi}=cell;
+  const breaks=[lo,...graph.points.map(([u])=>u).filter(u=>u>lo&&u<hi),hi];
+  let flux=0;
+  for(let i=1;i<breaks.length;i++){
+    const l=breaks[i-1],r=breaks[i];
+    flux+=(graph.read(l).speed+graph.read(r).speed)*(r-l)/2;
+  }
+  close(flux/(hi-lo),graph.mean*cell.ratio);
+  close(flux/(graph.mean*graph.H),cell.amr);
+}
+console.log("Airflow integration, wall extension, stagger, mass conservation and chart speeds passed.");

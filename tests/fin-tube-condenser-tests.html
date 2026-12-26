@@ -82,9 +82,21 @@ try{
   $("#staggered").click();
   setFields({rows:4,length:900});
   nodes[6].click(); // Validation moved the editor to the tube array.
+  assert(!$("#solver-panel #air-profile-details"),"進風分布已移出求解設定");
+  nodes[3].click();
+  assert($("#air-profile-details").closest(".parameter-card").contains($("#flow")) &&
+    !$("#air-view").hidden && $("#coil-views").hidden && $("#airProfileMode").offsetWidth,"空氣側顯示進風設定及專屬圖解");
+  const jets=()=>[...doc.querySelectorAll("#air-graph .air-jet")].map(g=>Number(g.dataset.speed));
+  assert(jets().length>2 && jets().every(v=>v===jets()[0]),"均勻進風的速度箭頭");
+  setFields({airProfileMode:"table"});
+  assert(!$("#estimate").checked && $("#estimate").disabled && !$("#measured-note").hidden,"量測進風自動使用逐管求解");
+  setFields({airProfileMode:"uniform"});
+  assert($("#estimate").checked && !$("#estimate").disabled && $("#air-plot").offsetWidth,"回到均勻進風恢復等長估算");
+  nodes[6].click();
   $("#estimate").click();
   assert($("#routePreset").value==="row" && $("#estimate-note").hidden && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
   assert($("#headerMode").value==="ideal" && $("#headerIn").disabled && $(".header-caption").textContent.includes("理想集管"),"實體接管預設理想集管");
+  nodes[3].click();
   assert($("#airProfileMode").value==="uniform" && $("#profile-editor").hidden,"進風預設均勻");
   setFields({airProfileMode:"table",profileHeight:412.4,profileStart:9.35});
   const measurements=()=>[...doc.querySelectorAll("#profile-points input")];
@@ -94,6 +106,15 @@ try{
     field.dispatchEvent(new Event("input",{bubbles:true}));
   }
   [40,1.2,360,2.5].forEach((v,i)=>sample(i,v));
+  const originalJets=jets();
+  assert(originalJets[0]<originalJets.at(-1) && doc.querySelectorAll(".air-sample").length===2,"上慢下快與量測標記");
+  measurements()[1].focus();
+  assert($("#air-y").textContent==="40 mm" && $("#air-reading").textContent.includes("1.2 m/s"),"測點對應高度與風速");
+  setFields({flow:1500});
+  assert(Math.abs(jets()[0]*2-originalJets[0])<1e-9,"調整總風量同步縮放計算風速");
+  setFields({flow:3000});
+  setFields({"air-height":1000});
+  assert($("#air-y").textContent==="409.4 mm" && $("#air-reading").textContent.includes("2.5 m/s"),"底緣延伸與風速讀值");
   const preview=$("#profile-preview");
   assert(preview.textContent.includes("37.9%") && preview.textContent.includes("62.1%") &&
     preview.textContent.includes("406.4 mm") && preview.textContent.includes("3000 m³/h"),"首排風量預覽與總量");
@@ -103,13 +124,15 @@ try{
   $("#profile-points .profile-row:last-child button").click();
   assert(measurements().length===4 && !preview.dataset.error,"移除空白測點");
   sample(2,10);
-  assert(preview.textContent.includes("測點 2") && !$(".profile-bar"),"倒序時撤下預覽");
+  assert(preview.textContent.includes("測點 2") && !$(".profile-bar") && !jets().length && $("#air-plot").hidden,"倒序時撤下預覽與曲線");
+  nodes[6].click();
   $("#fix-input").click();
-  assert(doc.activeElement===measurements()[2],"定位錯誤測點");
+  assert(doc.activeElement===measurements()[2] && !$("#air-view").hidden,"由求解設定定位空氣側錯誤測點");
   const paste=new Event("paste",{bubbles:true,cancelable:true});
   Object.defineProperty(paste,"clipboardData",{value:{getData:()=>"40\t2.5\n360\t1.2"}});
   measurements()[0].dispatchEvent(paste);
   assert(paste.defaultPrevented && measurements()[2].value==="360" && !preview.dataset.error,"試算表兩欄貼上");
+  assert(jets()[0]>jets().at(-1),"反轉量測風速即時更新流向圖");
   setFields({airProfileMode:"raw"});
   assert($("#airProfile").value.includes("360\t1.2") && !$("#profile-bulk").hidden,"整批輸入保留測點");
   setFields({airProfile:"412.4 9.35\n40 1.2\n360 2.5",airProfileMode:"table"});
@@ -120,10 +143,13 @@ try{
   $("#evaporator").click();
   assert($("#airProfileMode").value==="uniform","兩種工況的進風分布獨立");
   $("#condenser").click();
-  nodes[6].click();
+  nodes[3].click();
   assert($("#airProfileMode").value==="table" && measurements()[1].value==="1.2","切回工況保留測點");
   setFields({airProfileMode:"uniform"});
   assert($("#profile-editor").hidden && !$(".profile-bar") && $("#airProfile").disabled,"回到均勻進風不套用草稿");
+  assert(!$("#estimate").checked && !$("#estimate").disabled,"保留先前手動設定的實體接管");
+  nodes[6].click();
+  assert($("#air-view").hidden && !$("#circuit-view").hidden,"切回求解設定顯示接管圖");
   setFields({headerMode:"U"});
   assert($("#headerLoss").value==="friction" && !$("#headerIn").disabled && $(".header-caption").textContent.includes("僅摩擦"),"實體集管預設只計沿程摩擦");
   setFields({headerLoss:"tee"});

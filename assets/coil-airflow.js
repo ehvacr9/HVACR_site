@@ -72,5 +72,5 @@ export function airDistribution({airProfile,across,rows,pt}){
       cells.push({lo,hi,feeds,amr,ratio:amr*H/(hi-lo)});
     }
   }
-  return {H,points,cells,shift};
+  return {H,points,cells,shift,height,start,samples,meanSpeed:total/H};
 }

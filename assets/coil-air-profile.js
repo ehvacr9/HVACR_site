@@ -1,4 +1,4 @@
-import {airDistribution,profileLines} from "./coil-airflow.js?v=2";
+import {airDistribution,profileLines} from "./coil-airflow.js?v=3";
 
 // One draft per duty, stored in the existing HX text field. Both editors
 // write the same profile. Uniform mode ignores it without erasing the draft.
@@ -6,6 +6,7 @@ export function connectAirProfile($){
   const mode=$("airProfileMode"),raw=$("airProfile"),editor=$("profile-editor");
   const table=$("profile-table"),points=$("profile-points"),add=$("profile-add");
   const height=$("profileHeight"),start=$("profileStart"),preview=$("profile-preview");
+  const priorEstimate=new Map();
   let focusTarget=raw;
   const rows=()=>[...points.children];
   const pair=row=>[...row.querySelectorAll("input")];
@@ -75,8 +76,19 @@ export function connectAirProfile($){
     emit();
   });
 
-  function show(network){
-    const active=network&&mode.value!=="uniform";
+  function show(duty){
+    const active=mode.value!=="uniform",estimate=$("estimate");
+    // A representative circuit cannot take different inlet flows by height.
+    // Preserve the manual choice independently for condenser and evaporator.
+    if(active){
+      if(!priorEstimate.has(duty)) priorEstimate.set(duty,estimate.checked);
+      estimate.checked=false;
+    }else if(priorEstimate.has(duty)){
+      estimate.checked=priorEstimate.get(duty);
+      priorEstimate.delete(duty);
+    }
+    estimate.disabled=active;
+    $("measured-note").hidden=!active;
     editor.hidden=!active;
     $("air-profile-help").hidden=active;
     table.hidden=!active||mode.value!=="table";
@@ -123,7 +135,7 @@ export function connectAirProfile($){
     preview.innerHTML='<strong>首排風量分配'+(s.flow>0?' · 共 '+round(s.flow)+' m³/h':'')+'</strong>'+
       '<div class="profile-bar"><i style="width:'+pct+'%"></i></div>'+
       line("上方 #1–"+cut,upper)+line("下方 #"+(cut+1)+"–"+s.across,1-upper)+
-      '<small>有效高度 '+round(dist.H)+' mm'+(profileLines(raw.value).length===2?' · 單點採等風速':'')+'</small>';
+      '<small>有效高度 '+round(dist.H)+' mm'+(dist.samples.length===1?' · 單點採等風速':'')+'</small>';
     return dist;
   }
   return {load,show,evaluate,focus:()=>focusTarget.focus()};
