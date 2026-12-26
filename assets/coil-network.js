@@ -4,18 +4,17 @@ export function parseRoutes(text,s){
   if(!Number.isInteger(count)||count<3||count>600) throw new RangeError("請檢查管排數和每排管數。");
   const paths=text.trim().split(/\r?\n/).filter(v=>v.trim()).map(v=>v.trim().split(/[\s,，]+/).map(Number));
   if(paths.length<3||paths.length!==s.paths+1) throw new RangeError("至少兩條支路，支路行數須等於迴路數，另填一行共用管。");
-  if(s.mode==="evap"){
-    paths.push(paths.shift());
-    for(const ids of paths) ids.reverse();
-  }
-  const tail=paths.pop(),links=Array(count).fill(null);
+  // Keep displayed paths in refrigerant flow order. Only IFROM links
+  // point upstream, from each evaporator tube to the previous one.
+  const evap=s.mode==="evap",tail=evap?paths.shift():paths.pop(),links=Array(count).fill(null);
+  const start=ids=>evap?ids.at(-1):ids[0];
   // Solver branch IDs follow increasing condenser inlet or evaporator outlet tube ID.
-  paths.sort((a,b)=>a[0]-b[0]);
+  paths.sort((a,b)=>start(a)-start(b));
   for(const ids of [...paths,tail]){
     ids.forEach((id,i)=>{
       if(!Number.isInteger(id)||id<1||id>count) throw new RangeError("管號須為 1 至 "+count+" 的整數。");
       if(links[id-1]!==null) throw new RangeError("第 "+id+" 管重複接入。");
-      links[id-1]=ids[i+1]??(ids===tail?0:tail[0]);
+      links[id-1]=ids[evap?i-1:i+1]??(ids===tail?0:start(tail));
     });
   }
   if(links.includes(null)) throw new RangeError("缺少第 "+(links.indexOf(null)+1)+" 管，請填入所有管號。");

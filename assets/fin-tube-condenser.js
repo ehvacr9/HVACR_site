@@ -1,3 +1,4 @@
+import {connectCircuits} from "./coil-circuits.js?v=1";
 import {math} from "./coil-math.js?v=9";
 import {airSources,fins} from "./coil-air.js?v=1";
 import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=2";
@@ -5,7 +6,7 @@ import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
 import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=18";
 import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=27";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=15";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=16";
 
 import {connectGuide} from "./coil-guide.js?v=36";
 
@@ -114,12 +115,16 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=28",import.meta.url),{type:"module"});
+const circuits=connectCircuits($("circuit-view"),prepareInlet,createWorker);
 const panels=[...form.querySelectorAll(".parameter-card"),$("network-panel"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","接管與分流","關聯式模型","求解設定"];
 const tree=$("coil-tree");
 const stages=[["尺寸規格",0,3],["操作條件",3,5],["計算設定",5,8]];
 function selectPanel(index){
   $("air-catalog").hidden=index!==6;
+  $("coil-views").hidden=index===5;
+  circuits.setActive(index===5);
   updateGuide.select(index);
   panels.forEach((panel,i)=>{
     panel.hidden=i!==index;
@@ -344,7 +349,7 @@ function runState(text,kind){
   $("run-state").dataset.kind=kind;
 }
 function invalidate(optimizing=false){
-  let gridError,gridField="ncuts";
+  let gridError,gridField="ncuts",layout,shift=$("staggered").checked ? .5 : 0;
   const info=$("grid-info");
   delete info.dataset.cuts;
   const network= !$("estimate").checked;
@@ -390,9 +395,10 @@ function invalidate(optimizing=false){
       gridField="routes";
       const routes=$("routes").value.trim();
       if(routes&&!optimizing){
-        const {links,paths,tail}=parseRoutes(routes,s);
+        layout=parseRoutes(routes,s);
+        const {links,paths,tail}=layout;
         s.links=links;
-        $("route-info").textContent=evap?`共用 ${tail.length} 支入口管 · 第 ${tail[0]} 管後分為 ${paths.length} 路`:`${paths.length} 條支路 · 匯入第 ${tail[0]} 管 · 共用 ${tail.length} 支尾管`;
+        $("route-info").textContent=evap?`共用 ${tail.length} 支入口管 · 第 ${tail.at(-1)} 管後分為 ${paths.length} 路`:`${paths.length} 條支路 · 匯入第 ${tail[0]} 管 · 共用 ${tail.length} 支尾管`;
       }else $("route-info").textContent="尚未指定接管，可使用一鍵優化或手動輸入。";
       s.airMix="enthalpy";
       s.airProfile=$("airProfile").value;
@@ -402,6 +408,7 @@ function invalidate(optimizing=false){
       }
       gridField="airProfile";
       const dist=airDistribution(s);
+      if(dist) shift=dist.shift/s.pt;
       if(dist) $("route-info").textContent+=` · 有效風場 ${+dist.H.toFixed(3)} mm`;
     }else grid=tubeGrid(s.rows*s.across/s.paths,s.ncuts);
     info.dataset.cuts=grid.perTube;
@@ -418,6 +425,7 @@ function invalidate(optimizing=false){
   $("stop-run").hidden=true;
   if($("go").disabled&&worker){unlockLoading();worker.terminate();worker=null;$("go").disabled=false}
   const issue=review(s,network,gridError);
+  circuits.update({s,layout,shift,estimate:!network,issue:issue?.msg});
   updateGuide();
   status.dataset.kind="";
   status.textContent="";
@@ -479,12 +487,13 @@ function applyRoutes({best,trials}){
   previousRoute=$("routes").value;
   $("routes").value=best.text;
   invalidate();
+  circuits.publish(best.shares,"優化分流");
   const root=$("route-trials");
   root.hidden=false;
   $("undo-route").hidden=previousRoute===best.text;
   const title=document.createElement("strong"),summary=document.createElement("p");
   title.textContent="已套用 "+best.name;
-  summary.textContent=best.phase+" · 分流比 "+best.shares.map(x=>(x*100).toFixed(1)+"%").join(" / ");
+  summary.textContent=best.phase+" · 分流比 "+best.shares.map(x=>Number((x*100).toFixed(2))+"%").join(" / ");
   const table=document.createElement("table");
   table.innerHTML="<thead><tr><th>配置</th><th>kW</th><th>kPa</th></tr></thead>";
   const body=table.createTBody();
@@ -589,6 +598,7 @@ function render(r,s){
     $("alerts").append(line);
   }
   if(s.links){
+    circuits.publish(r.shares,"報告分流");
     const views=networkViews(r,s);
     renderNetworkProcess($("process"),r,s,views.process);
     results.innerHTML=views.report;
@@ -687,7 +697,7 @@ function startRun(optimize){
   }
   try{
     if(!worker){
-      worker=new Worker(new URL("./coil-worker.js?v=27",import.meta.url),{type:"module"});
+      worker=createWorker();
       lockLoading(()=>{
         worker.terminate();
         worker=null;

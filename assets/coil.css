@@ -481,7 +481,6 @@ body:has(#cp-loading[open]) {overflow:hidden}
 #projections small {font:500 11px system-ui;letter-spacing:.02em}
 #drawing-data {display:flex;gap:10px 18px;justify-content:space-between;flex-wrap:wrap;background:#f2f7f6;border-bottom:1px solid var(--edge);padding:10px 14px;color:#546b67;font-size:11px;font-weight:500}
 #drawing-data b {display:block;font-size:13px;color:#164f43;font-weight:600}
-#drawing>small {display:block;color:#5a6f6a;font-size:12px;line-height:1.55;margin-top:8px}
 .empty-view {text-align:center;display:grid;justify-items:center;gap:12px;padding:clamp(28px,7vw,96px) 12px;background:#f6faf8;font-size:14px;color:#46615a}
 .empty-view strong {font-size:18px;color:#174b40}
 .empty-view button {padding:8px 14px;font-size:14px}
@@ -561,4 +560,50 @@ body:has(#cp-loading[open]) {overflow:hidden}
 @media(max-width:460px){
  #air-equation {font-size:14px}
  #air-catalog :is(td,th) {padding:5px 3px}
+}
+
+/* Numbered refrigerant circuits. Let the tube pitch set a legible lower
+   bound on the canvas, even on a phone or a large bank. */
+#coil-views>small {display:block;color:#5a6f6a;font-size:12px;line-height:1.55;margin-top:8px}
+#circuit-view {container-type:inline-size;color:#294946;line-height:1.5;font-size:13px}
+.circuit-heading,.circuit-scale,.circuit-thead {display:flex;align-items:center;gap:6px 12px}
+.circuit-heading {margin:4px 0 12px;flex-wrap:wrap}
+#circuit-view h3 {font-size:15px}
+.circuit-heading span,.circuit-key,.circuit-paths small {color:#556d6a}
+.circuit-status {margin-left:auto;color:#126252;font-size:12px}
+.circuit-columns {display:grid;grid-template-columns:minmax(0,1fr) clamp(218px,35%,320px);gap:14px;align-items:start}
+.circuit-board,.circuit-side {min-width:0}
+.circuit-board {border:1px solid var(--edge);border-radius:6px;background:radial-gradient(#dce6e5 .8px,transparent 1px) 0 0/15px 15px,#fbfdfd}
+.circuit-scale,.circuit-key {font-size:12px;background:#f1f7f5;padding:8px 12px}
+.circuit-scale {justify-content:space-between;color:#47685f;border-bottom:1px solid var(--edge)}
+.circuit-scale b {color:#176252}
+.circuit-key {border-top:1px solid var(--edge);line-height:1.7}
+.circuit-scroll {max-height:max(945px,85vh);overflow:auto}
+.circuit-scroll svg {display:block;width:100%;margin:auto;font:600 12px system-ui;text-anchor:middle;stroke-linejoin:round}
+.circuit-link {stroke-linecap:round}
+#circuit-view :is([data-path]:not([data-path="0"],[data-path=""]),[data-branch]) {cursor:pointer}
+#circuit-view.isolated [data-path]:not([data-path="0"],.lit) {opacity:.17}
+#circuit-view.isolated .junction:not(.lit) {opacity:.06}
+#circuit-view .lit[data-circuit-tube] circle:first-of-type {stroke-width:3}
+.circuit-warning,.common-path,.circuit-sequence {background:#f0f5f6;border-radius:5px;color:#33485c;padding:10px 12px;overflow-wrap:anywhere}
+.circuit-warning {margin-bottom:10px;border-left:3px solid #cc7324;background:#fff7ec;color:#8b461d}
+.circuit-side {display:grid;gap:2px}
+.circuit-thead,#circuit-view [data-branch] {display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;gap:5px 9px;align-items:center}
+.circuit-thead {font-size:12px;font-weight:600;color:#526c66;padding:9px}
+.circuit-branches {display:grid;gap:5px;max-height:465px;overflow:auto;padding:3px;margin:-3px -3px 9px}
+#circuit-view [data-branch] {color:#234643;background:white;font-size:13px;line-height:1.4;font-weight:500;border:1px solid var(--edge);border-radius:6px;width:100%;padding:9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#circuit-view [data-branch].lit {background:#f6faf9;border-color:var(--route)}
+#circuit-view [data-branch][aria-pressed=true] {box-shadow:inset 3px 0 var(--route)}
+#circuit-view [data-branch] b {background:var(--route);color:white;font-size:12px;min-width:29px;text-align:center;border-radius:4px;padding:2px 4px}
+#circuit-view [data-branch] i {grid-column:1/-1;height:4px;background:#e7eeed;border-radius:2px}
+#circuit-view [data-branch] i::before {content:"";display:block;background:var(--route);width:var(--share,0%);height:100%;border-radius:inherit}
+.circuit-side small {display:block;margin-top:10px;font-size:12px}
+.circuit-sequence {margin-top:10px;color:#17483d;background:#eaf5f1;max-height:160px;overflow:auto}
+.circuit-placeholder {text-align:center;padding:40px 10px}
+@container (max-width:640px){
+ .circuit-columns {grid-template-columns:minmax(0,1fr)}
+ .circuit-heading {gap:4px 8px}
+ .circuit-heading span {font-size:12px}
+ .circuit-branches {grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+ .circuit-scroll {max-height:62vh}
 }

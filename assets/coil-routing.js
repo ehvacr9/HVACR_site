@@ -1,4 +1,4 @@
-import {parseRoutes} from "./coil-network.js?v=15";
+import {parseRoutes} from "./coil-network.js?v=16";
 import {solveNetworkTrial} from "./coil-model.js?v=27";
 import {withCoilStates} from "./coil-properties.js?v=4";
 import {solveTarget} from "./coil-target.js?v=11";

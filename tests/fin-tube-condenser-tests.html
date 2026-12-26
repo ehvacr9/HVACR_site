@@ -239,13 +239,36 @@ try{
     setFields({...fields,temp:mode==="evap"?sat:sat+sh});
     if(mode!=="evap")setFields({pressure:2794.781});
   }
+  const ratios=()=>[...doc.querySelectorAll("#circuit-view .share-value")].map(el=>el.textContent);
+  function verifyShares(evap,preview){
+    const table=[...doc.querySelectorAll("#results table")].find(t=>t.caption?.textContent.startsWith("冷媒流向"));
+    const rows=[...table.tBodies[0].rows];
+    const reported=(evap?rows.slice(1):rows.slice(0,-1)).map(r=>r.cells[2].textContent+"%");
+    nodes[5].click();
+    assert($(".circuit-status").textContent==="報告分流" && ratios().join()===reported.join(),"報告與接管圖分流一致");
+    if(preview) assert(preview.join()===reported.join(),"即時預覽與報告一致");
+    assert(doc.documentElement.scrollWidth<=375,"接管分流圖手機寬度");
+    $('[data-page="report"]').click();
+  }
   loadCase(cond12);
+  nodes[5].click();
   assert($("#route-info").textContent.includes("匯入第 19 管"),"實體接管匯流");
-  $("#routes").value+=" 40";
+  assert($("#coil-views").hidden && !$("#circuit-view").hidden && doc.querySelectorAll("[data-circuit-tube]").length===40,"接管側視圖");
+  assert($('[data-port="in"][data-end="26"]') && $('[data-port="out"][data-end="40"]') &&
+    $('[data-from="6"][data-to="19"][data-path="1"]'),"冷凝器入口、匯流與出口");
+  $('[data-branch="1"]').click();
+  assert($('[data-circuit-tube="26"].lit') && $(".circuit-sequence").textContent.includes("6 → 匯流 → 19"),"鎖定支路");
+  setFields({routes:cond12.routes+" 40"});
+  assert(!$(".circuit-link") && !ratios().length && $(".circuit-warning").textContent.includes("重複"),"接管錯誤清除舊流向");
   await submit();
   assert($("#status").textContent.includes("重複"),"禁止重複管號");
   loadCase(cond12);
+  nodes[5].click();
+  for(let i=0;i<300&&!ratios()[0]?.endsWith("%");i++) await new Promise(r=>setTimeout(r,100));
+  const preview=ratios();
+  assert(preview.length===3 && preview.every(v=>v.endsWith("%")),"冷凝器背景求解分流比");
   await submit();
+  verifyShares(false,preview);
   assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
   $('[data-page="process"]').click();
   $('[data-page="report"]').click();
@@ -264,6 +287,10 @@ try{
   $('[data-page="input"]').click();
   $("#evaporator").click();
   loadCase(evap6);
+  nodes[5].click();
+  assert($('[data-port="in"][data-end="24"]') && $('[data-port="out"][data-end="1"]') &&
+    $('[data-from="25"][data-to="42"][data-path="1"]') && $('[data-from="25"][data-to="10"][data-path="2"]') &&
+    $("#route-info").textContent.includes("第 25 管後"),"蒸發器實際流向");
   $("#control").value="target";
   $("#control").dispatchEvent(new Event("input",{bubbles:true}));
   assert(!$("#target").disabled && $("#ncuts").value==="4","蒸發器反求分段");
@@ -282,6 +309,7 @@ try{
   assert($("#airProfile").value.includes("205.2 0.79") && !$("#estimate").checked,"EVAP6n 分流");
   await submit();
   assert($(".network-map")?.children.length===48 && $("#results").textContent.includes("凝結水"),"蒸發器逐管除濕");
+  verifyShares(true);
   $('[data-page="process"]').click();
   $("#physical-tube").value="24";
   $("#physical-tube").dispatchEvent(new Event("change"));
@@ -289,6 +317,19 @@ try{
   $('[data-page="input"]').click();
   $("#condenser").click();
   assert(!$("#estimate").checked && $("#routes").value.includes("19 39 20 40"),"接管快照");
+  nodes[5].click();
+  setFields({ncuts:1,routes:""});
+  assert(!$(".circuit-link") && !ratios().length,"未接管時不預設流向與分流比");
+  $("#optimize").click();
+  for(let i=0;i<900 && $("#go").disabled;i++) await new Promise(r=>setTimeout(r,100));
+  const optimized=ratios();
+  assert($(".circuit-status").textContent==="優化分流" && optimized.length===3 &&
+    optimized.every(v=>v.endsWith("%")) && doc.querySelectorAll(".circuit-link").length===39,"優化同步更新圖面及支路比例");
+  await submit();
+  verifyShares(false,optimized);
+  nodes[5].click();
+  $("#undo-route").click();
+  assert(!$("#routes").value && !$(".circuit-link") && !ratios().length,"還原後清除優化接管圖與分流比");
 
   log.textContent="PASS "+checks+" 項數值檢查及介面流程";
 }catch(e){log.textContent="FAIL "+e.stack;throw e}

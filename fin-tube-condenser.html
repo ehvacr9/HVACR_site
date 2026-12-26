@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=39">
+  <link rel="stylesheet" href="assets/coil.css?v=40">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -147,6 +147,8 @@
       <span id="run-state" role="status"></span>
     </div>
         <div id="drawing">
+          <section id="circuit-view" aria-label="冷媒接管與分流示意圖" hidden></section>
+          <div id="coil-views">
           <section id="air-catalog" hidden>
             <h3>鰭片形狀與空氣側關聯式</h3>
             <p id="model-selection"></p>
@@ -157,6 +159,7 @@
             <p>由左至右為入口收縮、動量變化、芯體摩擦及出口回復。q 為最窄截面動壓，σ 為自由面積比，v 為每公斤濕空氣比容。計算過程會列出各項 Pa 值。</p>
           </section>
           <div id="projections"></div><div id="drawing-data"></div><small>氣流由前往後。D 為管排名義深度，鰭片抽樣顯示，右視圖與立體圖各自縮放。</small></div>
+        </div>
         <div class="bar report-heading"><h2 id="view-title">計算結果</h2><span id="tag"></span><div id="report-tools" hidden>
           <button id="pin-case" title="保留本次數據供下次比較，重新整理頁面後清除">設為基準</button>
           <button id="csv">匯出 CSV</button>
@@ -196,7 +199,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=71"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=72"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>
