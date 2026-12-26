@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=28";
+import {fluidLabel,groups} from "./coil-model.js?v=29";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -26,9 +26,8 @@ const definitions={
   fp:["鰭片節距 · Fin Pitch","相鄰鰭片厚度中心面間距。淨間距 s = Fₚ − δf。"],
   th:["δf","單片鰭片兩側表面間的法向距離。"],
   kf:["kf","鰭片材料導熱係數，影響鰭片效率。"],
-  styleFin:["片型","平片為連續平面，波浪片改變流向，開窗片以切口形成導流葉片。"],
+  styleFin:["片型","平板型鰭片為連續平面，波浪型鰭片使流道起伏，裂口型鰭片以切口中斷邊界層，百葉窗型鰭片以傾斜葉片導流。"],
   paths:["迴路數","冷媒從入口分流到出口匯合的並聯流路總數。等長配管時，每路串聯管數＝總管數 ÷ 迴路數，每路回彎數＝每路串聯管數 − 1。"],
-  slabs:["Slabs","示意共用進、出口集管的並聯盤管區段。區段數與迴路數不同。"]
 };
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join("");
 const format=n=>+n.toFixed(3);
@@ -56,7 +55,6 @@ function draw(){
     return;
   }
   const H=m*pt,D=n*pl,stagger=$("staggered").checked && n>1;
-  const slabs=+$("slabs").value;
   const scale=Math.min(300/L,152/H,152/D);
   const W=L*scale,h=H*scale,d=D*scale,x=200-W/2,y=120-h/2,z=120-d/2;
   const tubeY=(i,j)=>(j+.5+(stagger?(i%2?.25:-.25):0))*pt;
@@ -76,7 +74,6 @@ function draw(){
         return line(x-5,v,x+W+5,v,copper,Math.max(.6,od*scale))+
           line(x-5,v,x+W+5,v,"#fdba74",Math.max(.3,di*scale));
       }))+
-      repeat(top?0:slabs-1,i=>line(x,a+b*(i+1)/slabs,x+W,a+b*(i+1)/slabs,green,2))+
       rect(x-3,a,3,b,"#a5b9c3")+rect(x+W,a,3,b,"#a5b9c3")+
       dimension("length",x,a-12,W,"L "+L)+
       dimension(top?"pl":"pt",x-15,a+b,b,(top?"D ":"H ")+format(top?D:H),true);
@@ -102,10 +99,7 @@ function draw(){
   const iso=poly([[0,0,0],[0,D,0],[L,D,0],[L,0,0]],"#edf5f8")+
     poly([[0,0,0],[L,0,0],[L,0,H],[0,0,H]],"#cadae2")+
     poly([[L,0,0],[L,D,0],[L,D,H],[L,0,H]],"#9fb6c3")+
-    repeat(slabs-1,i=>{
-      const c=H*(i+1)/slabs;
-      return line(...project(0,0,c),...project(L,0,c),green,2);
-    })+repeat(fins,i=>{
+    repeat(fins,i=>{
       const a=(i+.5)*L/fins;
       return line(...project(a,D,0),...project(a,0,0),"#90a9b4",.7)+line(...project(a,0,0),...project(a,0,H),steel,.8);
     })+repeat(n,i=>repeat(m,j=>{
@@ -117,7 +111,7 @@ function draw(){
   }
   const area=L*H/1e6;
   board.innerHTML=view("上視圖","Top",face(true),"↑ 進風　·　"+n+" 排　 Pl "+pl+" mm")+
-    view("立體圖","Isometric",iso,n*m+" 支　·　"+$("paths").value+" 迴路　·　"+slabs+" 區段")+
+    view("立體圖","Isometric",iso,n*m+" 支　·　"+$("paths").value+" 迴路")+
     view("前視圖","Front",face(false),"迎風 "+format(area)+" m²　·　"+(Number.isFinite(value("flow"))?format(value("flow")/3600/area)+" m/s":"—"))+
     view("右視圖","Right",side,(stagger?"錯列":"順排")+"　"+n+" × "+m+"　 Pt "+pt+" mm");
   const stats=[
@@ -140,7 +134,7 @@ const symbolsById={
   pressure:"Pin",temp:"Tin",xin:"xin",rh:"RH",atm:"Patm",flow:"V̇ₐ"
 };
 const extra={
-  pattern:["管陣安排型式"],slabs:["區段示意"],surfaceType:["管內表面"],styleFin:["鰭片形狀"],
+  pattern:["管陣安排型式"],surfaceType:["管內表面"],styleFin:["鰭片形狀"],
   airBasis:["風量輸入","選擇固定空氣進口風量或固定盤管面速。"],
   faceSpeed:["盤管面速","入口實際體積流率除以盤管迎風面積，採整面平均值。","Vfr","m/s"],
   flowBasis:["流率類型","選擇質量或進口實際體積作為總流率基準。"],
@@ -148,14 +142,15 @@ const extra={
   fluid:["冷媒種類"],
   dpLimit:["冷媒壓降上限","優化時只保留總冷媒壓降不高於此值的方案。留空不限制。","ΔPmax","kPa"],
   estimate:["等長估算","勾選後假設各迴路等長均流，略過逐管分流與進風分布。"],
-  kc:["入口收縮損失","Kays–London 入口附加損失係數。","Kc"],
-  ke:["出口擴張損失","Kays–London 出口附加損失係數。","Ke"],
+  lossBasis:["自訂 f 的試驗基準","以試驗反算摩擦因子時是否已扣除進出口損失，決定能否另外指定局部損失係數。"],
+  kc:["進口收縮損失","僅自訂芯體摩擦時，另計進口收縮損失。","Kc"],
+  ke:["出口擴張損失","僅自訂芯體摩擦時，另計出口擴張損失。","Ke"],
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
   routes:["管號序列","留空時於求解階段優化接管。手動輸入依冷媒流向，每支管恰好出現一次。"],
   airProfile:["進風分布","首行為框高及首管中心邊距，後續各行為位置與速度。","y, V","mm, m/s"],
   airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
-  airDrop:["空氣側壓降","各片型採不同乾面摩擦因子，代入 Kays–London 壓降式。","f"],
+  airDrop:["空氣側壓降","依片型選取乾面摩擦因子。自動模式採合併式，保留密度變化項，不另加進出口局部損失。","f"],
   refHeat:["冷媒側熱傳","選擇兩相區熱傳關聯式。","hᵣ"],
   refDrop:["冷媒側壓降","選擇兩相直管摩擦模型。","ΔPᵣ"],
   ncuts:["每管基礎分段數","單管軸向初始等分數，實算可在邊界細分。","Nseg","段"]
@@ -183,7 +178,7 @@ function fillTable(panel,index,defaults){
   for(const field of panel.querySelectorAll("input,select,textarea")){
     if(field.type==="radio" && !field.defaultChecked) continue;
     const key=field.type==="radio"?field.name:field.id;
-    if(field.closest("label[hidden]")) continue;
+    if(field.closest("label[hidden],#loss-params[hidden]")) continue;
     const data=metadata.get(key),custom=extra[key];
     let name=data?.[1]??custom[0];
     let meaning=custom?.[1]??definitions[key][1];
@@ -362,7 +357,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
       const full=bank(n,m,113,176,164,210);
       const local=bank(Math.min(n,2),2,391,170,214,187,true);
       const p=local.point,first=p(0,0),below=p(0,1);
-      const shown=Math.min(4,safe("paths",4)),slabs=Number($("slabs").value);
+      const shown=Math.min(4,safe("paths",4));
       const lines=repeat(shown,i=>{
         const y=127+(i-(shown-1)/2)*(shown===4?39:49);
         const tag=label(889,y+5,`第 ${i+1} 路`);
@@ -383,8 +378,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
         mark("pl",n>1?spanX(below,p(1,1),282)+label(390,310,S.pl+" = "+value("pl")+" mm"):
           label(390,310,"單排無列距 "+sub("P","l")))+
         note(390,340,inline?"相鄰欄同高":n>1?"相鄰欄偏移 0.5 "+sub("P","t"):"單欄無偏移")+
-        mark("slabs",label(862,26,"Slabs = "+slabs)+
-          repeat(slabs,i=>rect(588+i*258/slabs,48,258/slabs-5,158,"#edf4f5","#91a9b7")))+
+        rect(588,48,253,158,"#edf4f5","#91a9b7")+
         (network?mark("paths",lines+label(735,235, "並聯支路 "+value("paths")+" 路 · 示意前 "+shown+" 路")+label(735,273,"實體管數 "+fmt(total)+" 支")+note(735,313,$("coil").dataset.duty==="evap"?"共用入口後分流，接管順序見報告":"支路匯合後共用尾管，接管順序見報告")):
         mark("paths",(series?lines:label(735,126,"總管數須可被迴路數整除"))+
           note(735,226,"迴路數＝冷媒並聯流路總數")+
@@ -572,7 +566,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
         return mark(id,rect(x,y,430,134,"#f4f9f8","#c7dbd5")+
           label(x+215,y+40,["空氣側熱傳","空氣側壓降","冷媒側熱傳","冷媒側壓降"][i])+
           label(x+215,y+84,$(id).selectedOptions[0].text)+
-          note(x+215,y+114,["j → hₐ","f → ΔPₐ","Nu → hᵣ","摩擦與局部損失 → ΔPᵣ"][i]));
+          note(x+215,y+114,["j → hₐ","f → ΔP · "+$("basis-title").textContent,"Nu → hᵣ","摩擦與局部損失 → ΔPᵣ"][i]));
       }).join("");
     }
     if(index===7){
@@ -595,7 +589,7 @@ export function connectGuide(defaults){
   const detail=detailGuide(defaults);
   let previous,focus,hover;
   const form=$("coil");
-  const fields=["length","rows","across","pt","pl","od","id","fp","th","paths","slabs","styleFin","fluid","flow","air","rh"];
+  const fields=["length","rows","across","pt","pl","od","id","fp","th","paths","styleFin","fluid","flow","air","rh"];
   function highlight(){
     const board=$("projections");
     const field=hover||focus;

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=42">
+  <link rel="stylesheet" href="assets/coil.css?v=43">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -56,15 +56,19 @@
                   <label>指數 m<input name="fM" id="fM" type="number" step="any" required disabled></label>
                 </div>
                 <small id="fHint"></small>
-                <div class="coefficients">
-                  <label>入口 Kc<input id="kc" name="kc" type="number" min="0" step="any" value="0" required></label>
-                  <label>出口 Ke<input id="ke" name="ke" type="number" min="0" step="any" value="0" required></label>
+                <label id="basis-field" hidden>自訂 f 的試驗基準<select id="lossBasis" disabled>
+                  <option value="combined">已含進出口損失</option>
+                  <option value="core">僅芯體摩擦，另計進出口</option>
+                </select></label>
+                <div id="loss-params" class="coefficients" hidden>
+                  <label><span>進口 K<sub>c</sub></span><input id="kc" name="kc" type="number" min="0" step="any" value="0" required disabled></label>
+                  <label><span>出口 K<sub>e</sub></span><input id="ke" name="ke" type="number" min="0" step="any" value="0" required disabled></label>
                 </div>
-                <small>入口收縮與出口擴張的額外損失係數。無試驗資料時取 0，仍計入動量變化及壓力回復。</small>
+                <small id="basis-hint" aria-live="polite"></small>
                 <details id="air-reference">
                   <summary>計算基準與文獻</summary>
-                  <p>熱傳依右表各鰭片的乾面關聯式計算。特徵長度 Dc = Do + 2δf，氣膜係數 h = j G cp / Pr<sup>0.66667</sup>。G 以迎風淨面積計。</p>
-                  <p>壓降按 Kays &amp; London《Compact Heat Exchangers》第三版式 (2-26a) 計入收縮、加速、摩擦與出口回復。錯列時另檢查對角最小截面，f 乘以外表面積對最小流通面積之比。</p>
+                  <p>熱傳依右表各鰭片的乾面關聯式計算。特徵長度 D<sub>c</sub> = D<sub>o</sub> + 2δ<sub>f</sub>，氣膜係數 h = j G<sub>j</sub> c<sub>p</sub> / Pr<sup>0.66667</sup>。G<sub>j</sub> 以迎風淨面積計。</p>
+                  <p>壓降取最小流通面積，錯列時另檢查對角間隙。只有試驗反算 f 時已扣除進出口局部損失，才需另填兩項係數。合併式仍計入密度變化。</p>
                   <p>AHRI 410-2023 §5.4、§6.2.4.6 依試驗取得乾濕表面資料。本工具為工程估算，未進行額定認證。</p>
                   <a href="https://github.com/ehvacr9/HVACR_site/blob/main/docs/coil-air-and-routing.md">完整方程式與來源</a>
                 </details>
@@ -153,9 +157,11 @@
             <table><thead><tr><th>鰭片</th><th>熱傳因子 j</th><th>乾面摩擦因子 f</th></tr></thead><tbody id="fin-rows"></tbody></table>
             <ul id="active-papers" aria-label="本次自動選用的空氣側文獻"></ul>
             <p>自動模式依片型分別選用 j 與 f。點選作者可開啟文獻。熱傳取迎風淨截面，壓降取錯列管束最窄截面。兩者均以領口外徑 Dc 求 Re。自訂冪律只取代所選因子。</p>
-            <h3>Kays–London 空氣側壓降 · 式 (2-26a)</h3>
+            <h3>Kays–London 空氣側壓降 · <span id="basis-title"></span></h3>
             <div id="air-equation"></div>
-            <p>依 <a href="https://lccn.loc.gov/83024905" target="_blank" rel="noopener">Kays &amp; London（1984）《Compact Heat Exchangers》第三版</a>，由左至右為入口收縮、動量變化、芯體摩擦及出口回復。q 為最窄截面動壓，σ 為自由面積比，v 為每公斤濕空氣比容。計算過程會列出各項 Pa 值。</p>
+            <p id="loss-definition"></p>
+            <p>G<sub>c</sub> 為最小流通面積 A<sub>c</sub> 上的質量通量，A<sub>o</sub> 為空氣側總換熱面積，截縮比 σ = A<sub>c</sub>/A<sub>fr</sub>。ρ<sub>1</sub>、ρ<sub>2</sub> 為進、出口濕空氣密度，ρ<sub>m</sub> 為兩者的算術平均。</p>
+            <p><a href="https://lccn.loc.gov/83024905" target="_blank" rel="noopener">Kays &amp; London（1984），式 (2-26a)</a> · <a href="https://me.nycu.edu.tw/uploads/research_file/file/5a8fc8f31d41c82e660002c4/Thermal_Design_of_Heat_Exchangers.pdf#page=109" target="_blank" rel="noopener">熱交換器熱設計講義，頁 109–111</a> · <a href="https://www.academia.edu/30631328/_Int_J_of_Heat_Exchangers_Progress_of_Fin_and_Tube_Heat_Exchangers" target="_blank" rel="noopener">Wang 綜述，表 6</a></p>
           </section>
           <div id="projections"></div><div id="drawing-data"></div><small>氣流由前往後。D 為管排名義深度，鰭片抽樣顯示，右視圖與立體圖各自縮放。</small></div>
         </div>
@@ -173,7 +179,7 @@
         <section id="results" tabindex="-1" aria-label="計算結果"></section>
         <details class="notes"><summary>模型假設、適用範圍與公式來源</summary>
           <p>本工具供初步選型與比較。代表迴路採等長均分與相同進風，實體接管支援一次分流或匯流。相界及乾濕轉換採局部細分，建議加倍基礎段數檢查結果。風量以入口狀態計，推導中帶號熱量以空氣吸熱為正。</p>
-          <p>空氣熱傳依鰭片形狀採 Wang 等人（1999–2001）的乾面關聯式。氣側壓降依片型選乾面摩擦式，配合 Kays–London 比容修正。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
+          <p>空氣熱傳依鰭片形狀採 Wang 等人（1999–2001）的乾面關聯式。氣側壓降依片型選乾面摩擦式，配合 Kays–London 密度修正。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
           <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。預設冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦預設採 Müller–Steinhagen–Heck，蒸發另計加速壓降。兩相回彎採 Domanski &amp; Hermes (2008)，代表迴路假設中心距等於段距，實體模式依管心座標計算。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合冷媒採 CoolProp 擬純流體模型，尚未以實測混合冷媒逐一驗證。</p>
           <p>沿程按管段或壓力變化更新物性，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱及水膜對阻力的影響。UA 為顯熱基準。管壁熱阻含鰭管接觸項，未計結霜、污垢及風機熱。</p>
           <p>物性來自 <a href="https://coolprop.org/">CoolProp</a>。尚未以實測盤管校正，定案前請與廠商選型資料核對。</p>
@@ -198,7 +204,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=74"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=75"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

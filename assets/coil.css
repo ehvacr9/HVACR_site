@@ -566,6 +566,17 @@ body:has(#cp-loading[open]) {overflow:hidden}
 #air-catalog .active th {box-shadow:inset 3px 0 #187461}
 #air-equation {display:flex;align-items:center;flex-wrap:wrap;gap:6px 4px;font-size:16px;color:#1b433c;background:#f3f7f6;padding:10px;margin-top:8px}
 #air-equation math {margin:0}
+#basis-field {margin-top:8px}
+#basis-hint {color:#185a4a}
+#air-equation .pressure-terms {
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px 4px;
+  padding:3px 8px;border-inline:1px solid;
+  background:linear-gradient(currentColor,currentColor) top left,
+             linear-gradient(currentColor,currentColor) top right,
+             linear-gradient(currentColor,currentColor) bottom left,
+             linear-gradient(currentColor,currentColor) bottom right;
+  background-repeat:no-repeat;background-size:5px 1px;
+}
 @media(max-width:460px){
  #air-equation {font-size:14px}
  #air-catalog :is(td,th) {padding:5px 3px}

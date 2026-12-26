@@ -34,6 +34,13 @@ for(const config of [
     near(r.dp,r.drops.straight+r.drops.bend+r.drops.acceleration,.001);
   }
   const rows=caseRows(r,s);
+  const exported=new Map(rows.map(([name,,v])=>[name,v]));
+  assert.equal(exported.get("空氣側壓降模型"),r.models[1]);
+  assert.equal(exported.get("進出口損失基準"),r.pressureAir.sources.basis.note);
+  assert.equal(exported.get("空氣側壓降"),r.pressureAir.dpAir);
+  near(["進口收縮 ΔPi","摩擦項 ΔPf","加速壓降 ΔPa","出口回復 ΔPe"]
+    .reduce((sum,key)=>sum+exported.get(key),0),r.pressureAir.dpAir);
+  if(s.mode==="evap") assert.ok(r.pressureAir.accelLoss<0);
   assert.equal(new Set(rows.map(row=>row[0])).size,rows.length);
   const same=compareRows(rows,rows);
   assert.ok(same.every(([, ,v,,d])=>typeof v!=="number"||d===0));

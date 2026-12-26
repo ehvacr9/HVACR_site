@@ -8,8 +8,8 @@ const cp=await init(),base={...defaults,mode:"dew",fluid:"R134a"};
 const close=(x,y,eps=1e-9)=>assert.ok(Math.abs(x-y)<eps,`${x} versus ${y}`);
 const seen=new Set();
 for(const [styleFin,branch,dp] of [
-  ["plain","平片",50.74417044],["wave","波浪片",82.11620399],
-  ["slit","切縫片",111.38142545],["louver","開窗片",95.65427121]
+  ["plain","平板型鰭片",50.73647067],["wave","波浪型鰭片",82.10288654],
+  ["slit","裂口型鰭片",111.36382710],["louver","百葉窗型鰭片",95.63828996]
 ]){
   const s={...base,styleFin};
   const r=solve(cp,s),g=r.g,p=r.pressureAir;
@@ -20,15 +20,31 @@ for(const [styleFin,branch,dp] of [
   assert.ok(!r.models.join().includes("EVAP-COND"));
   seen.add(p.f);
   close(g.dpAir,dp,1e-6);
-  close(g.dpAir,p.qAir*((1+p.sigmaAir**2)*(p.vo/p.vi-1)+g.f*g.outer/p.minArea*p.vm/p.vi));
+  const {fluxF:Gc,minArea:Ac,rho1,rho2,rhoM}=p;
+  close(rhoM,(rho1+rho2)/2);
+  close(p.sigmaAir,Ac/g.face);
+  // Independently evaluate the reduced form, including acceleration.
+  close(g.dpAir,Gc**2/(2*rho1)*(g.f*g.outer/Ac*rho1/rhoM+(1+p.sigmaAir**2)*(rho1/rho2-1)));
   close(g.dpAir,p.entryLoss+p.coreLoss+p.accelLoss+p.exitLoss);
   close(p.f,p.factor.terms.reduce((v,[,b,e])=>v*b**e,p.factor.constant));
   // Constant density, no minor losses: only core resistance remains.
   const iso=airPressure(cp,s,g,s.air,r.w);
   close(iso.dpAir,g.f*g.outer/g.open*g.flux**2/(2*g.air.rho));
-  const extra=airPressure(cp,{...s,kc:.3,ke:.5},g,r.airOut,r.wo);
-  close(extra.dpAir-p.dpAir,p.qAir*(.3+.5*p.vo/p.vi));
-  assert.throws(()=>airPressure(cp,{...s,kc:-1},g,r.airOut,r.wo),RangeError);
+  const calc=opts=>airPressure(cp,{...s,kc:.3,ke:.5,...opts},g,r.airOut,r.wo);
+  const power={airDrop:"power",fC:p.f,fM:0};
+  for(const opts of [{lossBasis:"core"},power,{...power,lossBasis:"combined"}]){
+    const merged=calc(opts);
+    close(merged.dpAir,p.dpAir);
+    assert.equal(merged.kc,0);
+    assert.equal(merged.ke,0);
+  }
+  const core={...power,lossBasis:"core"};
+  const extra=calc(core);
+  close(extra.dpAir-p.dpAir,Gc**2/2*(.3/rho1+.5/rho2));
+  close(extra.entryLoss-p.entryLoss,Gc**2/2*.3/rho1);
+  close(extra.exitLoss-p.exitLoss,Gc**2/2*.5/rho2);
+  assert.throws(()=>calc({...core,kc:-1}),RangeError);
+  assert.throws(()=>calc({...core,ke:NaN}),RangeError);
 }
 assert.equal(seen.size,4);
 const job={...base,pt:40,pl:10,airDrop:"power",fC:.04,fM:0};

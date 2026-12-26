@@ -4,7 +4,7 @@
 
 ## 一、熱傳與壓降各用哪個截面
 
-$N$ 為沿氣流方向的管排數，$N_t$ 為每排管數，$L$ 為單管有效長。$a=P_t$ 為段距，$b=P_l$ 為列距，$p=F_p$ 為鰭片節距，$t=\delta_f$ 為片厚，$d=D_o$ 為管外徑，$D_c=d+2t$ 為領口外徑。$A_{fr}=L N_t a$。四種片型均使用投影幾何計算名義外表面積，未實測波紋、切縫或開窗加工後的展開面積。
+$N$ 為沿氣流方向的管排數，$N_t$ 為每排管數，$L$ 為單管有效長。$a=P_t$ 為段距，$b=P_l$ 為列距，$p=F_p$ 為鰭片節距，$t=\delta_f$ 為片厚，$d=D_o$ 為管外徑，$D_c=d+2t$ 為領口外徑。$A_{fr}=L N_t a$。四種片型均使用投影幾何計算名義外表面積，未實測波紋、裂口或百葉窗加工後的展開面積。
 
 $$
 A_o=2(L/p)NN_t(ab-\pi d^2/4)+\pi dLNN_t(1-t/p)
@@ -18,10 +18,10 @@ P_d=\sqrt{b^2+(a/2)^2}
 $$
 
 $$
-A_{\min}=A_{fr}(1-t/p)\frac{\min(a-D_c,\,2(P_d-D_c))}{a}
+A_c=A_{fr}(1-t/p)\frac{\min(a-D_c,\,2(P_d-D_c))}{a}
 $$
 
-單排只採 $a-D_c$。濕空氣入口質量流率 $\dot m=\rho_i\dot V_i$，風量由 m³/h 除以 3600 轉 m³/s。$G_j=\dot m/A_j$，$G_f=\dot m/A_{\min}$。兩式各取 $Re=G D_c/\mu$。能量與含濕量平衡另用乾空氣質量流率。本站限制 $300\le Re\le8000$，這是輸入保護，並不代表每個片型在全範圍都已驗證。
+單排只採 $a-D_c$。濕空氣入口質量流率 $\dot m=\rho_1\dot V_1$，風量由 m³/h 除以 3600 轉 m³/s。$G_j=\dot m/A_j$，$G_c=\dot m/A_c$。兩式各取 $Re=G D_c/\mu$。能量與含濕量平衡另用乾空氣質量流率。本站限制 $300\le Re\le8000$，這是輸入保護，並不代表每個片型在全範圍都已驗證。
 
 ## 二、熱傳因子 j
 
@@ -29,37 +29,37 @@ $$
 
 | 鰭片 | 熱傳 j 原文 | 乾面摩擦 f 原文 | 本站幾何及分段 |
 |---|---|---|---|
-| 平片 | [Wang、Chi、Chang，2000，IJHMT 43，2693–2700，Part II](https://doi.org/10.1016/S0017-9310(99)00333-6) | 同左 | 熱傳分單排與多排，水力直徑採本站端部高度修正 |
-| 波浪片 | [Wang、Jang、Chiou，1999，IJHMT 42，1919–1924](https://doi.org/10.1016/S0017-9310(98)00288-9) | [Wang、Fu、Chang，1997，ETFS 14，174–186](https://doi.org/10.1016/S0894-1777(96)00056-8) | 波高 1.08 mm，半波投影長 4.58 mm |
-| 切縫片 | [Wang、Lee、Sheu，2001，IJHMT 44，3565–3573](https://doi.org/10.1016/S0017-9310(01)00011-4) | [Kim & Jacobi，2000，ACRC CR-26，表 4.2](https://fileserver-az.core.ac.uk/download/pdf/4822512.pdf) | 縫寬 2.2 mm，縫高 0.99 mm。$N>2$ 且 $Re_j\le700$ 使用低速式 |
-| 開窗片 | [Wang、Lee、Chang、Lin，1999，IJHMT 42，1945–1956](https://doi.org/10.1016/S0017-9310(98)00302-0) | 同左 | 窗高 1.4 mm，節距 2.4 mm。$Re_j<1000$ 與 $Re_j\ge1000$ 分式，摩擦分單排及多排 |
+| 平板型鰭片 | [Wang、Chi、Chang，2000，IJHMT 43，2693–2700，Part II](https://doi.org/10.1016/S0017-9310(99)00333-6) | 同左 | 熱傳分單排與多排，水力直徑採本站端部高度修正 |
+| 波浪型鰭片 | [Wang、Jang、Chiou，1999，IJHMT 42，1919–1924](https://doi.org/10.1016/S0017-9310(98)00288-9) | [Wang、Fu、Chang，1997，ETFS 14，174–186](https://doi.org/10.1016/S0894-1777(96)00056-8) | 波高 1.08 mm，半波投影長 4.58 mm |
+| 裂口型鰭片 | [Wang、Lee、Sheu，2001，IJHMT 44，3565–3573](https://doi.org/10.1016/S0017-9310(01)00011-4) | [Kim & Jacobi，2000，ACRC CR-26，表 4.2](https://fileserver-az.core.ac.uk/download/pdf/4822512.pdf) | 縫寬 2.2 mm，縫高 0.99 mm。$N>2$ 且 $Re_j\le700$ 使用低速式 |
+| 百葉窗型鰭片 | [Wang、Lee、Chang、Lin，1999，IJHMT 42，1945–1956](https://doi.org/10.1016/S0017-9310(98)00302-0) | 同左 | 窗高 1.4 mm，節距 2.4 mm。$Re_j<1000$ 與 $Re_j\ge1000$ 分式，摩擦分單排及多排 |
 
 [實作與全部指數](../assets/coil-correlations.js) 在 colburn()。各分支採 $j=C\prod_i B_i^{E_i}$，計算過程逐項列出該次求解使用的底數與指數。$Pr=c_p\mu/k$，$h_a=jG_j c_p/Pr^{0.66667}$，單位 W/(m²·K)。代表迴路使用入口物性。實體接管以管前、管後迭代風溫的平均值及管前含濕量取膜物性，報告中的入口 $j$ 代表整體進風基準。濕面另由表面飽和焓差求熱量並修正鰭效率。
 
 ## 三、乾面摩擦因子 f
 
-以下各式 $R=Re_f$，$r=\ln R$，$u=p/D_c$，$v=b/a$，$B=A_o/(\pi dLNN_t)$，$D_{h,f}=4A_{\min}Nb/A_o$。計算按 [coil-air.js](../assets/coil-air.js) 執行。這些是本站實作的幾何基準，轉用其他實驗資料時應核對面積、節距及淨間隙的定義。
+以下各式 $R=Re_f$，$r=\ln R$，$u=p/D_c$，$v=b/a$，$B=A_o/(\pi dLNN_t)$，$D_{h,f}=4A_cNb/A_o$。計算按 [coil-air.js](../assets/coil-air.js) 執行。這些是本站實作的幾何基準，轉用其他實驗資料時應核對面積、節距及淨間隙的定義。
 
-**平片**用 Wang 等（2000）的關聯式。
+**平板型鰭片**用 Wang 等（2000）的關聯式。
 
 $$
 f=0.0267R^{-0.764+0.739/v+0.177u-0.00758/N}
 (1/v)^{-15.689+64.021/r}u^{1.696-15.695/r}
 $$
 
-**波浪片**用 Wang 等（1997）的典型波浪片關聯式，採全長裸管面積為面積比基準。可對照[關聯式整理表](https://www.sistema.abcm.org.br/articleFiles/download/11360#page=6)。
+**波浪型鰭片**用 Wang 等（1997）的典型波浪型鰭片關聯式，採全長裸管面積為面積比基準。可對照[關聯式整理表](https://www.sistema.abcm.org.br/articleFiles/download/11360#page=6)。
 
 $$
 f=16.67r^{-2.64}B^{-0.096}N^{0.098}
 $$
 
-**切縫片**用 Kim 與 Jacobi（2000）報告表 4.2 的未塗層乾面式為依據。本站摩擦項以鰭片節距 $p$ 代入，切縫片熱傳項則使用淨間隙 $p-t$。有凝結水或塗層時須另核對。
+**裂口型鰭片**用 Kim 與 Jacobi（2000）報告表 4.2 的未塗層乾面式為依據。本站摩擦項以鰭片節距 $p$ 代入，裂口型鰭片熱傳項則使用淨間隙 $p-t$。有凝結水或塗層時須另核對。
 
 $$
 f=1.024R^{-0.5123}u^{-0.7315}(Nb/D_c)^{0.1666}
 $$
 
-**開窗片**用 Wang 等（1999）的單排與多排式。令 $h=1.4/2.4$，$w=p/b$，$z=p/a$，$y=D_{h,f}/D_c$。
+**百葉窗型鰭片**用 Wang 等（1999）的單排與多排式。令 $h=1.4/2.4$，$w=p/b$，$z=p/a$，$y=D_{h,f}/D_c$。
 
 單排使用
 
@@ -96,15 +96,44 @@ $$
 
 ## 四、Kays–London 壓降與 AHRI 試驗資料
 
-依 Kays & London, [*Compact Heat Exchangers*](https://lccn.loc.gov/83024905)（1984，第三版）式 (2-26a)，令 $\sigma=A_{\min}/A_{fr}$，$q=G_f^2 v_i/2$。此處 $v_i,v_o$ 為進、出風濕空氣比容（m³/kg 濕空氣），與上節的管距比 $v$ 不同。取 $v_m=(v_i+v_o)/2$，兩端皆以輸入的大氣絕壓向 CoolProp 查詢。在非均勻進風的管網，壓降使用全迎風面平均風量和混合出口，並未求解各風道的靜壓場。
+### 先核對 f 的試驗基準
+
+判別依據是由實測總壓降反算 $f$ 時扣除了哪些項目。已包含進出口局部損失的 $f$ 若再另加 $K_c,K_e$，總壓降會多算 $\frac{G_c^2}{2}(K_c/\rho_1+K_e/\rho_2)$。只有試驗資料已扣除這兩項時才能分列。片型相同但管形、研究版本或資料處理方式不同，不能互相套用。
+
+| 本站摩擦因子 | 查核依據 | 進出口損失處理 |
+|---|---|---|
+| 平板型鰭片 | [Wang 綜述](https://www.academia.edu/30631328/_Int_J_of_Heat_Exchangers_Progress_of_Fin_and_Tube_Heat_Exchangers)式 (24) 的前係數 0.0267，表 6 註 1 | 圓管式已含，採合併式 |
+| 波浪型鰭片 | [Wang、Fu、Chang (1997)](https://doi.org/10.1016/S0894-1777(96)00056-8) 的 16.67 式可對照[空冷式熱交換器資料表](https://www.academia.edu/23664195/Chapter_6_Heat_Transfer_to_Air_Cooled_Heat_Exchangers)的 Wavy Dry (1997b)。綜述表 6 涵蓋後續式 (43)、(49)，不能直接證明早期式的扣除方式 | 依綜述第 2 節第 (3) 點的圓管建議暫用合併式。未能直接核實 1997 年原始試驗反算式 |
+| 裂口型鰭片 | [Kim & Jacobi CR-26](https://fileserver-az.core.ac.uk/download/pdf/4822512.pdf) 附錄 A 第 109 頁計算程式及表 A.5。從實測壓降扣除密度變化項，未再扣除 $K_c,K_e$ | 已含，採合併式 |
+| 百葉窗型鰭片 | Wang 綜述式 (78)、(83) 的前係數 0.00317、0.06393，表 6 註 1、2 | 圓管式已含，採合併式。扁管百葉窗及凸百葉窗另有定義 |
+| 自訂冪律 | 依自己的資料歸算方式選擇。輸入的是與 $A_o/A_c$ 配套的表面摩擦因子 | 預設合併。只有「僅芯體摩擦」開放輸入 $K_c,K_e$ |
+
+自動模式及自訂合併式均在求解器內將兩個附加係數設為零，先前輸入值不會帶入。這一項判斷只影響壓降，與 $j$ 的選擇無關。
+
+### Kays–London 計算式
+
+依 [Kays & London, *Compact Heat Exchangers*](https://lccn.loc.gov/83024905)（1984，第三版）式 (2-26a) 與[王啟川〈熱交換器熱設計〉講義第 109–111 頁](https://me.nycu.edu.tw/uploads/research_file/file/5a8fc8f31d41c82e660002c4/Thermal_Design_of_Heat_Exchangers.pdf#page=109)，以 $A_o$ 表示講義中的空氣側換熱面積 $A$。截縮比 $\sigma=A_c/A_{fr}$。兩端皆以輸入的空氣進口絕壓向 CoolProp 查詢進風與混合出風的濕空氣密度 $\rho_1,\rho_2$（kg/m³），取 $\rho_m=(\rho_1+\rho_2)/2$。此為本站統一採用的平均密度近似，先前版本使用平均比容，變密度工況的結果會有小幅差異。非均勻進風仍以全迎風面總流量估算，未求解各風道的靜壓場。
 
 $$
-\Delta P_a=q\left[(1-\sigma^2+K_c)+2\left(\frac{v_o}{v_i}-1\right)
-+f\frac{A_o}{A_{\min}}\frac{v_m}{v_i}
--(1-\sigma^2-K_e)\frac{v_o}{v_i}\right]
+\Delta P=\Delta P_i+\Delta P_f+\Delta P_a+\Delta P_e
+=\frac{G_c^2}{2}\left[
+\frac{1-\sigma^2+K_c}{\rho_1}
++\frac{f}{\rho_m}\frac{A_o}{A_c}
++2\left(\frac{1}{\rho_2}-\frac{1}{\rho_1}\right)
+-\frac{1-\sigma^2-K_e}{\rho_2}
+\right]
 $$
 
-依序為入口收縮、密度變化引起的動量項、芯體摩擦及出口回復。後兩項中的面積比與比容比無量綱，總壓降以 Pa 顯示。$K_c,K_e$ 是額外入口及出口損失，無相關試驗資料時均取 0。此時可化為 [Incropera 等式 11.37](https://ndl.ethernet.edu.et/bitstream/123456789/88043/20/Frank%20P%20Incropera%20Fundamentals%20of%20heat%20and%20mass%20transfer%20%202007.pdf#page=765) 的形式。若比容亦不變，僅餘 $q f A_o/A_{\min}$。已含進出口損失的實驗因子不得再重複加算。
+依序為進口收縮、摩擦、加速及出口回復，單位皆為 Pa。$\Delta P_a$ 只表示加速項。出口回復可為負值。合併式的 $\Delta P_f$ 已承擔進出口局部損失，令 $K_c=K_e=0$ 後，面積變化與密度變化引起的壓力變化仍保留。
+
+$$
+\Delta P=\frac{G_c^2}{2\rho_1}\left[
+\frac{A_o}{A_c}\frac{\rho_1}{\rho_m}f+
+(1+\sigma^2)\left(\frac{\rho_1}{\rho_2}-1\right)
+\right]
+$$
+
+等密度時，合併式只剩 $G_c^2 f A_o/(2\rho_1 A_c)$。計算過程與 CSV 皆保留四項帶符號的量，方便與化簡後的總壓降交叉核對。
 
 AHRI Standard 410-2023（使用所提供的中文對照稿）§5.4.2、§5.4.4.5 要求取得對應表面的試驗資料。§6.2.4.6 式 (80)–(84) 說明全濕保守法、乾濕面積加權及現場密度修正。沒有同幾何乾、濕面每排實測壓降時，本站仍以乾面 $f$ 估算，有凝結時顯示警示。§6.2.3.3.1.2 的單相液體管內因子不適用於空氣側。輸出僅供設計比較，未經 AHRI 額定認證。
 

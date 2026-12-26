@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=9";
+import {math} from "./coil-math.js?v=10";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -114,22 +114,22 @@ function airBlock(r,s){
     row("surfaceEfficiency","總表面效率","effective / outer",g.surfaceEfficiency)+
     row("gap","最窄流道寬度",g.n>1?"min(a − dc,2 × (diagonal − dc))":"a − dc",loss.gap,"m")+
     row("minArea","最小流通面積","face × (1 − t/p) × gap/a",loss.minArea,"m²")+
-    row("sigmaAir","自由面積比","minArea / face",loss.sigmaAir)+
-    row("fluxF","最窄截面質量通量","rho × flow / (3600 × minArea)",loss.fluxF,"kg/(m²·s)")+
+    row("sigmaAir","截縮比","minArea / face",loss.sigmaAir)+
+    row("fluxF","最窄截面質量通量","rho1 × flow / (3600 × minArea)",loss.fluxF,"kg/(m²·s)")+
     row("reF","壓降雷諾數","fluxF × dc / mu",loss.reF)+
     row("dhF","壓降水力直徑","4 × minArea × n × b / outer",loss.dhF,"m")+
     row("tubeArea","全長裸管基準面積","π × d × total",loss.tubeArea,"m²")+
     row("areaRatio","外表面積比","outer / tubeArea",loss.areaRatio)+
     `<p>${escape(loss.sources.loss)} · 表面摩擦因子，以下 Re 以最窄截面計。壓降採整體進風與混合出風，未計水膜阻力。</p>`+
     factorLine("f","摩擦因子",loss.factor,loss.f)+
-    table(["入口比容 m³/kg","出口比容 m³/kg","入口 Kc","出口 Ke"],[[loss.vi,loss.vo,loss.kc,loss.ke]])+
-    row("vm","平均濕空氣比容","(vi + vo)/2",loss.vm,"m³/kg")+
-    row("qAir","最窄截面動壓","fluxF² × vi / 2",loss.qAir,"Pa")+
-    row("entryLoss","入口收縮","qAir × (1 − sigmaAir² + kc)",loss.entryLoss,"Pa")+
-    row("accelLoss","動量變化","2 × qAir × (vo/vi − 1)",loss.accelLoss,"Pa")+
-    row("coreLoss","芯體摩擦","qAir × f × outer/minArea × vm/vi",loss.coreLoss,"Pa")+
-    row("exitLoss","出口回復","−qAir × (1 − sigmaAir² − ke) × vo/vi",loss.exitLoss,"Pa")+
-    row("dpAir","空氣側總壓降","entryLoss + accelLoss + coreLoss + exitLoss",loss.dpAir,"Pa"));
+    `<p>${escape(loss.sources.basis.label)} · ${escape(loss.sources.basis.note)}</p>`+
+    table(["進口密度 ρ₁ kg/m³","出口密度 ρ₂ kg/m³","進口 Kc","出口 Ke"],[[loss.rho1,loss.rho2,loss.kc,loss.ke]])+
+    row("rhoM","平均濕空氣密度","(rho1 + rho2)/2",loss.rhoM,"kg/m³")+
+    row("entryLoss","進口收縮","fluxF²/2 × (1 − sigmaAir² + kc)/rho1",loss.entryLoss,"Pa")+
+    row("coreLoss",loss.sources.basis.separate?"芯體摩擦":"芯體摩擦與進出口損失","fluxF²/2 × f/rhoM × outer/minArea",loss.coreLoss,"Pa")+
+    row("accelLoss","加速壓降","fluxF² × (1/rho2 − 1/rho1)",loss.accelLoss,"Pa")+
+    row("exitLoss","出口回復","−fluxF²/2 × (1 − sigmaAir² − ke)/rho2",loss.exitLoss,"Pa")+
+    row("dpAir","空氣側總壓降","entryLoss + coreLoss + accelLoss + exitLoss",loss.dpAir,"Pa"));
 }
 
 function segment(r,s,m){

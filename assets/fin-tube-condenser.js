@@ -1,15 +1,15 @@
-import {studies} from "./coil-sources.js?v=1";
+import {studies} from "./coil-sources.js?v=2";
 import {connectCircuits} from "./coil-circuits.js?v=3";
-import {math} from "./coil-math.js?v=9";
-import {airSources,fins} from "./coil-air.js?v=2";
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=2";
+import {math} from "./coil-math.js?v=10";
+import {airSources,fins} from "./coil-air.js?v=3";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=3";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=19";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=28";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=20";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=29";
 import {parseRoutes,routeDraft,networkViews,tubeMap} from "./coil-network.js?v=17";
 
-import {connectGuide} from "./coil-guide.js?v=37";
+import {connectGuide} from "./coil-guide.js?v=38";
 
 import {reportHTML} from "./coil-report.js?v=14";
 const $=id=>document.getElementById(id);
@@ -48,7 +48,7 @@ const terms={
   od:"Tube Outer Diameter (Do)",id:"Tube Inner Diameter (Di)",
   length:"Effective Tube Length (L)",kt:"Tube Thermal Conductivity",
   fp:"Fin Pitch",th:"Fin Thickness",kf:"Fin Thermal Conductivity",
-  pattern:"Tube Layout",styleFin:"Fin Type",slabs:"Parallel Slabs"
+  pattern:"Tube Layout",styleFin:"Fin Type"
 };
 const subtitle=term=>term?`<small class="term" lang="en">${term}</small>`:"";
 function parameterCard(index){
@@ -66,16 +66,16 @@ function parameterCard(index){
     <label><input type="radio" name="pattern" id="staggered" value="staggered" checked><span>錯列${subtitle("Staggered")}</span></label>
     <label><input type="radio" name="pattern" id="inline" value="inline"><span>順排${subtitle("Inline")}</span></label>
   </div>`:""}
-  ${index===4?`<label><span>鰭片形狀${subtitle(terms.styleFin)}</span><select id="styleFin"><option value="plain">平片</option><option value="wave">波浪片</option><option value="slit">切縫片</option><option value="louver">開窗片</option></select></label>
-  `:""}${index===2?`<label><span>區段示意${subtitle(terms.slabs)}</span><select id="slabs">${[1,2,3,4].map(n=>`<option value="${n}">${n} Slab${n===1?"":"s"}</option>`).join("")}</select></label>`:""}
-  </div>${index===0?'<small id="air-info" aria-live="polite"></small>':""}${index===2 || index===4?"<small>排列與區段僅供圖解比較。計算採錯列、單區段。</small>":""}${index===1?'<small id="flow-info" aria-live="polite"></small><small id="fluid-info"></small>':""}</div></div>`;
+  ${index===4?`<label><span>鰭片形狀${subtitle(terms.styleFin)}</span><select id="styleFin">${Object.entries(fins).map(([id,fin])=>`<option value="${id}">${fin.name}</option>`).join("")}</select></label>
+  `:""}
+  </div>${index===0?'<small id="air-info" aria-live="polite"></small>':""}${index===2?"<small>順排僅供圖解比較。計算採錯列。</small>":""}${index===1?'<small id="flow-info" aria-live="polite"></small><small id="fluid-info"></small>':""}</div></div>`;
 }
 $("parameters").innerHTML=[2,3,4,0,1].map(parameterCard).join("");
 // Keep step="any" for manually entered precision and imported sample values.
 const increments={
   pt:.1,pl:.1,od:.01,id:.01,fp:.1,th:.01,air:.1,atm:.01,
   sat:.1,sh:.1,temp:.1,mass:.001,faceSpeed:.01,refVolume:.01,xin:.01,target:.1,
-  jC:.0001,fC:.0001,jM:.01,fM:.01
+  kc:.01,ke:.01,jC:.0001,fC:.0001,jM:.01,fM:.01
 };
 for(const field of form.querySelectorAll('input[type="number"]')){
   const label=field.closest("label"),row=document.createElement("span");
@@ -116,7 +116,7 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=29",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=30",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"),$("routes"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -163,15 +163,29 @@ function reference(key){
 }
 $("fin-rows").innerHTML=Object.entries(fins).map(([id,f])=>
   `<tr data-fin="${id}"><th>${f.name}</th><td><b>${reference(f.j)}</b>${f.geometry}</td><td><b>${reference(f.f)}</b>${f.terms}</td></tr>`).join("");
-$("air-equation").innerHTML=[
-  "dpAir = qAir × (1 − sigmaAir² + kc)",
-  "+ 2 × qAir × (vo/vi − 1)",
-  "+ qAir × f × outer/minArea × vm/vi",
-  "− qAir × (1 − sigmaAir² − ke) × vo/vi"
-].map(part=>math(part)).join("");
+function renderPressureBasis(basis){
+  const separate=!!basis.separate;
+  $("loss-params").hidden=!separate;
+  for(const control of $("loss-params").querySelectorAll("input,button")) control.disabled=!separate;
+  $("basis-title").textContent=basis.label;
+  $("basis-hint").textContent=separate?"僅填試驗反算 f 時已扣除的局部損失係數。":
+    basis.label+" · Kc = Ke = 0。"+(basis.provisional?"原式定義待核實，詳見右側說明。":"避免重複計入進出口損失。");
+  $("loss-definition").textContent=basis.note;
+  const factor=separate?"fluxF² / 2":"fluxF² / (2 × rho1)";
+  const terms=separate?[
+    "(1 − sigmaAir² + kc)/rho1", "+ f/rhoM × outer/minArea",
+    "+ 2 × (1/rho2 − 1/rho1)", "− (1 − sigmaAir² − ke)/rho2"
+  ]:["outer/minArea × rho1/rhoM × f", "+ (1 + sigmaAir²) × (rho1/rho2 − 1)"];
+  $("air-equation").innerHTML=math("dpAir = "+factor)+'<div class="pressure-terms">'+
+    terms.map(term=>math(term)).join("")+"</div>";
+}
 function updateModels(){
   const styleFin=$("styleFin").value,airHeat=$("airHeat").value,airDrop=$("airDrop").value;
-  const {fin,heat,loss}=airSources({styleFin,airHeat,airDrop});
+  const selector=$("lossBasis");
+  $("basis-field").hidden=selector.disabled=airDrop!=="power";
+  if(selector.disabled) selector.value="combined";
+  const {fin,heat,loss,basis}=airSources({styleFin,airHeat,airDrop,lossBasis:selector.value});
+  renderPressureBasis(basis);
   for(const tr of $("fin-rows").rows){
     tr.classList.toggle("active",tr.dataset.fin===styleFin&&(airHeat==="auto"||airDrop==="auto"));
     tr.cells[1].classList.toggle("custom",airHeat!=="auto");
@@ -316,7 +330,7 @@ function syncAirFlow(){
 function values(){
   syncAirFlow();
   const s={styleFin:$("styleFin").value,rifled:$("surfaceType").value==="rifled",mode:evap?"evap":!$("estimate").checked?"dew":"pt",fluid:$("fluid").value};
-  for(const id of ["airHeat","airDrop","refHeat","refDrop"]) s[id]=$(id).value;
+  for(const id of ["airHeat","airDrop","refHeat","refDrop","lossBasis"]) s[id]=$(id).value;
   for(const input of form.querySelectorAll("input[type=number]:enabled")) s[input.name]=input.valueAsNumber;
   s.mass=$("mass").valueAsNumber;
   s.flow=$("flow").valueAsNumber;
@@ -340,8 +354,7 @@ function review(s,network,gridError){
   }
   const val=id=>$(id).valueAsNumber;
   const count=s.rows*s.across;
-  if(!$("staggered").checked || $("slabs").value!=="1")
-    add($("staggered").checked?"slabs":"staggered","目前為比較圖。請切回錯列及 1 Slab 後計算。");
+  if(!$("staggered").checked) add("staggered","目前為比較圖。請切回錯列後計算。");
   const geometry=geometryIssue(s,network);
   if(geometry) add(...geometry);
   if(!s.flowInput&&cp&&!issues.has(solverIndex)) add($("temp").disabled?"sat":"temp","無法換算流率，請確認冷媒進口壓力與溫度。");

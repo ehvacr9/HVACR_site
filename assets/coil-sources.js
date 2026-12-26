@@ -20,5 +20,6 @@ export const studies={
 export function modelNames(s,pressureAir){
   const key=s.refHeat??(s.mode==="evap"?"jung":"shah");
   const drop=s.refDrop==="homogeneous"?"均相流 · "+studies.homogeneous.name+" / Blasius":studies.msh.name;
-  return [pressureAir.sources.heat,pressureAir.sources.loss+" · Kays–London",studies[key].name,drop];
+  const {heat,loss,basis}=pressureAir.sources;
+  return [heat,loss+" · Kays–London "+basis.label,studies[key].name,drop];
 }

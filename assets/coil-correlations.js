@@ -13,7 +13,7 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
     (PI*d*(1-t/p)+2*(a*b/Math.cos(angle)-PI*dc**2/4)/p);
   if(style==="wave"){
     const k=1.08/4.58, h=diameter(Math.atan(k));
-    return product("波浪片",.324,[
+    return product("波浪型鰭片",.324,[
       ["Re",re,(-.229+.115*u**.6*(b/h)**.54*n**(-.284)*log(.5*k))],
       ["Fp/Pl",(p/b),(-.251+.232*n**1.37/(r-2.303))],
       ["PD/XF",k,(-.439*(p/h)**.09*v**(-1.75)*n**(-.93))],
@@ -22,13 +22,13 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
   }
   if(style==="slit"){
     const k=2.2/.99;
-    if(n>2 && re<=700) return product("切縫片 · Nr > 2 且 Re ≤ 700",.9047,[
+    if(n>2 && re<=700) return product("裂口型鰭片 · Nr > 2 且 Re ≤ 700",.9047,[
       ["Re",re,(-.2555-.0312/gap-.0487*n)],
       ["(Fp−δ)/Dc",gap,(.9703-.0455*sqrt(re)-.4986*log(a/b)**2)],
       ["Pt/Pl",(a/b),(.2405-.003*re*d/dc+5.5349*gap)],
       ["SS/SH",k,(-.0305)],
       ["Nr",n,.0782]]);
-    return product("切縫片 · 一般式",1.0691,[
+    return product("裂口型鰭片 · 一般式",1.0691,[
       ["Re",re,(-.535+.017*a/b-.0107*n)],
       ["(Fp−δ)/Dc",gap,(.4115+sqrt(n/re)*(5.5756*log(n/re)+24.2028))],
       ["SS/SH",k,(.2646+1.0491*k*log(k)-.216*k**3)],
@@ -36,13 +36,13 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
   }
   if(style==="louver"){
     const k=1.4/2.4,h=diameter(0);
-    if(re<1000) return product("開窗片 · Re < 1000",14.3117,[
+    if(re<1000) return product("百葉窗型鰭片 · Re < 1000",14.3117,[
       ["Re",re,(-.991-.1055*v**3.1*log(k))],
       ["Fp/Dc",u,(-.7344+2.1059*n**.55/(r-3.2))],
       ["SLH/SLP",k,(.08485*v**(-4.4)*n**(-.68))],
       ["Fp/Pl",(p/b),(-.1741*log(n))],
       ["Pl/Pt",v,(-1.724)]]);
-    return product("開窗片 · Re ≥ 1000",1.1373,[
+    return product("百葉窗型鰭片 · Re ≥ 1000",1.1373,[
       ["Re",re,(-.6027+.02593*(b/h)**.52*n**(-.5)*log(k))],
       ["Fp/Pl",(p/b),(-.4776+.40774*n**.7/(r-4.4))],
       ["SLH/SLP",k,(-.58655*(p/h)**2.3*v**(-1.6)*n**(-.65))],
@@ -50,9 +50,9 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
       ["Nr",n,.3545]]);
   }
   return n===1
-    ? product("平片 · 單排",.018,[["Re",re,-.29],["Pt/Pl",a/b,1.9-.23*r],
+    ? product("平板型鰭片 · 單排",.018,[["Re",re,-.29],["Pt/Pl",a/b,1.9-.23*r],
       ["Fp/Dc",u,-1.084],["Fp/Dh",p/dh,-.786],["Fp/Pt",p/a,-.236+.126*r]])
-    : product("平片 · 多排",.086,[["Re",re,-.361-.042*n/r+.158*log(n*u**.41)],
+    : product("平板型鰭片 · 多排",.086,[["Re",re,-.361-.042*n/r+.158*log(n*u**.41)],
       ["Nr",n,-1.224-.076*(b/dh)**1.42/r],["Fp/Dc",u,-.083+.058*n/r],
       ["Fp/Dh",p/dh,-5.735+1.21*log(re/n)],["Fp/Pt",p/a,-.93]]);
 }

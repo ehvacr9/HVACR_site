@@ -3,7 +3,6 @@
 // subtract rounded report strings or compare superheat with subcooling.
 export function caseRows(r,s){
   const g=r.g??r;
-  const fin={plain:"平片",wave:"波浪片",slit:"切縫片",louver:"開窗片"};
   return [
     ["總換熱量","kW",r.summary.qKW],
     ["顯熱","kW",r.summary.sensible],["潛熱","kW",r.summary.latent],
@@ -12,10 +11,14 @@ export function caseRows(r,s){
     ["凝結水量","kg/h",r.cond*3600],
     ["空氣側壓降","Pa",g.dpAir],["冷媒側壓降","kPa",r.dp/1000],
     ["氣側熱傳因子 j","",g.j??r.bankAll.j],["氣側摩擦因子 f","",r.pressureAir.f],
-    ["最小流通面積","m²",r.pressureAir.minArea],["自由面積比","",r.pressureAir.sigmaAir],
-    ["入口收縮係數","",r.pressureAir.kc],["出口擴張係數","",r.pressureAir.ke],
-    ["入口收縮","Pa",r.pressureAir.entryLoss],["動量變化","Pa",r.pressureAir.accelLoss],
-    ["芯體摩擦","Pa",r.pressureAir.coreLoss],["出口回復","Pa",r.pressureAir.exitLoss],
+    ["最小流通面積 Ac","m²",r.pressureAir.minArea],["截縮比 σ","",r.pressureAir.sigmaAir],
+    ["最窄截面質量通量 Gc","kg/(m²·s)",r.pressureAir.fluxF],
+    ["進口密度 ρ₁","kg/m³",r.pressureAir.rho1],["出口密度 ρ₂","kg/m³",r.pressureAir.rho2],
+    ["平均密度 ρm","kg/m³",r.pressureAir.rhoM],
+    ["進出口損失基準","",r.pressureAir.sources.basis.note],
+    ["進口收縮係數 Kc","",r.pressureAir.kc],["出口擴張係數 Ke","",r.pressureAir.ke],
+    ["進口收縮 ΔPi","Pa",r.pressureAir.entryLoss],["摩擦項 ΔPf","Pa",r.pressureAir.coreLoss],
+    ["加速壓降 ΔPa","Pa",r.pressureAir.accelLoss],["出口回復 ΔPe","Pa",r.pressureAir.exitLoss],
     ["氣側熱傳依據","",r.pressureAir.sources.heat],
     ["出口相態","",r.phase],
     ["出口過熱度","K",r.phase==="過熱蒸氣"?r.margin:null],
@@ -34,7 +37,7 @@ export function caseRows(r,s){
     ["管排數","排",s.rows],["每排管數","支",s.across],["迴路數","路",s.paths],
     ["段距","mm",s.pt],["列距","mm",s.pl],["單管有效長","mm",s.length],
     ["管外徑","mm",s.od],["管內徑","mm",s.id],["管導熱係數","W/(m·K)",s.kt],
-    ["管內表面","",s.rifled?"內螺紋":"光滑"],["鰭片形狀","",fin[s.styleFin]??"平片"],
+    ["管內表面","",s.rifled?"內螺紋":"光滑"],["鰭片形狀","",r.pressureAir.sources.fin.name],
     ["鰭片節距","mm",s.fp],["鰭片厚度","mm",s.th],["鰭片導熱係數","W/(m·K)",s.kf],
     ["每管基礎分段","段",r.cuts??r.trace.perTube],
     ...r.models.map((model,i)=>[["空氣側熱傳模型","空氣側壓降模型","冷媒側熱傳模型","冷媒側壓降模型"][i],"",model])

@@ -79,11 +79,22 @@ try{
   nodes[5].click();
   assert($("#network-panel").offsetWidth===0 && $("#circuit-view").hidden && $("#fin-rows").querySelectorAll("a").length===8,"關聯式只顯示文獻與公式");
   const originalFin=$("#styleFin").value;
+  assert(!$("#slabs")&&!/Slabs?|區段示意/i.test($("#parameters").textContent+$("#projections").textContent),"移除未求解的並聯區段");
+  assert([...$("#styleFin").options].map(o=>o.text).join("/")==="平板型鰭片/波浪型鰭片/裂口型鰭片/百葉窗型鰭片","鰭片型式");
   for(const [styleFin,heat,loss] of [["wave","Jang","Fu"],["slit","Sheu","Jacobi"],["louver","Lin","Lin"],["plain","Chi","Chi"]]){
     setFields({styleFin});
     assert($("#jHint a").textContent.includes(heat)&&$("#fHint a").textContent.includes(loss),"熱傳與摩擦來源 "+styleFin);
     assert($("#fin-rows .active").dataset.fin===styleFin && $("#jHint a").href.includes("doi.org"),"自動來源與鰭片連動");
+    assert($("#kc").disabled && $("#ke").disabled && $("#loss-params").hidden && $("#basis-title").textContent.includes("合併式"),"自動模式不重複計入局部損失");
+    assert($("#basis-title").textContent.includes("暫採")===(styleFin==="wave"),"區別關聯式的查證狀態");
   }
+  setFields({airDrop:"power"});
+  assert(!$("#lossBasis").disabled && $("#kc").disabled,"自訂 f 預設合併");
+  setFields({lossBasis:"core",kc:.3,ke:.5});
+  assert($("#kc").offsetWidth && !$("#ke").disabled && $("#air-equation").textContent.includes("Kc"),"分列式可輸入 Kc、Ke");
+  assert(doc.documentElement.scrollWidth<=375,"分列式手機寬度");
+  setFields({airDrop:"auto"});
+  assert($("#lossBasis").value==="combined" && $("#kc").disabled && !$("#air-equation").textContent.includes("Kc"),"切回自動時停用自訂進出口損失");
   setFields({styleFin:"wave",airHeat:"power"});
   assert($("#active-papers").children.length===1 && $("#active-papers strong").textContent==="f" && !$("#jHint a"),"自訂熱傳僅保留自動摩擦來源");
   setFields({styleFin:originalFin,airHeat:"auto"});
