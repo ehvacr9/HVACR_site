@@ -385,6 +385,9 @@ try{
   $('[data-page="process"]').click();
   assert(doc.documentElement.scrollWidth<=375 && $("#process").textContent.includes("沸騰數"),"手機蒸發計算過程");
   assert($("#process").textContent.includes("表面溫度求解"),"濕面迭代");
+  assert(!$("#wetModel").disabled && $("#wetModel").value==="auto","蒸發器平板預設自動濕面修正");
+  assert($("#results").textContent.includes("濕段長度占比") && $("#process").textContent.includes("全濕摩擦因子") &&
+    $("#process").textContent.includes("全濕顯熱因子") && !/無有限值|NaN|undefined/.test($("#process").textContent),"乾濕修正與壓降推導");
   $('[data-page="report"]').click();
   assert([...doc.querySelectorAll("#parameters h3")].map(h=>h.firstChild.textContent.trim()).join("/")==="管排配置/熱傳管資料/鰭片資料/空氣側/冷媒側","卡片標題與順序");
   assert($("#parameters").children.length===5,"輸入分組");

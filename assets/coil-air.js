@@ -1,3 +1,4 @@
+import {wetLoss} from "./coil-wet.js?v=1";
 import {studies} from "./coil-sources.js?v=5";
 import {waveGeometry,waveSlope} from "./coil-correlations.js?v=10";
 import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=1";
@@ -110,7 +111,8 @@ export function airPressure(cp,s,g,airOut,wo,strip=null){
   const {face,d,air,outer,total,gap,minArea,dhF,fluxF,reF}=g;
   const sigmaAir=minArea/face,tubeArea=Math.PI*d*total,areaRatio=outer/tubeArea;
   const factor=frictionFactor(s,g,reF,dhF,areaRatio);
-  const {f}=factor;
+  const correction=g.wetAir?.drop?wetLoss(g,factor.f,sigmaAir):null;
+  const f=correction?.f??factor.f;
   if(!(reF>=300&&reF<=8000&&f>0&&f<1)) throw new RangeError("最窄流道的 Re 或摩擦因子超出工具範圍，請檢查風量、管距及鰭片幾何。");
   const sources=airSources(s,g.colburnTrace,!!strip);
   const automatic=[s.airHeat!=="power"?"j":"",s.airDrop!=="power"?"f":""].filter(Boolean).join("、");
@@ -120,7 +122,8 @@ export function airPressure(cp,s,g,airOut,wo,strip=null){
     factor.band?.warning&&"波浪型 f "+factor.band.warning].filter(Boolean).join(" ");
   // Never apply stale manual coefficients to an inclusive factor, including
   // worker jobs that did not pass through the form's disabled controls.
-  const kc=sources.basis.separate?s.kc:0,ke=sources.basis.separate?s.ke:0;
+  const kc=correction?.kc??(sources.basis.separate?s.kc:0);
+  const ke=correction?.ke??(sources.basis.separate?s.ke:0);
   const vo=cp.HAPropsSI("Vha","P",air.pressure,"T",airOut+273.15,"W",wo);
   if(!(vo>0&&vo<1e30&&Number.isFinite(kc)&&kc>=0&&Number.isFinite(ke)&&ke>=0))
     throw new RangeError("請檢查出風比容及進出口局部損失係數。");
@@ -156,7 +159,7 @@ export function distributedAirPressure(cp,s,bank,cells,tubes){
   const byRow=Array.from({length:s.rows},()=>({...totals,dpAir:0}));
   const warnings=new Set();
   const sources=airSources(s);
-  let j=0,f=0,blended=0;
+  let j=0,f=0,blended=0,kc=0,ke=0;
   for(const [i,t] of tubes.entries()){
     const g=t.detail.g,cell=cells[i];
     // g contains the local film and Gc but its outer and total refer to
@@ -173,7 +176,9 @@ export function distributedAirPressure(cp,s,bank,cells,tubes){
     const row=byRow[t.row-1];
     for(const key in totals) row[key]+=cell.amr*loss[key];
     row.dpAir+=cell.amr*loss.dpAir;
-    j+=g.j;
+    j+=g.wetAir?.meanJ??g.j;
+    if(t.row===1) kc+=cell.amr*loss.kc;
+    if(t.row===s.rows) ke+=cell.amr*loss.ke;
     f+=loss.f;
     t.airLoss={...loss,velocity:bank.velocity*cell.ratio,weight:cell.amr,
       weightedDrop:loss.dpAir*cell.amr,pathDrop:loss.dpAir};
@@ -193,7 +198,7 @@ export function distributedAirPressure(cp,s,bank,cells,tubes){
   const minPath=Math.min(...paths),maxPath=Math.max(...paths);
   if(!(minPath>0&&maxPath<.1*bank.air.pressure))
     throw new RangeError("部分高度的沿程壓降超出適用範圍，請檢查量測風速及阻力係數。");
-  const {minArea,gap,sigmaAir,dhF,kc,ke}=tubes[0].airLoss;
+  const {minArea,gap,sigmaAir,dhF}=tubes[0].airLoss;
   sources.heat+=" · 逐管關聯式";
   sources.loss+=" · 逐管關聯式"+(blended?" · "+blended+" / "+tubes.length+" 管採平滑過渡":"");
   return {...totals,dpAir,byRow,minPath,maxPath,local:true,minArea,gap,sigmaAir,dhF,kc,ke,sources,

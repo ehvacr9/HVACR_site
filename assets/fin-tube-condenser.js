@@ -1,19 +1,19 @@
 import {studies} from "./coil-sources.js?v=5";
 import {connectCircuits} from "./coil-circuits.js?v=8";
-import {math} from "./coil-math.js?v=19";
-import {airSources,fins} from "./coil-air.js?v=9";
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=7";
+import {math} from "./coil-math.js?v=20";
+import {airSources,fins} from "./coil-air.js?v=10";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=8";
 import init from "./coolprop/coolprop.js";
 import {connectAirProfile} from "./coil-air-profile.js?v=2";
-import {connectAirView} from "./coil-air-view.js?v=2";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=30";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=42";
+import {connectAirView} from "./coil-air-view.js?v=3";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=31";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=43";
 import {presetRoutes} from "./coil-routing.js?v=10";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=23";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=24";
 
-import {connectGuide} from "./coil-guide.js?v=51";
+import {connectGuide} from "./coil-guide.js?v=52";
 
-import {reportHTML} from "./coil-report.js?v=15";
+import {reportHTML} from "./coil-report.js?v=16";
 const $=id=>document.getElementById(id);
 const form=$("coil"), status=$("status"), results=$("results");
 let worker,evap;
@@ -122,7 +122,7 @@ const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass
 const updateGuide=connectGuide(evapDefaults);
 const profile=connectAirProfile($);
 const airView=connectAirView($);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=43",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=44",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -176,7 +176,7 @@ function renderPressureBasis(basis){
   const separate=!!basis.separate;
   $("loss-params").hidden=!separate;
   for(const control of $("loss-params").querySelectorAll("input,button")) control.disabled=!separate;
-  $("basis-title").textContent=basis.label;
+  $("basis-title").textContent=($("wet-definition").hidden?"":"乾面基準 · ")+basis.label;
   $("basis-hint").textContent=separate?"僅填試驗反算 f 時已扣除的局部損失係數。":
     basis.label+" · Kc = Ke = 0。避免重複計入進出口損失。";
   $("loss-definition").textContent=basis.note+($("airProfileMode").value==="uniform"?"":
@@ -192,6 +192,13 @@ function renderPressureBasis(basis){
 function updateModels(){
   const styleFin=$("styleFin").value,airHeat=$("airHeat").value,airDrop=$("airDrop").value;
   const selector=$("lossBasis");
+  $("wet-field").hidden=$("wet-hint").hidden=!evap;
+  const plain=styleFin==="plain",manual=airHeat==="power"&&airDrop==="power";
+  $("wetModel").disabled=!evap||!plain||manual;
+  $("wet-definition").hidden=$("wetModel").disabled||$("wetModel").value==="dry";
+  $("wet-hint").textContent=!plain?"此片型未套用平板濕面式。除濕仍採焓差與濕鰭效率。":
+    manual?"沿用自訂 j、f，不另加濕面修正。":$("wetModel").value==="dry"?"沿用乾面因子，保留焓差除濕，供同工況對照。":
+    "Wang 等（1997）平板型 2、4、6 排。濕段修正自動選用的因子，自訂值維持不變。";
   $("basis-field").hidden=selector.disabled=airDrop!=="power";
   if(selector.disabled) selector.value="combined";
   const {fin,heat,loss,basis}=airSources({styleFin,airHeat,airDrop,lossBasis:selector.value});
@@ -340,6 +347,7 @@ function syncAirFlow(){
 function values(){
   syncAirFlow();
   const s={styleFin:$("styleFin").value,rifled:$("surfaceType").value==="rifled",mode:evap?"evap":!$("estimate").checked?"dew":"pt",fluid:$("fluid").value};
+  if(!$("wetModel").disabled) s.wetModel=$("wetModel").value;
   for(const id of ["airHeat","airDrop","refHeat","refDrop","lossBasis"]) s[id]=$(id).value;
   for(const input of form.querySelectorAll("input[type=number][name]:enabled")) s[input.name]=input.valueAsNumber;
   s.mass=$("mass").valueAsNumber;

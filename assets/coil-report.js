@@ -77,12 +77,12 @@ function resistance(r){
   // solveCore uses 1 / (ra + ri) per strip, including wet strips.
   const shares=[0,0,0];
   for(const m of r.trace.records){
-    const parts=[r.g.ra,r.g.wall,m.ri-r.g.wall];
+    const parts=[m.raWet??r.g.ra,r.g.wall,m.ri-r.g.wall];
     parts.forEach((v,i)=>shares[i]+=v*m.conductance*m.weight);
   }
   return composition("局部熱阻佔比 · 段長加權",`整體熱導 UA   ${fmt(r.ua)} W/K`,
     ["空氣側","管壁與接觸","冷媒側"].map((name,i)=>[name,shares[i],fmt(shares[i]*100,2)+" %",[colors[1],colors[0],colors[2]][i]]),
-    "各段分項熱阻除以該段總熱阻後按段長取加權平均。空氣側採 UA 的乾表面基準，濕段除濕另由焓差求解。",1);
+    "各段分項熱阻除以該段總熱阻後按段長取加權平均。採用各段實算熱阻，除濕量由濕面焓差與含濕量平衡求解。",1);
 }
 function pressure(r,evap){
   const kpa=v=>fmt(v/1000,6)+" kPa";
@@ -132,12 +132,14 @@ export function reportHTML(r,s){
     row("體積流量","m³/h",s.flow,r.dry*r.volOut*3600),
     row("盤管面速","m/s",g.velocity,r.dry*r.volOut/g.face),
     ...(evap?[row("凝結水量","kg/h",r.cond*3600)]:[]),
+    ...(r.mixedWater?[row("表面凝結水","kg/h",r.surfaceWater*3600),row("混風析水","kg/h",r.mixedWater*3600)]:[]),
     row("氣側熱傳依據","—",r.pressureAir.sources.heat),
-    row("熱傳因子 j","—",fmt(g.j,6)),row("雷諾數 Re","—",fmt(g.re,0)),
+    ...(evap?[row("濕段長度占比","%",100*(r.pressureAir.wet?.length??0)),row("濕面修正權重","%",100*(r.pressureAir.wet?.factor??0))]:[]),
+    row("熱傳因子 j","—",fmt(r.pressureAir.j??g.j,6)),row("雷諾數 Re","—",fmt(g.re,0)),
     row("摩擦因子 f（"+r.pressureAir.sources.loss+"）","—",fmt(g.f,6)),
     row("最小流通面積","m²",fmt(r.pressureAir.minArea,6)),
     row("空氣側壓降 · Kays–London","Pa",g.dpAir),
-    row("氣側熱傳係數","W/(m²·K)",g.ha),row("平均表面溫度","°C",r.film)
+    row("氣側熱傳係數","W/(m²·K)",r.pressureAir.meanHa??g.ha),row("平均表面溫度","°C",r.film)
   ]);
   const refrigerant=group("03　冷媒側進出狀態",[
     row("相態","—",evap?(s.xin===0?"飽和液體":"兩相"):Math.abs(r.tin-r.ts)<1e-6?"飽和蒸氣":"過熱蒸氣",r.phase),

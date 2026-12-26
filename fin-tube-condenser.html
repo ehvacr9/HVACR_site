@@ -93,6 +93,8 @@
             <h2 id="models-title">關聯式模型 <small lang="en">Correlation Models</small></h2>
             <div class="model-grid">
               <div>
+                <label id="wet-field" hidden>蒸發器濕面修正<select id="wetModel"><option value="auto">自動 · 依乾濕分段</option><option value="dry">乾面 j、f 對照（仍除濕）</option></select></label>
+                <small id="wet-hint" hidden></small>
                 <label>空氣側熱傳係數關聯式<select id="airHeat"><option value="auto">自動 · 依鰭片形狀選用 j</option><option value="power">自訂 Colburn j 冪律</option></select></label>
                 <div id="jParams" class="coefficients" hidden>
                   <label>係數 C<input name="jC" id="jC" type="number" step="any" min="0.00000001" required disabled></label>
@@ -118,7 +120,7 @@
                 <small id="basis-hint" aria-live="polite"></small>
                 <details id="air-reference">
                   <summary>計算基準與文獻</summary>
-                  <p>熱傳採乾面關聯式。特徵長度 D<sub>c</sub> = D<sub>o</sub> + 2δ<sub>f</sub>，氣膜係數 h = j G c<sub>p</sub> / Pr<sup>2/3</sup>。波浪型自動 j 取最窄截面，其他片型與自訂 j 取迎風淨截面。</p>
+                  <p>下列為乾面基準。特徵長度 D<sub>c</sub> = D<sub>o</sub> + 2δ<sub>f</sub>，氣膜係數 h = j G c<sub>p</sub> / Pr<sup>2/3</sup>。波浪型自動 j 取最窄截面，其他片型與自訂 j 取迎風淨截面。</p>
                   <p>壓降取最小流通面積，錯列時另檢查對角間隙。只有試驗反算 f 時已扣除進出口局部損失，才需另填兩項係數。合併式仍計入密度變化。</p>
                   <p>AHRI 410-2023 §5.4、§6.2.4.6 依試驗取得乾濕表面資料。本工具為工程估算，未進行額定認證。</p>
                   <a href="https://github.com/ehvacr9/HVACR_site/blob/main/docs/coil-air-and-routing.md">完整方程式與來源</a>
@@ -248,6 +250,7 @@
             <table><thead><tr><th>鰭片</th><th>熱傳因子 j</th><th>乾面摩擦因子 f</th></tr></thead><tbody id="fin-rows"></tbody></table>
             <ul id="active-papers" aria-label="本次自動選用的空氣側文獻"></ul>
             <p>點選作者可開啟文獻。波浪型自動 j 與 f 共用最小流通面積 A<sub>c</sub>、水力直徑和領口外徑雷諾數。其他片型與自訂 j 取迎風淨截面，f 一律取最窄截面。自訂冪律只取代所選因子。</p>
+            <p id="wet-definition" hidden>平板型濕面採 <a href="https://doi.org/10.1115/1.2824075" target="_blank" rel="noopener">Wang、Hsieh、Lin（1997）式 (24)–(28)</a>。錯列 2、4、6 排，段距 25.4、列距 22、鰭片節距 1.82–3.20 mm，300 &lt; Re &lt; 5500。試件領口外徑 10.23 mm、片厚 0.13 mm。濕面 j、f 取局部最窄截面，按實算濕段加權。濕面 f 另估進出口損失，未直接預測積水量。</p>
             <h3>Kays–London 空氣側壓降 · <span id="basis-title"></span></h3>
             <div id="air-equation"></div>
             <p id="loss-definition"></p>
@@ -295,7 +298,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=88"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=89"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

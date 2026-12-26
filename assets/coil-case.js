@@ -9,6 +9,7 @@ export function caseRows(r,s){
     ["顯熱比","",r.shr],["總熱導 UA","W/K",r.ua],
     ["出風溫度","°C",r.airOut],["出風相對濕度","%",r.rhOut],
     ["凝結水量","kg/h",r.cond*3600],
+    ...(s.mode==="evap"?[["表面凝結水","kg/h",r.surfaceWater*3600],["混風析水","kg/h",r.mixedWater*3600]]:[]),
     ["空氣側壓降","Pa",g.dpAir],["冷媒側壓降","kPa",r.dp/1000],
     ...(r.tubeStates?[
       ["進出口集管","",r.headers?r.headers.geo.mode+" 型":"理想集管"],
@@ -32,13 +33,18 @@ export function caseRows(r,s){
     ]:[]),
     ["進風分布","",r.distribution?"量測分布":"均勻進風"],
     ["氣側面積平均熱傳係數","W/(m²·K)",r.pressureAir.meanHa??g.ha],
-    ...(r.distribution?[
+    ...(s.mode==="evap"?[
+      ["濕段長度占比","%",100*(r.pressureAir.wet?.length??0)],
+      ["濕面修正權重","%",100*(r.pressureAir.wet?.factor??0)],
+      ["濕面修正設定","",s.wetModel==="dry"?"乾面對照":"自動"]
+    ]:[]),
+    ...(r.pressureAir.local?[
       ["氣側面積平均 j","",r.pressureAir.j],["氣側面積平均 f","",r.pressureAir.f],
       ["各高度最低路徑壓降","Pa",r.pressureAir.minPath],
       ["各高度最高路徑壓降","Pa",r.pressureAir.maxPath]
-    ]:[["氣側熱傳因子 j","",g.j??r.bankAll.j],["氣側摩擦因子 f","",r.pressureAir.f]]),
+    ]:[["氣側熱傳因子 j","",r.pressureAir.j??g.j??r.bankAll.j],["氣側摩擦因子 f","",r.pressureAir.f]]),
     ["最小流通面積 Ac","m²",r.pressureAir.minArea],["截縮比 σ","",r.pressureAir.sigmaAir],
-    ...(r.distribution?[]:[
+    ...(r.pressureAir.local?[]:[
       ["最窄截面質量通量 Gc","kg/(m²·s)",r.pressureAir.fluxF],
       ["進口密度 ρ₁","kg/m³",r.pressureAir.rho1],["出口密度 ρ₂","kg/m³",r.pressureAir.rho2],
       ["平均密度 ρm","kg/m³",r.pressureAir.rhoM]

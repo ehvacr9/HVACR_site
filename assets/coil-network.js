@@ -44,6 +44,7 @@ const table=(title,heads,rows)=>`<div class="network-table"><table><caption>${ti
 // duty means heating in COND and cooling in EVAP, as in the summary.
 const mapFields={
   air:["管後風溫","°C",t=>t.airOut],
+  wet:["濕段長度占比","%",t=>100*(t.detail?.g.wetAir?.length??0)],
   ha:["氣側熱傳係數","W/(m²·K)",t=>t.ha],
   airDrop:["本排局部氣側壓降","Pa",t=>t.airLoss.dpAir],
   duty:["換熱量","W",(t,sign)=>sign*t.heat],
@@ -121,15 +122,17 @@ export function networkViews(r,s){
       ["進風含濕量 g/kg乾空氣",n(r.w*1000),"出風含濕量 g/kg乾空氣",n(r.wo*1000)],
       ["凝結水 kg/h",n(r.cond*3600),"水量殘差 kg/s",r.waterError.toExponential(2)]
     ]:[]),
+    ...(r.mixedWater?[["表面凝結水 kg/h",n(r.surfaceWater*3600,5),"混風析水 kg/h",n(r.mixedWater*3600,5)]]:[]),
     ...(s.flowInput?[[s.flowInput.initial?"初始進口密度 kg/m³":"進口密度 kg/m³",n(s.flowInput.rho,6),s.flowInput.initial?"初始體積流率 m³/h":"冷媒體積流率 m³/h",n(s.flowInput.volume,6)]]:[]),
     ["進風 RH %",n(s.rh),"出風 RH %",n(r.rhOut)],
     ["進風焓 kJ/kg 乾空氣",n(r.inH/1000),"出風焓 kJ/kg 乾空氣",n(r.outletH/1000)],
     ["進風 °C",n(s.air),"混合出風 °C",n(r.airOut)],
     ["氣側面積平均 h W/(m²·K)",n(r.pressureAir.meanHa),"進風分布",r.distribution?"量測分布":"均勻進風"],
-    r.distribution?["面積平均 j",n(r.pressureAir.j,6),"面積平均 f",n(r.pressureAir.f,6)]:
+    ...(evap?[["濕段長度占比 %",n(100*(r.pressureAir.wet?.length??0)),"濕面修正權重 %",n(100*(r.pressureAir.wet?.factor??0))]]:[]),
+    r.pressureAir.local?["面積平均 j",n(r.pressureAir.j,6),"面積平均 f",n(r.pressureAir.f,6)]:
       ["入口熱傳因子 j",n(r.bankAll.j,6),"摩擦因子 f",n(r.pressureAir.f,6)],
     ["熱傳依據",r.pressureAir.sources.heat,"壓降依據",r.models[1]],
-    [r.distribution?"風量加權等效壓降 Pa":"空氣壓降估算 Pa",n(r.dpAir),"兩側熱量差 %",n(r.imbalance,5)],
+    [r.pressureAir.local?"風量加權等效壓降 Pa":"空氣壓降估算 Pa",n(r.dpAir),"兩側熱量差 %",n(r.imbalance,5)],
     ["冷媒進口 °C",n(r.tin),"冷媒出口 °C",n(r.tout)],
     ["入口絕壓 kPa",n(r.pin/1000),"出口絕壓 kPa",n(r.pout/1000)],
     ["乾空氣流率 kg/s",n(r.dryMass,6),"冷媒加速壓降 kPa",n(r.drops.acceleration/1000,6)],
@@ -163,7 +166,7 @@ export function networkViews(r,s){
       }))+
     `<p>由上框內緣起算。沿程壓降依各排混風比例追蹤至出口，範圍 ${n(r.pressureAir.minPath)}～${n(r.pressureAir.maxPath)} Pa。等效壓降按入口風量加權，未模擬風箱靜壓再分配。</p>`:"")+
   `<div class="map-head"><h3>逐管分布 · 氣流由左往右</h3>
-    <select id="map-field" aria-label="逐管分布項目">${Object.entries(mapFields).filter(([id])=>id!=="airDrop"||r.distribution).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select></div>
+    <select id="map-field" aria-label="逐管分布項目">${Object.entries(mapFields).filter(([id])=>(id!=="airDrop"||r.pressureAir.local)&&(id!=="wet"||evap)).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select></div>
     <p class="map-guide">每欄一排，B 表示支路。點選管號可查看該管的分段推導。</p>
     <div id="map-plot">${tubeMap(r,s)}</div>`+
   table("逐排熱量與風溫",["管排","平均進風 °C","平均出風 °C","換熱 kW"],Array.from({length:s.rows},(_,j)=>{
@@ -196,6 +199,9 @@ export function networkViews(r,s){
     table("分流收斂歷程 · 支路"+order,["輪次","更新方式","各支路質量分率 %",...(r.headers?.inlet.splits?["支路入口乾度","入口焓變 J/kg"]:[]),coupled?"各路徑壓降 kPa":"各支路壓降 kPa","末壓偏差 Pa","焓殘差 %","風溫變化 K","含濕量變化 kg/kg","水量殘差 kg/s","出口絕壓 kPa"],r.history.map(t=>
       [t.pass,t.relaxation?t.method+" × "+n(t.relaxation,4):t.method,t.shares.map(v=>n(v*100,4)).join(" ／ "),...(t.inletX?[t.inletX.map(v=>v===null?"單相":n(v,6)).join(" ／ "),n(t.inletDrift,6)]:[]),t.loss.map(v=>n(v/1000,4)).join(" ／ "),
         n(t.error,5),t.delta==null?"—":n(100*t.delta,6),n(t.drift,7),t.moistDrift.toExponential(2),t.waterError.toExponential(2),n(t.pOut/1000)]))+
+    (evap&&r.pressureAir.wet?table("逐管乾濕狀態 · 長度加權",["管號","濕段 %","修正權重 %","乾面 h","實算 h W/(m²·K)","實算 f","本排氣側 Pa"],
+      states.map(t=>[t.tubeId,n(100*(t.detail.g.wetAir?.length??0)),n(100*(t.detail.g.wetAir?.factor??0)),
+        n(t.detail.g.ha),n(t.ha),n(t.airLoss?.f,6),n(t.airLoss?.dpAir)])):"")+
     (r.distribution?`<p>有效高度 ${n(r.distribution.H)} mm · 首排依風速曲線積分分配風量，後續各排依重疊區間混風。面速折算至入口狀態，各管熱傳與摩擦使用局部膜物性。</p>`+
       table("DISTR4 · 逐管風量與氣側壓降",["管號","高度 mm","風量 %","面速 m/s","Re 熱傳","h W/(m²·K)","Re 壓降","f","本排 Pa","加權 Pa"],
         r.distribution.cells.map((c,i)=>{
@@ -204,7 +210,7 @@ export function networkViews(r,s){
         })):"")+
     table("逐管熱傳 · 最後一輪",["管號","排／段位","流路","下游管","乾空氣 kg/s","進風 °C","出風 °C","換熱 W","UA W/K","管內 h W/(m²·K)"],states.map(t=>
       [t.tubeId,t.row+"／"+t.slot,branch(t.branch),coupled&&t.branch&&r.tail[0]===t.next?"出口集管":t.next||(direct?"出口集管":"出口"),n(t.airMass,5),n(t.airIn),n(t.airOut),n(sign*t.heat),n(t.ua),n(t.hi)]))+
-    (evap?table("逐管除濕",["管號","進風 g/kg乾空氣","出風 g/kg乾空氣","凝結水 kg/h"],states.map(t=>[t.tubeId,n(t.wIn*1000),n(t.wOut*1000),n(t.cond*3600,5)])):"")+
+    (evap?table("逐管除濕",["管號","進風 g/kg乾空氣","出風 g/kg乾空氣","表面凝結 kg/h","混風析水 kg/h"],states.map(t=>[t.tubeId,n(t.wIn*1000),n(t.wOut*1000),n((t.cond-t.mixedWater)*3600,5),n(t.mixedWater*3600,5)])):"")+
     table("冷媒側 · 逐管焓與壓降",["管號","g/s","入口 kJ/kg","出口 kJ/kg","入口 kPa","出口 kPa","直管 Pa","加速 Pa","回彎 Pa","中心距 mm"],states.map(t=>
       [t.tubeId,n(t.mass*1000),n(t.hIn/1000),n(t.hOut/1000),n(t.pIn/1000),n(t.pOut/1000),n(t.friction),n(t.acceleration),n(t.bend),n(t.cc)]));
   return {report,process};

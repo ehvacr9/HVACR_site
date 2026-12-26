@@ -45,7 +45,8 @@ const gradient="412.4 9.35\n40 1.2\n360 2.5";
 assert.throws(()=>solve(cp,{...defaults,mode:"dew",fluid:"R134a",airProfile:gradient}),/實體接管逐管求解/);
 for(const setup of [{mode:"dew",fluid:"R134a"},
   {mode:"evap",fluid:"R410A",sat:7,paths:8,mass:.06,air:27,rh:50}]){
-  const base={...defaults,...setup,styleFin:"plain",ncuts:8,airMix:"enthalpy",headerMode:"ideal"};
+  // Preserve the pre-wet-correlation dry j/f reference at both humidities.
+  const base={...defaults,...setup,wetModel:"dry",styleFin:"plain",ncuts:8,airMix:"enthalpy",headerMode:"ideal"};
   const {links,paths}=parseRoutes(presetRoutes(base,"depth"),base);
   const run=airProfile=>{
     const s={...base,branchStarts:paths.map(p=>p[0]),airProfile};

@@ -1,5 +1,6 @@
+import {wetSurface,wetWeight,wetSources} from "./coil-wet.js?v=1";
 import {modelNames} from "./coil-sources.js?v=5";
-import {airPressure,distributedAirPressure} from "./coil-air.js?v=9";
+import {airPressure,distributedAirPressure} from "./coil-air.js?v=10";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js?v=3";
 import {balanceStep} from "./coil-balance.js";
@@ -164,6 +165,21 @@ function capacity(energy,shr,errorPct){
     errorPct,pass:errorPct<=.1};
 }
 
+// Mixing nearly saturated streams can cross the saturation curve. Use
+// the solver's existing negligible liquid sensible enthalpy convention:
+// equilibrate at unchanged dry-basis h, account for fog separately, and
+// never request CoolProp R at W > Wsat (even a roundoff overshoot).
+function equilibrateAir(cp,p,h,w,t,dew){
+  if(t>dew+1e-7) return {t,w,fog:0};
+  const saturated=T=>checked(cp.HAPropsSI("W","P",p,"T",T+273.15,"R",1),"混風飽和含濕量");
+  const excess=w-saturated(t);
+  if(excess<=1e-12) return {t,w,fog:0,saturated:excess>=-1e-12};
+  const temp=checked(cp.HAPropsSI("T","P",p,"H",h,"R",1),"飽和混風溫度")-273.15;
+  const ws=saturated(temp);
+  requireValid(ws<=w+1e-12&&temp>=t-1e-7,"過飽和混風未取得物理解。");
+  return {t:temp,w:min(w,ws),fog:max(0,w-ws),saturated:true};
+}
+
 export function solve(cp,s,steps=128) {
   requireValid(!s.airProfile?.trim(),"量測進風分布須使用實體接管逐管求解，無法只估算代表迴路。");
   return withCoilStates(cp,session=>solveCore(session,s,steps));
@@ -228,7 +244,8 @@ function solveCore(cp,s,steps,section) {
   let acceleration=0, bubbleLocal=bubble, glideLocal=glide;
   const critical=pin/reduced;
   const baseSteps=steps;
-  let refinements=0,pressureUpdates=0,lastWet,hDew;
+  let refinements=0,pressureUpdates=0,lastWet,hDew,wetLength=0,wetFactor=0;
+  let fit;
   for(let n=0;n<baseSteps;n++) {
     const pending=[1];
     let completed=0;
@@ -315,7 +332,7 @@ function solveCore(cp,s,steps,section) {
         if(state.re<10000 && state.re>=2000) warnings.add("單相 Re 低於 10,000，McAdams 為外推值。");
       }
       const ri=g.wall+1/(htc*g.inner);
-      const conductance=1/(ri+g.ra);
+      let conductance=1/(ri+g.ra);
       const correction=s.rifled?rifledLoss(s.id,two):1;
       const straight=f*K*G**2*weight/(2*rho)*correction;
       // Dry bypass model. For a wet surface solve the interface heat balance
@@ -340,8 +357,11 @@ function solveCore(cp,s,steps,section) {
         const wTrial=ha("W",surface,"R",1);
         Object.assign(rec,waterLatent(cp,surface));
         const wet=1+max(0,rec.waterHfg*(w-wTrial)/(.85*ca*(s.air-surface)));
-        const z=g.z*sqrt(wet), area=g.outer-g.fins*(1-Math.tanh(z)/z);
-        const wetBypass=exp(-area*g.ha/C);
+        fit??=wetSurface(s,g);
+        const {blend,wetX}=fit.reason?{blend:0}:wetWeight(dew-surface);
+        const haWet=fit.heat?g.ha+blend*(fit.ha-g.ha):g.ha;
+        const z=g.z*sqrt(wet*(haWet/g.ha)),area=g.outer-g.fins*(1-Math.tanh(z)/z);
+        const wetBypass=exp(-area*haWet/C);
         // The dry-bypass trial and moist enthalpy potential need not agree
         // exactly at the dew point. A negative upper residual implies that
         // the fully wet solution would be above the dew point.
@@ -352,7 +372,11 @@ function solveCore(cp,s,steps,section) {
           drySurface();
           requireValid(surface>=dew,`乾濕交界無有效解，乾面低於露點 ${(dew-surface).toPrecision(4)} K。`);
         }else{
-          Object.assign(rec,{wet,wTrial,z,area,iterations:[]});
+          Object.assign(rec,{wet,wTrial,z,area,blend,wetX,haWet,iterations:[]});
+          if(blend&&fit.heat){
+            rec.raWet=1/(area*haWet);
+            conductance=1/(ri+rec.raWet);
+          }
           let low=temp,high=dew;
           // Bracketed secant. Force a bisection if the secant stalls at a wall.
           let flo,fhi;
@@ -393,6 +417,10 @@ function solveCore(cp,s,steps,section) {
       requireValid(!overshoot,"局部細分後仍跨越熱平衡點，請增加每管分段數或檢查流量。");
       rec.boundary=crossed?"相界":wetEdge?"乾濕界":"";
       lastWet=!!rec.wet;
+      if(rec.wet){
+        wetLength+=weight;
+        wetFactor+=weight*rec.blend;
+      }
       completed+=part;
       hi+=htc*weight;
       ua+=conductance*weight;
@@ -445,6 +473,12 @@ function solveCore(cp,s,steps,section) {
       profile.push(endTemp);
     }
   }
+  if(wetLength){
+    const factor=min(1,wetFactor);
+    g.wetAir={...fit,length:min(1,wetLength),factor,
+      meanHa:fit.heat?g.ha+factor*(fit.ha-g.ha):g.ha,
+      meanJ:fit.heat?g.j+factor*(fit.j-g.j):g.j};
+  }
   steps=segments.length;
   dp=friction+local+acceleration;
   requireValid(dp<pin*.15,"壓降相對入口壓力過大，請降低流量或增加流通面積。");
@@ -460,9 +494,13 @@ function solveCore(cp,s,steps,section) {
   const rhoIn=prop("D","P",pin,"H",hin),rhoOut=prop("D","P",pout,"H",h);
   const speedIn=G/rhoIn,speedOut=G/rhoOut;
   requireValid(cond<=dry*w+1e-12,"凝結水量超過入口含水量，請檢查工況。");
-  const wo=max(0,w-cond/dry), ho=hAir+energy/dry;
-  const airOut=checked(cp.HAPropsSI("T","P",s.atm*1000,"H",ho,"W",wo),"出口空氣")-273.15;
-  const rhOut=ha("R",airOut,"W",wo)*100;
+  const initialW=max(0,w-cond/dry),ho=hAir+energy/dry;
+  const initialT=checked(cp.HAPropsSI("T","P",s.atm*1000,"H",ho,"W",initialW),"出口空氣")-273.15;
+  const {w:wo,t:airOut,fog,saturated}=equilibrateAir(cp,s.atm*1000,ho,initialW,initialT,dew);
+  const mixedWater=dry*fog;
+  cond+=mixedWater;
+  if(mixedWater>0) warnings.add("混風達飽和，總除濕量含混風析水，忽略液水顯焓。");
+  const rhOut=saturated?100:ha("R",airOut,"W",wo)*100;
   requireValid(rhOut<=100.01 && ua>0 && Number.isFinite(hi),"出口空氣過飽和或計算異常，請調整工況。");
   const hSolved=ha("H",airOut,"W",wo),hDryIn=cond?ha("H",s.air,"W",wo):null;
   const shr=energy===0?null:cond===0?1:dry*(hSolved-hDryIn)/energy;
@@ -481,11 +519,11 @@ function solveCore(cp,s,steps,section) {
   const pressureAir=airPressure(cp,s,g,airOut,wo);
   if(pressureAir.warning) warnings.add(pressureAir.warning);
   Object.assign(g,{f:pressureAir.f,dpAir:pressureAir.dpAir});
-  if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
+  if(g.wetAir) wetSources(s,pressureAir,g.wetAir,warnings);
   const models=modelNames(s,pressureAir);
   return {models,pressureAir,trace,summary,basis:prop.basis,g,margin,shr,ts,bubble,glide,pin,pout,tin,tout,hin,h,hAir,ho,vol,dry,airOut,rhOut,quality,phase,energy,ua,hi,dp,friction,local,acceleration,
     fractions,segments,bubbleOut,dewOut,speedIn,speedOut,airDuty,refDuty,residual,volOut,curves,
-    film,cond,wo,w,G,zones,profile,warnings:[...warnings]};
+    film,cond,surfaceWater:cond-mixedWater,mixedWater,wo,w,G,zones,profile,warnings:[...warnings]};
 }
 
 // Cond_1000_July_2018.for: iterate row temperatures and parallel drops.
@@ -602,8 +640,10 @@ export function solveNetworkTrial(cp,s,links,progress){
       const cell=distribution?.cells[i-1];
       const feeds=cell?.feeds??feeders[i-1],width=feeds.reduce((a,[,v])=>a+v,0);
       const hMix=feeds.reduce((a,[id,v])=>a+outH[id]*v,0)/width;
-      const wMix=evap?feeds.reduce((a,[id,v])=>a+outW[id]*v,0)/width:w;
-      const inlet=prev<1?s.air:mix?airT(hMix,wMix):(out[prev]+out[row(prev)===row(neighbor)?neighbor:prev])/2;
+      const feedW=evap?feeds.reduce((a,[id,v])=>a+outW[id]*v,0)/width:w;
+      const feedT=prev<1?s.air:mix?airT(hMix,feedW):(out[prev]+out[row(prev)===row(neighbor)?neighbor:prev])/2;
+      const {w:wMix,t:inlet,fog:inFog}=evap&&prev>0?equilibrateAir(cp,s.atm*1000,hMix,feedW,feedT,dew):
+        {t:feedT,w:feedW,fog:0};
       const airMass=cell?cell.amr*dry*s.across:mix?width*dry:dry;
       // Preserve dry mass as the local specific volume changes.
       const film=humidAirFilm(cp,(inlet+out[i])/2,s.atm*1000,wMix);
@@ -624,11 +664,15 @@ export function solveNetworkTrial(cp,s,links,progress){
         if(error instanceof RangeError) throw new RangeError(`實體管 #${i}，第 ${history.length+1} 輪。 ${error.message}`);
         throw error;
       }
+      let mixedWater=inFog*airMass;
       if(mix){
         outH[i]=hMix+last.heat/airMass;
         outW[i]=wMix-last.cond/airMass;
         requireValid(outW[i]>=0,"除濕量超出進風含水量。");
-        last.air=airT(outH[i],outW[i]);
+        const mixed=equilibrateAir(cp,s.atm*1000,outH[i],outW[i],airT(outH[i],outW[i]),localDew);
+        outW[i]=mixed.w;
+        last.air=mixed.t;
+        mixedWater+=mixed.fog*airMass;
       }
       else {
         // Legacy equal-temperature mixing still needs a dry-basis enthalpy flash.
@@ -637,8 +681,8 @@ export function solveNetworkTrial(cp,s,links,progress){
       }
       for(const message of last.warnings) warnings.add(message);
       tubeStates[i-1]={tubeId:i,next:j,branch,row:row(i)+1,slot:(i-1)%s.across+1,steps:last.steps,dp:last.dp,
-        ha:grid.ha,heatBlended:!!grid.colburnTrace.blend,
-        wIn:wMix,wOut:outW[i],cond:last.cond,acceleration:last.acceleration,ua:last.ua,hi:last.hi,friction:last.friction,bend:last.local,airMass,detail:last.detail,
+        ha:g.wetAir?.meanHa??g.ha,heatBlended:!!grid.colburnTrace.blend,
+        wIn:wMix,wOut:outW[i],mixedWater,cond:last.cond+mixedWater,acceleration:last.acceleration,ua:last.ua,hi:last.hi,friction:last.friction,bend:last.local,airMass,detail:last.detail,
         airIn:inlet,airOut:last.air,mass,pIn:p,pOut:last.p,hIn:h,hOut:last.h,heat:last.heat,cc};
       out[i]=last.air;
       p=last.p;h=last.h;
@@ -651,7 +695,9 @@ export function solveNetworkTrial(cp,s,links,progress){
   let secant,storedCount=0;
   const stored=shares.map(()=>0);
   const separating=geo?.phase==="seeger";
-  const maxPass=separating?140:coupled||s.control==="iter4a"?80:40;
+  // Uneven air velocities can produce a slowly decaying flow residual
+  // even after the thermal field settles. Keep the same acceptance tests.
+  const maxPass=separating?140:coupled&&evap&&distribution?120:coupled||s.control==="iter4a"?80:40;
   let relaxation=.6;
   for(let pass=1;pass<=maxPass;pass++){
     warnings.clear();
@@ -688,15 +734,21 @@ export function solveNetworkTrial(cp,s,links,progress){
     const drift=max(...out.map((temp,id)=>abs(temp-before[id])));
     entry.drift=drift;
     progress?.({pass,error,drift});
-    const wo=evap?tubeStates.slice(-s.across).reduce((v,t)=>v+t.airMass*t.wOut,0)/(dry*s.across):w;
-    const cond=tubeStates.reduce((v,t)=>v+t.cond,0);
+    let wo=evap?tubeStates.slice(-s.across).reduce((v,t)=>v+t.airMass*t.wOut,0)/(dry*s.across):w;
+    let cond=tubeStates.reduce((v,t)=>v+t.cond,0);
     const waterError=abs(cond-dry*s.across*(w-wo));
     entry.moistDrift=max(...outW.map((v,i)=>abs(v-beforeW[i])));
     entry.waterError=waterError;
     if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>=minPass && error<tolerance && prevError<2*tolerance && delta<.002 && change<.005 && (!mix||drift<.0001)
         && (!separating||entry.inletDrift<.1)){
-      const airOut=mix?airT(tubeStates.slice(-s.across).reduce((sum,t)=>sum+t.airMass*outH[t.tubeId],0)/(dry*s.across),wo):
-        out.slice(-s.across).reduce((v,t)=>v+t,0)/s.across;
+      const mixH=mix?tubeStates.slice(-s.across).reduce((sum,t)=>sum+t.airMass*outH[t.tubeId],0)/(dry*s.across):null;
+      const mixT=mix?airT(mixH,wo):out.slice(-s.across).reduce((v,t)=>v+t,0)/s.across;
+      const mixed=evap?equilibrateAir(cp,s.atm*1000,mixH,wo,mixT,dew):{t:mixT,w:wo,fog:0};
+      const airOut=mixed.t,outletWater=mixed.fog*dry*s.across;
+      wo=mixed.w;
+      cond+=outletWater;
+      const mixedWater=tubeStates.reduce((v,t)=>v+t.mixedWater,outletWater);
+      if(mixedWater>0) warnings.add("混風達飽和，總除濕量含混風析水，忽略液水顯焓。");
       const state=outlet(prop,end.p,end.h,end.tout),{phase}=state;
       const energy=s.mass*(hin-end.h);
       const outletH=checked(cp.HAPropsSI("H","T",airOut+273.15,"W",wo,"P",s.atm*1000),"出風焓");
@@ -706,15 +758,26 @@ export function solveNetworkTrial(cp,s,links,progress){
       else if(imbalance>.1) warnings.add("兩側熱量差超過 0.1%，請檢查逐排混風近似與迭代殘差。");
       if(evap && phase!=="過熱蒸氣") warnings.add("出口未達過熱蒸氣。");
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
-      const pressureAir=distribution?distributedAirPressure(cp,s,bankAll,distribution.cells,tubeStates):
+      const wetTubes=tubeStates.map(t=>t.detail?.g.wetAir).filter(Boolean);
+      // For uniform wet coils use the same upstream fractions as the
+      // uniform enthalpy solver, including the two staggered edge strips.
+      const cells=distribution?.cells??(wetTubes.some(wet=>wet.factor>0)?feeders.map((inputs,i)=>({
+        amr:tubeStates[i].airMass/(dry*s.across),ratio:1,
+        feeds:inputs.map(([id,width])=>[id,width/s.across])
+      })):null);
+      const pressureAir=cells?distributedAirPressure(cp,s,bankAll,cells,tubeStates):
         airPressure(cp,s,bankAll,airOut,wo);
+      if(wetTubes.length){
+        const average=key=>wetTubes.reduce((sum,wet)=>sum+wet[key],0)/count;
+        wetSources(s,pressureAir,{length:average("length"),factor:average("factor")},warnings);
+        for(const wet of wetTubes) if(wet.reason) warnings.add(wet.reason);
+      }
       // Identical tubes each own 1/count of the external heat-transfer area.
       pressureAir.meanHa=tubeStates.reduce((sum,t)=>sum+t.ha,0)/count;
       // Local Re can enter the band even when the inlet Re is outside it.
       const blended=tubeStates.filter(t=>t.heatBlended).length;
       if(blended) pressureAir.sources.heat+=" · "+blended+" / "+count+" 管採平滑過渡";
       if(pressureAir.warning) warnings.add(pressureAir.warning);
-      if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
       const models=modelNames(s,pressureAir);
       if(pin-end.p>pin*.03) warnings.add("管內壓降超過入口壓力 3%，建議增加基礎分段並比較結果。");
       // Parallel paths contribute in proportion to their mass fractions.
@@ -755,8 +818,8 @@ export function solveNetworkTrial(cp,s,links,progress){
       const shr=energy===0?null:cond===0?1:dryMass*(outletH-hDryIn)/energy;
       const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
       const summary=capacity(energy,shr,imbalance);
-      const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {maxPass,headers,flowCV,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      const rhOut=mixed.saturated?100:100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
+      return {maxPass,headers,flowCV,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,surfaceWater:cond-mixedWater,mixedWater,outletWater,w,wo,waterError:abs(cond-dryMass*(w-wo)),balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:pressureAir.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p};
