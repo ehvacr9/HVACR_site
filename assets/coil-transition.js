@@ -45,8 +45,8 @@ function selectBand(style,power,lowFit,highFit){
 // One immutable plan per factor. All tubes share geometry, never inlet Re
 // or fluid state. A geometry change replaces the entry, including in workers.
 const plans=new Map();
-export function surfaceFactor(style,re,power,{n,a,b,dc,dh,fs,d,p},lowFit,highFit){
-  const key=[n,a,b,dc,dh,fs,d,p],id=style+power;
+export function surfaceFactor(style,re,power,{n,a,b,dc,dh,fs,d,p,k},lowFit,highFit){
+  const key=[n,a,b,dc,dh,fs,d,p,k],id=style+power;
   let plan=plans.get(id);
   if(!plan||!key.every((v,i)=>v===plan.key[i])){
     plan={key,band:Object.freeze(selectBand(style,power,lowFit,highFit))};

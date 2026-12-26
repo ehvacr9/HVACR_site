@@ -1,4 +1,4 @@
-import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=1";
+import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=2";
 // Literature identifiers in coil-sources.js. SI, Darcy factors (4 × Fanning).
 const {max,min,sqrt,log,PI}=Math;
 
@@ -6,9 +6,17 @@ const {max,min,sqrt,log,PI}=Math;
 export const waveGeometry={pd:1.08,xf:4.58};
 export const waveSlope=waveGeometry.pd/waveGeometry.xf;
 
+// Dimensions in mm. Keep the selected tooling in dry sections and controls.
+// The second set lies inside the wet-study envelopes, not a change in wetness.
+export function finDimensions(s={}){
+  return s.finProfile==="study"
+    ?{pd:1.32,xf:4.58,ss:1.5,sh:.76,lh:1.07,lp:2.1}
+    :{...waveGeometry,ss:2.2,sh:.99,lh:1.4,lp:2.4};
+}
+
 // Hp7.for AIRHT5 -> Airhtc.for PLAIN1, SLIT2, FLOUV1. Wave uses Wang (2002).
 // a=transverse, b=longitudinal, p=fin pitch, d=bare OD, dc=collar OD.
-export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
+export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace,s) {
   function product(branch,constant,terms){
     if(trace) Object.assign(trace,{branch,constant,terms});
     return terms.reduce((j,[,base,power])=>j*base**power,constant);
@@ -19,8 +27,8 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
   if(style==="wave"){
     // Wang, Hwang & Lin (2002), IJR 25, p. 678, Eqs. (31)–(37).
     // Both Re and Dh use the minimum flow area. Fs is clear spacing.
-    const fs=p-t,k=waveSlope;
-    const result=surfaceFactor("wave",re,1,{n,a,b,dc,dh,fs},R=>{
+    const {pd,xf}=finDimensions(s),fs=p-t,k=pd/xf;
+    const result=surfaceFactor("wave",re,1,{n,a,b,dc,dh,fs,k},R=>{
       const z=log(n*k);
       const q=-.0316-.0171*z;
       const j1=.0045-.491*R**q*v**(-.109*z)*
@@ -36,7 +44,7 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
         ["reF",R,j1],["Dc/dhF",dc/dh,j2],["fs/Pt",fs/a,-1.03],
         ["Pl/Dc",b/dc,.432],["tanTheta",k,-.692],["Nr",n,-.737]);
     });
-    if(trace) Object.assign(trace,result,{wave:true,fs,tanTheta:k,...waveGeometry,method:result.branch,branch:"波浪型鰭片 · "+result.branch});
+    if(trace) Object.assign(trace,result,{wave:true,fs,tanTheta:k,pd,xf,method:result.branch,branch:"波浪型鰭片 · "+result.branch});
     return result.value;
   }
   if(style==="slit"||style==="louver"){
@@ -44,7 +52,7 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
     // Wang, Lee & Sheu (2001), ReDc = 700 for 3–6 rows.
     // Wang et al. (1999), round-tube louver, ReDc = 1000 for all rows.
     // Slopes include every Re-dependent exponent of Re × j.
-    const k=slit?2.2/.99:1.4/2.4,h=diameter(0);
+    const {ss,sh,lh,lp}=finDimensions(s),k=slit?ss/sh:lh/lp,h=diameter(0);
     function low(R){
       if(slit){
         const e=-.2555-.0312/gap-.0487*n;
@@ -76,7 +84,7 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
         ["Pl/Pt",v,.0814*(r-3)],["Nr",n,.3545]);
     }
     const result=slit&&n<=2?{...high(re),branch:"一般式"}:
-      surfaceFactor(style,re,1,{n,a,b,dc,dh:h,fs:p-t,d,p},low,high);
+      surfaceFactor(style,re,1,{n,a,b,dc,dh:h,fs:p-t,d,p,k},low,high);
     if(trace) Object.assign(trace,result,{method:result.branch,branch:name+" · "+result.branch});
     return result.value;
   }

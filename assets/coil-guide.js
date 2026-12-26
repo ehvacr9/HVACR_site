@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=43";
+import {fluidLabel,groups} from "./coil-model.js?v=44";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -156,7 +156,8 @@ const extra={
   routes:["管號序列","每路一行，依冷媒流向輸入數字，每支管恰好使用一次。行數等於迴路數時直連出口集管，多出的一行為共同尾管。"],
   airProfileMode:["進風分布","沒有量測資料時維持均勻進風。量測分布依各高度風速積分並保持總風量，逐管計算氣側熱傳與壓降。風量加權的等效壓降不代表各高度靜壓差相同。"],
   airProfile:["外框尺寸與測點","首行輸入外框高 H 和頂緣至首管中心距 d。後續輸入向下量的測點位置 y 和風速 V。有效範圍扣除上下各 3 mm。","y, V","mm, m/s"],
-  wetModel:["蒸發器濕面修正","平板型濕段的顯熱與摩擦因子依 Wang 等（1997）計算。乾面對照只停用因子修正，仍計入除濕。"],
+  finProfile:["鰭片細部尺寸","標準與試驗規格的壓紋尺寸不同。所選尺寸同時用於乾面與濕面，管徑、節距與片厚仍須按實際資料輸入。"],
+  wetModel:["蒸發器濕面修正","依片型、幾何與局部雷諾數選用濕面顯熱及摩擦因子。超出範圍保留乾面因子並提示。乾面對照只停用因子修正，仍計入除濕。"],
   airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
   airDrop:["空氣側壓降","乾面自動式已包含進出口損失。平板濕面式採分列式，依各管濕段權重另估進出口損失。","f"],
   refHeat:["冷媒側熱傳","選擇兩相區熱傳關聯式。","hᵣ"],
@@ -295,7 +296,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
     const info=key==="faceSpeed"?["盤管面速",extra.faceSpeed[1]]:key==="sat" && !$("estimate").checked && $("control").value==="outlet"?
       ["出口露點","指定出口飽和蒸氣露點，入口壓力由逐管壓降反求。"]:
       key==="paths" && !$("estimate").checked?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:
-      key?.startsWith("header")||key?.startsWith("airProfile")?extra[key].slice(0,2):definitions[key];
+      key==="finProfile"||key==="wetModel"||key?.startsWith("header")||key?.startsWith("airProfile")?extra[key].slice(0,2):definitions[key];
     caption.textContent=info?info.join("　"):index===5?$("route-info").textContent && !$("estimate").checked?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
       index===6?"上列為空氣側，下列為冷媒側。實際代入值見計算過程。":
       index===7?$("grid-info").textContent:"聚焦參數以查看尺寸與工況定義。";
@@ -453,7 +454,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
         mark("fp",spanX([a,96],[b,96],75)+
           line(`M${a} 87V156M${b} 87V156`,"center")+
           label(247,55,"鰭片節距 "+sub("F","p")+" = "+value("fp")+" mm"))+
-        mark("styleFin",label(245,314,$("styleFin").selectedOptions[0].text+" · 中心至中心"))+
+        mark(key==="finProfile"?key:"styleFin",label(245,314,$("styleFin").selectedOptions[0].text+" · "+(key==="finProfile"?$("finProfile").selectedOptions[0].text+" mm":"中心至中心")))+
         note(247,343,"淨間距 s = "+sub("F","p")+" − "+S.th+" = "+fmt(num("fp")-num("th"))+" mm")+
         rect(535,198,365,40,"url(#copper)","#9a3412")+
         `<path d="M${u} 102V177Q${u} 198 ${u+21} 198H872V184H${v+14}Q${v} 184 ${v} 170V102Z" style="fill:url(#alloy);stroke:#526d7a"/>`+

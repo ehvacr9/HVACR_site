@@ -1,4 +1,4 @@
-import {faceArea} from "./coil-model.js?v=43";
+import {faceArea} from "./coil-model.js?v=44";
 
 const fmt=(x,d=2)=>String(Number(x.toFixed(d)));
 const clamp=t=>Math.max(0,Math.min(1,t));

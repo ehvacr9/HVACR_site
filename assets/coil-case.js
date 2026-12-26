@@ -31,11 +31,17 @@ export function caseRows(r,s){
         ["B"+(i+1)+" 分流比","%",share*100],["B"+(i+1)+" 進口集管壓降","Pa",r.headers?.paths[i].inlet??0],
         ["B"+(i+1)+" 出口集管壓降","Pa",r.headers?.paths[i].outlet??0]])
     ]:[]),
+    ...(r.pressureAir.sources.fin?.profileSize?[["鰭片細部尺寸","mm",r.pressureAir.sources.fin.profileSize]]:[]),
     ["進風分布","",r.distribution?"量測分布":"均勻進風"],
     ["氣側面積平均熱傳係數","W/(m²·K)",r.pressureAir.meanHa??g.ha],
     ...(s.mode==="evap"?[
       ["濕段長度占比","%",100*(r.pressureAir.wet?.length??0)],
       ["濕面修正權重","%",100*(r.pressureAir.wet?.factor??0)],
+      ...(r.pressureAir.wet?.filmData?[
+        ["水膜雷諾數","",r.pressureAir.wet.filmData.filmRe],
+        ["單排單位寬度凝結量","kg/(m·s)",r.pressureAir.wet.filmData.gamma],
+        ["液水動力黏度","Pa·s",r.pressureAir.wet.filmData.waterMu]
+      ]:[]),
       ["濕面修正設定","",s.wetModel==="dry"?"乾面對照":"自動"]
     ]:[]),
     ...(r.pressureAir.local?[

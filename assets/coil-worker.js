@@ -1,6 +1,6 @@
-import {solveTarget} from "./coil-target.js?v=27";
+import {solveTarget} from "./coil-target.js?v=28";
 import init from "./coolprop/coolprop.js";
-import {solve,solveNetwork} from "./coil-model.js?v=43";
+import {solve,solveNetwork} from "./coil-model.js?v=44";
 let cp;
 onmessage=async ({data})=>{
   try {

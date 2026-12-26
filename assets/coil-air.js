@@ -1,17 +1,21 @@
-import {wetLoss} from "./coil-wet.js?v=1";
+import {wetLoss} from "./coil-wet.js?v=2";
 import {studies} from "./coil-sources.js?v=5";
-import {waveGeometry,waveSlope} from "./coil-correlations.js?v=10";
-import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=1";
+import {finDimensions} from "./coil-correlations.js?v=11";
+import {surfaceFactor,surfaceFit} from "./coil-transition.js?v=2";
 
 const transition="本站依管排數、管距、管徑與鰭片淨間距分別調整 j、f 過渡帶";
 
 // Dry surface heat transfer and friction are selected independently.
-export const fins={
-  plain:{name:"平板型鰭片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
-  wave:{name:"波浪型鰭片",j:"wave",geometry:`錯列人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。原式 (31)、(35) 以 Re = 1000 分段，${transition}`,f:"wave",terms:`淨間距 Fs、波紋角 θ、管距及排數。原式 (38)、(43) 以 Re = 1000 分段，${transition}`},
-  slit:{name:"裂口型鰭片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。1～2 排採一般式，3～6 排在 Re 700 附近自適應過渡",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
-  louver:{name:"百葉窗型鰭片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。Re 1000 附近自適應過渡",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
-};
+function finOptions(s){
+  const {pd,xf,lh,lp,ss,sh}=finDimensions(s);
+  return {
+    plain:{name:"平板型鰭片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
+    wave:{name:"波浪型鰭片",j:"wave",profileLabel:"波高 Pd × 半波投影長 Xf",profileSize:`${pd} × ${xf}`,geometry:`錯列人字波紋，波高 Pd ${pd} mm、半波投影長 Xf ${xf} mm。原式 (31)、(35) 以 Re = 1000 分段，${transition}`,f:"wave",terms:`淨間距 Fs、波紋角 θ、管距及排數。原式 (38)、(43) 以 Re = 1000 分段，${transition}`},
+    slit:{name:"裂口型鰭片",j:"slitJ",profileLabel:"縫寬 SS × 縫高 SH",profileSize:`${ss} × ${sh}`,geometry:`縫寬 SS ${ss} mm、縫高 SH ${sh} mm。1～2 排採一般式，3～6 排在 Re 700 附近自適應過渡`,f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
+    louver:{name:"百葉窗型鰭片",j:"louver",profileLabel:"窗高 Lh × 窗距 Lp",profileSize:`${lh} × ${lp}`,geometry:`窗高 SLH ${lh} mm、節距 SLP ${lp} mm。Re 1000 附近自適應過渡`,f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
+  };
+}
+export const fins=finOptions(),studyFins=finOptions({finProfile:"study"});
 // Match the data reduction of the actual correlation, not just the fin shape.
 // Wang, Recent Progress on Airside Performance..., Table 6, note 1 (round
 // tubes): plain Eq. 24 and louver Eqs. 78, 83. Kim & Jacobi CR-26, App. A,
@@ -20,12 +24,12 @@ const frictionBases={
   plain:{label:"合併式",note:"平板型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。"},
   louver:{label:"合併式",note:"百葉窗型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。扁管資料須另核對。"},
   slitF:{label:"合併式",note:"Kim 與 Jacobi 報告附錄 A 反算 f 時只扣除密度變化項，進出口損失已包含在 f 內。"},
-  wave:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，採名義波紋角 ${(Math.atan(waveSlope)*180/Math.PI).toFixed(2)}°。式 (38)、(43) 不另加 Kc、Ke，${transition}。`},
+  wave:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，波紋角依所選波高及半波投影長計算。式 (38)、(43) 不另加 Kc、Ke，${transition}。`},
   combined:{label:"合併式",note:"自訂 f 已含進出口損失，只另計密度變化的影響。"},
   core:{label:"分列式",separate:true,note:"自訂 f 僅含芯體摩擦。依同一試驗基準另計進口收縮與出口擴張損失。"}
 };
 export function airSources(s,trace,local=false){
-  const fin=fins[s.styleFin??"plain"];
+  const fin=(s.finProfile==="study"?studyFins:fins)[s.styleFin??"plain"];
   if(!fin) throw new RangeError("不支援此鰭片形狀。");
   const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name+
     (trace?.band?(local?" · 局部":" · 進風基準")+trace.method:"");
@@ -40,7 +44,8 @@ export function airSources(s,trace,local=false){
 // It is NOT the pipe Darcy friction factor. Retain each unrounded exponent.
 export function frictionFactor(s,g,reF,dhF,areaRatio){
   const {n,p,t,dc,a,b}=g;
-  const r=Math.log(reF),u=p/dc,v=b/a,h=1.4/2.4;
+  const {pd,xf,lh,lp}=finDimensions(s);
+  const r=Math.log(reF),u=p/dc,v=b/a,h=lh/lp;
   function product(constant,...terms){
     return {constant,terms,f:terms.reduce((x,[,base,power])=>x*base**power,constant)};
   }
@@ -52,8 +57,8 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
     case "wave":{
       // Wang, Hwang & Lin (2002), IJR 25, 678–679, Eqs. (38)–(47).
       // Fs is the clear fin spacing. Dh = 4 Ac L / Ao with L = Nr Pl.
-      const fs=p-t,k=waveSlope;
-      const result=surfaceFactor("wave",reF,2,{n,a,b,dc,dh:dhF,fs},R=>{
+      const fs=p-t,k=pd/xf;
+      const result=surfaceFactor("wave",reF,2,{n,a,b,dc,dh:dhF,fs,k},R=>{
         const r=Math.log(R);
         const f1=-.574-.137*(r-5.26)**.245*(a/dc)**(-.765)*(dc/dhF)**(-.243)
           *(fs/dhF)**(-.474)*k**(-.217)*n**.035;
@@ -71,7 +76,7 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
           ["reF",R,f1],["tanTheta",k,f2],["fs/Pl",fs/b,f3],["Pl/Dc",b/dc,-.306+3.63*k],
           ["Dc/dhF",dc/dhF,.383],["Pl/Pt",v,-.247]);
       });
-      return {...result,wave:true,fs,tanTheta:k,...waveGeometry,f:result.value};
+      return {...result,wave:true,fs,tanTheta:k,pd,xf,f:result.value};
     }
     case "slit":
       return product(1.024,["Re",reF,-.5123],["Fp/Dc",u,-.7315],["Nr Pl/Dc",n*b/dc,.1666]);
@@ -90,11 +95,12 @@ export function frictionFactor(s,g,reF,dhF,areaRatio){
 
 // Table 2 ranges for the 61-sample fit. Outside the envelope report the
 // extrapolation; never silently fall back to a different loss definition.
-function waveRange(g){
+function waveRange(g,s){
+  const {xf,pd}=finDimensions(s);
   const checks=[
     ["Dc",g.dc*1000,7.66,16.85],["Pt",g.a*1000,21,38.1],["Pl",g.b*1000,12.7,33],
-    ["Fp",g.p*1000,1.21,6.43],["Nr",g.n,1,6],["Xf",waveGeometry.xf,3.175,8.25],
-    ["θ",Math.atan(waveSlope)*180/Math.PI,5.3,18.5]
+    ["Fp",g.p*1000,1.21,6.43],["Nr",g.n,1,6],["Xf",xf,3.175,8.25],
+    ["θ",Math.atan(pd/xf)*180/Math.PI,5.3,18.5]
   ];
   return checks.filter(([,x,min,max])=>x<min-1e-10||x>max+1e-10)
     .map(([key,,min,max])=>key+" "+min+"–"+max+(key==="Nr"?"":key==="θ"?"°":" mm"));
@@ -116,7 +122,7 @@ export function airPressure(cp,s,g,airOut,wo,strip=null){
   if(!(reF>=300&&reF<=8000&&f>0&&f<1)) throw new RangeError("最窄流道的 Re 或摩擦因子超出工具範圍，請檢查風量、管距及鰭片幾何。");
   const sources=airSources(s,g.colburnTrace,!!strip);
   const automatic=[s.airHeat!=="power"?"j":"",s.airDrop!=="power"?"f":""].filter(Boolean).join("、");
-  const outside=s.styleFin==="wave"&&automatic?waveRange(g):[];
+  const outside=s.styleFin==="wave"&&automatic?waveRange(g,s):[];
   const rangeWarning=outside.length?"波浪型 "+automatic+" 超出 Wang 等（2002）表 2 範圍（"+outside.join("、")+"），屬外推估算。":"";
   const warning=[rangeWarning,g.colburnTrace.band?.warning&&sources.fin.name+" j "+g.colburnTrace.band.warning,
     factor.band?.warning&&"波浪型 f "+factor.band.warning].filter(Boolean).join(" ");

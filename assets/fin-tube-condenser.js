@@ -1,19 +1,20 @@
+import {wetStudies,filmBasis,wetGeometryIssue} from "./coil-wet.js?v=2";
 import {studies} from "./coil-sources.js?v=5";
 import {connectCircuits} from "./coil-circuits.js?v=8";
-import {math} from "./coil-math.js?v=20";
-import {airSources,fins} from "./coil-air.js?v=10";
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=8";
+import {math} from "./coil-math.js?v=21";
+import {airSources,fins,studyFins} from "./coil-air.js?v=11";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=9";
 import init from "./coolprop/coolprop.js";
 import {connectAirProfile} from "./coil-air-profile.js?v=2";
-import {connectAirView} from "./coil-air-view.js?v=3";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=31";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=43";
+import {connectAirView} from "./coil-air-view.js?v=4";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=32";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=44";
 import {presetRoutes} from "./coil-routing.js?v=10";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=24";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=25";
 
-import {connectGuide} from "./coil-guide.js?v=52";
+import {connectGuide} from "./coil-guide.js?v=53";
 
-import {reportHTML} from "./coil-report.js?v=16";
+import {reportHTML} from "./coil-report.js?v=17";
 const $=id=>document.getElementById(id);
 const form=$("coil"), status=$("status"), results=$("results");
 let worker,evap;
@@ -69,8 +70,9 @@ function parameterCard(index){
     <label><input type="radio" name="pattern" id="inline" value="inline"><span>順排${subtitle("Inline")}</span></label>
   </div>`:""}
   ${index===4?`<label><span>鰭片形狀${subtitle(terms.styleFin)}</span><select id="styleFin">${Object.entries(fins).map(([id,fin])=>`<option value="${id}">${fin.name}</option>`).join("")}</select></label>
+  <label hidden><span>鰭片細部尺寸${subtitle("Fin Profile · mm")}</span><select id="finProfile"><option value="nominal">標準</option><option value="study">試驗</option></select></label>
   `:""}
-  </div>${index===0?'<small id="air-info" aria-live="polite"></small>':""}${index===2?"<small>順排僅供圖解比較。計算採錯列。</small>":""}${index===1?'<small id="flow-info" aria-live="polite"></small><small id="fluid-info"></small>':""}</div></div>`;
+  </div>${index===4?'<small id="profile-spec" hidden></small>':""}${index===0?'<small id="air-info" aria-live="polite"></small>':""}${index===2?"<small>順排僅供圖解比較。計算採錯列。</small>":""}${index===1?'<small id="flow-info" aria-live="polite"></small><small id="fluid-info"></small>':""}</div></div>`;
 }
 $("parameters").innerHTML=[2,3,4,0,1].map(parameterCard).join("");
 $("air-info").after($("air-profile-template").content);
@@ -122,7 +124,7 @@ const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass
 const updateGuide=connectGuide(evapDefaults);
 const profile=connectAirProfile($);
 const airView=connectAirView($);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=44",import.meta.url),{type:"module"});
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=45",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -194,16 +196,30 @@ function updateModels(){
   const selector=$("lossBasis");
   $("wet-field").hidden=$("wet-hint").hidden=!evap;
   const plain=styleFin==="plain",manual=airHeat==="power"&&airDrop==="power";
-  $("wetModel").disabled=!evap||!plain||manual;
+  const profile=$("finProfile"),study=wetStudies[styleFin];
+  profile.closest("label").hidden=$("profile-spec").hidden=profile.disabled=plain;
+  if(!plain){
+    const {profileLabel:label,profileSize:standard}=fins[styleFin],sample=studyFins[styleFin].profileSize;
+    profile.options[0].text="標準 "+standard;
+    profile.options[1].text="試驗 "+sample;
+    $("profile-spec").textContent=label+"（mm）。乾濕面共用尺寸。"+(evap?"濕面修正須選試驗規格，並符合管排與鰭片範圍。":"");
+  }
+  $("wetModel").disabled=!evap||manual;
   $("wet-definition").hidden=$("wetModel").disabled||$("wetModel").value==="dry";
-  $("wet-hint").textContent=!plain?"此片型未套用平板濕面式。除濕仍採焓差與濕鰭效率。":
+  $("wet-definition").innerHTML=study.title+'濕面採 <a target="_blank" rel="noopener" href="'+study.url+'">'+study.name+"</a>。錯列 "+study.range.replaceAll("<","&lt;")+(study.basis??filmBasis)+" 超出範圍的管段沿用乾面因子，保留除濕與濕鰭效率。";
+  const dimensions=Object.fromEntries(["pt","pl","fp","th","od","rows"].map(id=>[id,$(id).valueAsNumber]));
+  const issue=wetGeometryIssue({...dimensions,styleFin,finProfile:profile.value});
+  $("wet-hint").textContent=
     manual?"沿用自訂 j、f，不另加濕面修正。":$("wetModel").value==="dry"?"沿用乾面因子，保留焓差除濕，供同工況對照。":
-    "Wang 等（1997）平板型 2、4、6 排。濕段修正自動選用的因子，自訂值維持不變。";
+    issue?issue:
+    study.name+" · "+study.range+" 自訂因子保持不變。";
   $("basis-field").hidden=selector.disabled=airDrop!=="power";
   if(selector.disabled) selector.value="combined";
-  const {fin,heat,loss,basis}=airSources({styleFin,airHeat,airDrop,lossBasis:selector.value});
+  const {fin,heat,loss,basis}=airSources({styleFin,finProfile:profile.value,airHeat,airDrop,lossBasis:selector.value});
   renderPressureBasis(basis);
   for(const tr of $("fin-rows").rows){
+    const id=tr.dataset.fin;
+    tr.cells[1].lastChild.textContent=(id===styleFin?fin:fins[id]).geometry;
     tr.classList.toggle("active",tr.dataset.fin===styleFin&&(airHeat==="auto"||airDrop==="auto"));
     tr.cells[1].classList.toggle("custom",airHeat!=="auto");
     tr.cells[2].classList.toggle("custom",airDrop!=="auto");
@@ -347,6 +363,7 @@ function syncAirFlow(){
 function values(){
   syncAirFlow();
   const s={styleFin:$("styleFin").value,rifled:$("surfaceType").value==="rifled",mode:evap?"evap":!$("estimate").checked?"dew":"pt",fluid:$("fluid").value};
+  if(s.styleFin!=="plain") s.finProfile=$("finProfile").value;
   if(!$("wetModel").disabled) s.wetModel=$("wetModel").value;
   for(const id of ["airHeat","airDrop","refHeat","refDrop","lossBasis"]) s[id]=$(id).value;
   for(const input of form.querySelectorAll("input[type=number][name]:enabled")) s[input.name]=input.valueAsNumber;

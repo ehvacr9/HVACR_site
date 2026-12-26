@@ -1,5 +1,5 @@
-import {wetBand} from "./coil-wet.js?v=1";
-import {math} from "./coil-math.js?v=20";
+import {wetBand,wetStudies,filmBasis} from "./coil-wet.js?v=2";
+import {math} from "./coil-math.js?v=21";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -188,22 +188,26 @@ function waterBalance(r){
 function wetLines(g,loss){
   const wet=g.wetAir;
   if(!wet?.factor) return wet?.reason?"<p>"+escape(wet.reason)+"</p>":"";
-  const b={...g,cp:g.air.cp,wetRatio:wet.epsilon,wetShare:wet.factor,wetJ:wet.j,wetH:wet.ha,
+  const study=wetStudies[wet.style],film=wet.filmData;
+  const b={...g,...film,cp:g.air.cp,wetRatio:wet.epsilon,wetShare:wet.factor,wetJ:wet.j,wetH:wet.ha,
     wetF:wet.f,dryF:loss.factor.f,sigmaAir:loss.sigmaAir};
   const row=(symbol,label,formula,v,u)=>line(symbol,label,formula,b,v,u);
-  return "<p>Wang、Hsieh、Lin（1997）式 (24)–(28) · 平板型濕面。顯熱因子不含潛熱，β 為各實算段修正權重按段長加權之和。</p>"+
+  return "<p>"+escape(study.name+" · "+study.title)+"濕面。顯熱因子不含潛熱，β 為各實算段修正權重按段長加權之和。</p>"+
     table(["濕段長度占比","修正權重 β"],[[wet.length,wet.factor]])+
-    row("wetRatio","外表面積比","outer / apo",wet.epsilon)+
-    (wet.heat?row("wetJ","全濕顯熱因子",g.n===4?"0.29773 × reF^(−0.364) × wetRatio^(−0.168)":
-      "0.4 × reF^(−0.468 + 0.04076 × n) × wetRatio^0.159 × n^(−1.261)",wet.j)+
+    (wet.jFit?"":row("wetRatio","外表面積比","outer / apo",wet.epsilon))+
+    (wet.heat?(wet.jFit?factorLine("wetJ","全濕顯熱因子",wet.jFit,wet.j):row("wetJ","全濕顯熱因子",g.n===4?"0.29773 × reF^(−0.364) × wetRatio^(−0.168)":
+      "0.4 × reF^(−0.468 + 0.04076 × n) × wetRatio^0.159 × n^(−1.261)",wet.j))+
       row("wetH","全濕氣膜係數","wetJ × fluxF × cp / pr^(2/3)",wet.ha,filmUnit)+
       row("meanJ","平均熱傳因子","j + wetShare × (wetJ − j)",wet.meanJ)+
       row("meanHa","平均氣膜係數","ha + wetShare × (wetH − ha)",wet.meanHa,filmUnit):"")+
-    (wet.drop?row("wetF","全濕摩擦因子","28.209 × reF^(−0.5653) × n^(−0.1026) × (p/dc)^(−1.3405) × wetRatio^(−1.3343)",wet.f)+
+    (film?table(["全盤表面凝結 kg/s","管長 m","凝結加權表溫 °C","液水黏度 Pa·s"],[[film.waterFlow,film.width,film.waterTemp,film.waterMu]])+
+      row("gamma","單排單位寬度凝結量","waterFlow / (width × n)",film.gamma,"kg/(m·s)")+
+      row("filmRe","水膜雷諾數","2 × gamma / waterMu",film.filmRe):"")+
+    (wet.drop?(wet.fFit?factorLine("wetF","全濕摩擦因子",wet.fFit,wet.f):row("wetF","全濕摩擦因子","28.209 × reF^(−0.5653) × n^(−0.1026) × (p/dc)^(−1.3405) × wetRatio^(−1.3343)",wet.f))+
       row("f","乾濕加權摩擦因子","dryF + wetShare × (wetF − dryF)",loss.f)+
-      "<p>乾面 f 已含進出口損失，濕面式 (25) 的進出口係數另以高 Re 近似曲線估算。收縮僅計首排，回復僅計末排。</p>"+
+      (wet.fFit?"<p>"+escape(study.basis??filmBasis)+"</p>":"<p>乾面 f 已含進出口損失，濕面式 (25) 的進出口係數另以高 Re 近似曲線估算。收縮僅計首排，回復僅計末排。</p>"+
       row("kc","加權進口收縮係數","wetShare × 0.42 × (1 − sigmaAir²)²",loss.kc)+
-      row("ke","加權出口擴張係數","wetShare × (1 − sigmaAir)²",loss.ke):"");
+      row("ke","加權出口擴張係數","wetShare × (1 − sigmaAir)²",loss.ke)):"");
 }
 
 function airSummary(loss){

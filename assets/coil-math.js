@@ -10,6 +10,8 @@ const symbols={
   tapP:"P_end,i",exitP:"P_*,i",mixedP:"P_m",pathError:"ε_P,i",firstDP:"ΔP_1",
   oldShare:"w_i",newShare:"w_i′",relaxation:"α",pathWeight:"a_i",weightSum:"a_sum",pathMass:"ṁ_i",
   surfaceWater:"ṁ_s",mixedWater:"ṁ_mix",
+  Lp:"L_p",Pd:"P_d",Xf:"X_f",Fs:"F_s",
+  waterFlow:"ṁ_w",waterMu:"μ_w",gamma:"Γ",filmRe:"Re_film",width:"W",
   wetRatio:"ε",wetShare:"β",wetBlend:"β_s",wetLimit:"ΔT_b",wetX:"ξ",wetJ:"j_w",wetF:"f_w",
   dryF:"f_d",wetH:"h_a,w",haWet:"h_a,s",meanHa:"h_a,m",meanJ:"j_m",raWet:"R_a,w",
   airWeight:"w_i",stripDrop:"ΔP_r,i",weightedDrop:"wΔP_r,i",stripHeight:"Δy_i",profileH:"H",

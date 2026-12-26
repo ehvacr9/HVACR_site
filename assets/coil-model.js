@@ -1,11 +1,11 @@
-import {wetSurface,wetWeight,wetSources} from "./coil-wet.js?v=1";
+import {wetSurface,wetWeight,wetSources,finishFilm} from "./coil-wet.js?v=2";
 import {modelNames} from "./coil-sources.js?v=5";
-import {airPressure,distributedAirPressure} from "./coil-air.js?v=10";
+import {airPressure,distributedAirPressure} from "./coil-air.js?v=11";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js?v=3";
 import {balanceStep} from "./coil-balance.js";
 import {headerGeometry,divideHeader,collectHeader} from "./coil-headers.js?v=4";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=10";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=11";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
@@ -84,7 +84,7 @@ function bank(s,air) {
   const re=wave?reF:flux*dc/air.mu;
   requireValid(re>=300 && re<=8000,"空氣側 Re 超出本工具限制（300–8000），請調整風量或迎風面積。");
   const colburnTrace={};
-  const j=s.airHeat==="power"?s.jC*re**s.jM:colburn(s.styleFin,n,re,d,dc,a,b,p,t,dh,colburnTrace);
+  const j=s.airHeat==="power"?s.jC*re**s.jM:colburn(s.styleFin,n,re,d,dc,a,b,p,t,dh,colburnTrace,s);
   if(s.airHeat==="power") Object.assign(colburnTrace,{branch:"自訂 j 冪律",constant:s.jC,terms:[["Re",re,s.jM]]});
   const pr=air.cp*air.mu/air.k;
   const ha=j*flux*air.cp/pr**(wave?2/3:.66667);
@@ -244,7 +244,7 @@ function solveCore(cp,s,steps,section) {
   let acceleration=0, bubbleLocal=bubble, glideLocal=glide;
   const critical=pin/reduced;
   const baseSteps=steps;
-  let refinements=0,pressureUpdates=0,lastWet,hDew,wetLength=0,wetFactor=0;
+  let waterMoment=0,refinements=0,pressureUpdates=0,lastWet,hDew,wetLength=0,wetFactor=0;
   let fit;
   for(let n=0;n<baseSteps;n++) {
     const pending=[1];
@@ -468,6 +468,7 @@ function solveCore(cp,s,steps,section) {
       }
       energy+=delta;
       cond+=moisture*weight;
+      if(moisture>0) waterMoment+=surface*moisture*weight;
       film+=surface*weight;
       h=next;
       profile.push(endTemp);
@@ -475,7 +476,7 @@ function solveCore(cp,s,steps,section) {
   }
   if(wetLength){
     const factor=min(1,wetFactor);
-    g.wetAir={...fit,length:min(1,wetLength),factor,
+    g.wetAir={...fit,waterMoment,waterFlow:cond,length:min(1,wetLength),factor,
       meanHa:fit.heat?g.ha+factor*(fit.ha-g.ha):g.ha,
       meanJ:fit.heat?g.j+factor*(fit.j-g.j):g.j};
   }
@@ -516,6 +517,7 @@ function solveCore(cp,s,steps,section) {
   const summary=capacity(energy,shr,100*residual);
   const trace={saturatedIn,sigma,densityGap,hSolved,hDryIn,records,zoneStats,steps,tubes,perTube,cutLength:s.length/perTube,K,turns,bypass,C,ca,dew,critical,db,
     baseSteps,refinements,pressureUpdates,rhoIn,rhoOut};
+  if(g.wetAir) finishFilm(cp,s,[g.wetAir]);
   const pressureAir=airPressure(cp,s,g,airOut,wo);
   if(pressureAir.warning) warnings.add(pressureAir.warning);
   Object.assign(g,{f:pressureAir.f,dpAir:pressureAir.dpAir});
@@ -759,6 +761,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       if(evap && phase!=="過熱蒸氣") warnings.add("出口未達過熱蒸氣。");
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
       const wetTubes=tubeStates.map(t=>t.detail?.g.wetAir).filter(Boolean);
+      const filmData=finishFilm(cp,s,wetTubes);
       // For uniform wet coils use the same upstream fractions as the
       // uniform enthalpy solver, including the two staggered edge strips.
       const cells=distribution?.cells??(wetTubes.some(wet=>wet.factor>0)?feeders.map((inputs,i)=>({
@@ -769,7 +772,7 @@ export function solveNetworkTrial(cp,s,links,progress){
         airPressure(cp,s,bankAll,airOut,wo);
       if(wetTubes.length){
         const average=key=>wetTubes.reduce((sum,wet)=>sum+wet[key],0)/count;
-        wetSources(s,pressureAir,{length:average("length"),factor:average("factor")},warnings);
+        wetSources(s,pressureAir,{length:average("length"),factor:average("factor"),filmData},warnings);
         for(const wet of wetTubes) if(wet.reason) warnings.add(wet.reason);
       }
       // Identical tubes each own 1/count of the external heat-transfer area.

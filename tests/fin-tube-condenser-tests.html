@@ -374,6 +374,18 @@ try{
   $('[data-page="input"]').click();
   choose("R410A");setFields({pressure:2700});
   $("#evaporator").click();
+  for(const [styleFin,ref,size] of [["wave","5450770620","1.32"],["slit","4822512","0.76"],["louver","00375-0","1.07"]]){
+    setFields({styleFin,finProfile:"nominal"});
+    assert(!$("#wetModel").disabled && $("#wet-hint").textContent.includes("乾面因子"),"標準細部尺寸顯示適用限制 "+styleFin);
+    setFields({finProfile:"study"});
+    if(styleFin==="slit") assert($("#wet-hint").textContent.includes("管外徑"),"試驗規格即時核對未塗層裂口尺寸");
+    assert($("#wet-definition a").href.includes(ref)&&$("#jHint").textContent.includes(size),"乾濕面共用試驗尺寸與濕面文獻 "+styleFin);
+    setFields({wetModel:"dry"});
+    assert($("#wet-definition").hidden&&$("#jHint").textContent.includes(size),"乾面對照保留試驗尺寸");
+    setFields({wetModel:"auto"});
+  }
+  setFields({styleFin:"plain",finProfile:"nominal"});
+  assert($("#finProfile").disabled && $("#finProfile").closest("label").hidden,"平板型不顯示細部規格");
   assert(!$("#mode") && $("#xin").value==="0.2" && $("#drawing-data").textContent.includes("410"),"蒸發器示意");
   setFields({temp:6.914592});
   assert(Math.abs($("#pressure").value-991.776733)<.001,"兩相進口溫度回算壓力");

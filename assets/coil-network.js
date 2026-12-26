@@ -129,8 +129,11 @@ export function networkViews(r,s){
     ["進風 °C",n(s.air),"混合出風 °C",n(r.airOut)],
     ["氣側面積平均 h W/(m²·K)",n(r.pressureAir.meanHa),"進風分布",r.distribution?"量測分布":"均勻進風"],
     ...(evap?[["濕段長度占比 %",n(100*(r.pressureAir.wet?.length??0)),"濕面修正權重 %",n(100*(r.pressureAir.wet?.factor??0))]]:[]),
+    ...(r.pressureAir.wet?.filmData?[["水膜雷諾數",n(r.pressureAir.wet.filmData.filmRe,5),
+      "單排單位寬度凝結量 kg/(m·s)",n(r.pressureAir.wet.filmData.gamma,8)]]:[]),
     r.pressureAir.local?["面積平均 j",n(r.pressureAir.j,6),"面積平均 f",n(r.pressureAir.f,6)]:
       ["入口熱傳因子 j",n(r.bankAll.j,6),"摩擦因子 f",n(r.pressureAir.f,6)],
+    ...(r.pressureAir.sources.fin.profileSize?[["鰭片形狀",r.pressureAir.sources.fin.name,r.pressureAir.sources.fin.profileLabel+" mm",r.pressureAir.sources.fin.profileSize]]:[]),
     ["熱傳依據",r.pressureAir.sources.heat,"壓降依據",r.models[1]],
     [r.pressureAir.local?"風量加權等效壓降 Pa":"空氣壓降估算 Pa",n(r.dpAir),"兩側熱量差 %",n(r.imbalance,5)],
     ["冷媒進口 °C",n(r.tin),"冷媒出口 °C",n(r.tout)],
