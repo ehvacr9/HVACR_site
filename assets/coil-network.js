@@ -1,8 +1,38 @@
+const tubeIds=line=>line.trim().split(/[\s,，]+/).map(Number);
+function checkTube(id,count,assigned){
+  if(!Number.isInteger(id)||id<1||id>count) throw new RangeError("管號須為 1 至 "+count+" 的整數。");
+  if(assigned) throw new RangeError("第 "+id+" 管重複接入。");
+}
+
+// The editor keeps input line order and blank slots. Only a complete
+// configuration may go through parseRoutes and acquire solver links.
+export function routeDraft(text,s){
+  const count=s.rows*s.across,slots=s.paths+1;
+  if(!Number.isInteger(s.rows)||s.rows<1||s.rows>6||!Number.isInteger(s.across)||s.across<2||s.across>100||
+     !Number.isInteger(slots)||slots<3||slots>count) return null;
+  const raw=text.trimEnd().split(/\r?\n/);
+  // Extra blank separators are also accepted by the original text parser.
+  const input=raw.length>slots?raw.filter(line=>line.trim()):raw;
+  if(input.length>slots) throw new RangeError("支路行數須等於迴路數，另填一行共用管。");
+  const lines=Array.from({length:slots},(_,i)=>input[i]?.trim()?tubeIds(input[i]):[]);
+  const owner=new Map();
+  lines.forEach((ids,index)=>{
+    for(const id of ids){
+      checkTube(id,count,owner.has(id));
+      owner.set(id,index);
+    }
+  });
+  const remaining=count-owner.size,empty=lines.filter(line=>!line.length).length;
+  if(remaining<empty) throw new RangeError("剩餘管數不足，每條支路及共用管至少各需 1 支。");
+  const common=s.mode==="evap"?0:slots-1;
+  return {lines,owner,remaining,empty,common,tail:lines[common],paths:lines.filter((_,i)=>i!==common)};
+}
+
 export function parseRoutes(text,s){
   if(!["dew","evap"].includes(s.mode)) throw new RangeError("請選擇冷凝器的露點＋過熱度入口條件。");
   const count=s.rows*s.across;
   if(!Number.isInteger(count)||count<3||count>600) throw new RangeError("請檢查管排數和每排管數。");
-  const paths=text.trim().split(/\r?\n/).filter(v=>v.trim()).map(v=>v.trim().split(/[\s,，]+/).map(Number));
+  const paths=text.trim().split(/\r?\n/).filter(v=>v.trim()).map(tubeIds);
   if(paths.length<3||paths.length!==s.paths+1) throw new RangeError("至少兩條支路，支路行數須等於迴路數，另填一行共用管。");
   // Keep displayed paths in refrigerant flow order. Only IFROM links
   // point upstream, from each evaporator tube to the previous one.
@@ -12,8 +42,7 @@ export function parseRoutes(text,s){
   paths.sort((a,b)=>start(a)-start(b));
   for(const ids of [...paths,tail]){
     ids.forEach((id,i)=>{
-      if(!Number.isInteger(id)||id<1||id>count) throw new RangeError("管號須為 1 至 "+count+" 的整數。");
-      if(links[id-1]!==null) throw new RangeError("第 "+id+" 管重複接入。");
+      checkTube(id,count,links[id-1]!==null);
       links[id-1]=ids[evap?i-1:i+1]??(ids===tail?0:start(tail));
     });
   }

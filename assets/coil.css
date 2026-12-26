@@ -600,10 +600,30 @@ body:has(#cp-loading[open]) {overflow:hidden}
 .circuit-side small {display:block;margin-top:10px;font-size:12px}
 .circuit-sequence {margin-top:10px;color:#17483d;background:#eaf5f1;max-height:160px;overflow:auto}
 .circuit-placeholder {text-align:center;padding:40px 10px}
+.route-tools {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.route-tools strong {border-left:4px solid var(--route);padding:1px 8px;color:var(--route)}
+.route-tools button,.route-list button {background:white;color:#235749;border:1px solid #c3d6d0;border-radius:5px;font:inherit;line-height:1.4;padding:6px 10px}
+.route-tools :is([data-route="next"],[data-route="edit"]) {background:#176650;border-color:#176650;color:white}
+.route-tools button:disabled {color:#7a8c88;background:#f6f9f8;border-color:#e0e9e6;cursor:default}
+.route-tools button:enabled:hover,.route-list button:hover {border-color:#18725e;box-shadow:0 1px 4px #14524124}
+.route-hint {font-size:12px;color:#315d53;margin:-2px 0 10px}
+.route-list {display:grid;gap:7px;position:relative;max-height:520px;overflow:auto;padding:4px;margin:-4px}
+.route-list button {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;min-width:0;padding:8px 10px;text-align:left}
+.route-list button b {color:var(--route);display:flex;align-items:center;gap:7px}
+.route-list button b::before {content:"";width:9px;height:9px;border-radius:50%;background:var(--route)}
+.route-list button[aria-pressed=true] {border-color:var(--route);box-shadow:inset 3px 0 var(--route);background:#f6faf9}
+.route-list button span {font-size:12px;color:#45625d;font-variant-numeric:tabular-nums}
+.route-list button span:last-child {grid-column:1/-1;overflow-wrap:anywhere;white-space:normal;max-height:5.6em;overflow:auto}
+#circuit-view.editing [data-path] {cursor:default}
+#circuit-view.editing [data-circuit-tube] {cursor:pointer;touch-action:manipulation;outline:none}
+#circuit-view.editing [data-circuit-tube]:is(:focus-visible,:hover) circle:first-of-type {stroke:#c55214;stroke-width:3px;fill:#ffedd5}
+#circuit-view.editing [data-circuit-tube][data-path=""] {cursor:crosshair}
+#circuit-view .route-end .tube-target {stroke:#c55214;stroke-width:1.8px;stroke-dasharray:4 3}
 @container (max-width:640px){
  .circuit-columns {grid-template-columns:minmax(0,1fr)}
  .circuit-heading {gap:4px 8px}
  .circuit-heading span {font-size:12px}
  .circuit-branches {grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
  .circuit-scroll {max-height:62vh}
+ .circuit-scale b::after {content:" · 可滑動";color:#546b67;font-weight:400}
 }

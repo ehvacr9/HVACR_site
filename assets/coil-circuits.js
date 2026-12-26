@@ -1,3 +1,5 @@
+import {connectRouteEditor} from "./coil-route-editor.js?v=1";
+
 // IDs increase down each depth row. Branch IDs and flow order are from
 // parseRoutes, including the evaporator's outlet-based branch numbering.
 const palette=["#33485c","#006f65","#bd4b16","#265aba","#8044ad","#9b315a","#507613","#007a9e","#955c06"];
@@ -35,7 +37,7 @@ function port([x,y],id,kind,side,branch){
     <text x="${tx}" y="${y+4}" fill="white" font-size="12">${kind}</text></g>`;
 }
 
-function bankSvg(s,layout,shift){
+function bankSvg(s,layout,shift,editing){
   const {rows,across}=s,evap=s.mode==="evap";
   const count=rows*across;
   if(!Number.isInteger(rows)||!Number.isInteger(across)||rows<1||rows>6||across<2||across>100)
@@ -80,6 +82,7 @@ function bankSvg(s,layout,shift){
   if(layout){
     const {paths,tail}=layout;
     [tail,...paths].forEach((ids,i)=>{
+      if(!ids.length) return;
       for(const [k,id] of ids.entries()){
         owner[id]=i;
         if(k) link(ids[k-1],id,i);
@@ -93,27 +96,32 @@ function bankSvg(s,layout,shift){
       else if(rows>1 && row===rows-1) side=1;
       else if(next) side=Math.sign(coords(id)[0]-coords(next)[0])||side;
       ports.push(port(coords(id),id,isInlet?"入":"出",side,i));
-      if(!i) return;
+      if(!i||!tail.length) return;
       if(evap) link(tail.at(-1),ids[0],i,"split");
       else link(ids.at(-1),tail[0],i,"merge");
     });
   }
   const tubes=Array.from({length:count},(_,index)=>{
-    const id=index+1,[x,y]=coords(id),i=owner[id],ink=layout?color(i):"#768b8a";
-    return `<g transform="translate(${x} ${y})" data-circuit-tube="${id}" data-path="${i??""}">
-      <title>第 ${id} 管${layout?" · "+branchName(i):""}</title>
-      <circle r="12" fill="white" stroke="${ink}" stroke-width="${layout?2.2:1}"/>
-      <circle r="11" fill="${ink}" fill-opacity="${layout ? .09 : .025}"/>
+    const id=index+1,[x,y]=coords(id),i=owner[id],used=i!=null,ink=used?color(i):"#526b69";
+    const name=editing&&i?"支路 "+i:branchName(i);
+    const title="第 "+id+" 管"+(used?" · "+name:editing?" · 可接管":"");
+    return `<g transform="translate(${x} ${y})" data-circuit-tube="${id}" data-path="${i??""}"
+      ${editing?`role="button" tabindex="${index?-1:0}" aria-label="${title}"`:""}>
+      <title>${title}</title>
+      <circle r="12" fill="white" stroke="${ink}" stroke-width="${used?2.2:1}"/>
+      <circle r="11" fill="${ink}" fill-opacity="${used ? .09 : .025}"/>
+      ${editing?'<circle class="tube-target" r="17" fill="transparent"/>':""}
       <text y="4" font-size="${id>99?10.5:12}" fill="${ink}">${id}</text></g>`;
   });
-  return `<svg viewBox="0 0 ${width} ${height}" style="min-width:${Math.round(width*.82)}px;max-width:${Math.round(width*1.1)}px" role="img" aria-label="管排側視圖，${rows} 排，每排 ${across} 管，氣流由左往右">
+  return `<svg viewBox="0 0 ${width} ${height}" style="min-width:${Math.round(width*.82)}px;max-width:${Math.round(width*1.1)}px" role="${editing?"group":"img"}" aria-label="管排側視圖，${rows} 排，每排 ${across} 管，氣流由左往右">
     ${columns.join("")}${junctions.join("")}${links.join("")}${ports.join("")}${tubes.join("")}</svg>`;
 }
 
 // The preview runs the same job as the report. An edited job must never
 // inherit shares from an older set of boundary conditions or routing.
-export function connectCircuits(root,prepareInlet,createWorker){
+export function connectCircuits(root,routes,prepareInlet,createWorker){
   const find=selector=>root.querySelector(selector);
+  const editor=connectRouteEditor(root,routes,paint,color);
   let job,timer,preview,locked=0,active=0;
   function stop(){
     clearTimeout(timer);
@@ -124,7 +132,7 @@ export function connectCircuits(root,prepareInlet,createWorker){
     stop();
     job.shares=shares;
     job.source=source;
-    if(root.hidden||!job.layout) return;
+    if(root.hidden||!job.layout||editor.editing) return;
     find(".circuit-status").textContent=source;
     for(const [index,ratio] of shares.entries()){
       const button=find(`[data-branch="${index+1}"]`);
@@ -157,7 +165,7 @@ export function connectCircuits(root,prepareInlet,createWorker){
     }catch(e){fail(e instanceof RangeError?e.message:"請確認冷媒進口條件及物性模組。")}
   }
   function highlight(i){
-    if(!job?.layout || active===i) return;
+    if(!job?.layout || editor.editing || active===i) return;
     active=i;
     root.classList.toggle("isolated",!!i);
     for(const el of root.querySelectorAll("[data-path]"))
@@ -182,36 +190,57 @@ export function connectCircuits(root,prepareInlet,createWorker){
     if(!locked && e.pointerType==="mouse") highlight(branchAt(e.target));
   });
   root.addEventListener("pointerleave",()=>highlight(locked));
-  root.addEventListener("click",e=>pin(branchAt(e.target)));
+  root.addEventListener("click",e=>{if(!editor.click(e.target)) pin(branchAt(e.target))});
   root.addEventListener("focusin",e=>{if(!locked) highlight(branchAt(e.target))});
   root.addEventListener("focusout",()=>highlight(locked));
-  root.addEventListener("keydown",e=>{if(e.key==="Escape") pin(0)});
+  root.addEventListener("keydown",e=>{
+    if(e.key==="Escape") pin(0);
+    else editor.keydown(e);
+  });
 
   function paint(){
     stop();
     if(root.hidden||!job) return;
     const {s,layout,shift,issue,shares,source}=job,evap=s.mode==="evap";
+    const editing=editor.editing,view=editing?job.draft:layout;
+    const scroll=find(".circuit-scroll"),focus=document.activeElement;
+    const offset=scroll?[scroll.scrollLeft,scroll.scrollTop]:null;
     locked=active=0;
     root.classList.remove("isolated");
+    root.classList.toggle("editing",editing);
     const note=job.estimate?"等長估算不指定實體接管。取消勾選後可編輯管號。":
-      issue||"尚未接管。請輸入管號或使用「一鍵優化接管與分流」。";
+      issue||"實體接管至少需 2 路，並預留 1 支共用管。請確認管排與迴路數。";
     root.innerHTML=`<div class="circuit-heading"><h3>冷媒接管圖</h3>
-      <span>${!layout?"管號索引":evap?"蒸發器 · 共用入口後分流":"冷凝器 · 支路匯流後共用出口"}</span>
+      <span>${!view?"管號索引":evap?"蒸發器 · 共用入口後分流":"冷凝器 · 支路匯流後共用出口"}</span>
       <strong class="circuit-status" role="status"></strong></div>
+      ${editor.toolbar()}
       <div class="circuit-columns"><div class="circuit-board">
         <div class="circuit-scale"><span>迎風側</span><b>空氣流向　⟶</b><span>背風側</span></div>
-        <div class="circuit-scroll">${bankSvg(s,layout,shift)}</div>
-        <div class="circuit-key">${layout?`入　冷媒入口　 ·　 出　冷媒出口<br>實線為管間流向，虛線為${evap?"分流":"匯流"}連接。`:""}管位示意，非加工尺寸。</div>
+        <div class="circuit-scroll">${bankSvg(s,view,shift,editing)}</div>
+        <div class="circuit-key">${view?`入　冷媒入口　 ·　 出　冷媒出口<br>實線為管間流向，虛線為${evap?"分流":"匯流"}連接。`:""}管位示意，非加工尺寸。</div>
       </div><div class="circuit-side">
         <div class="circuit-warning" role="status" hidden></div>
         <div class="circuit-paths"></div>
       </div></div>`;
     const warning=find(".circuit-warning");
-    if(issue||!layout){
+    if(offset) find(".circuit-scroll").scrollTo(...offset);
+    if(issue||!view){
       warning.hidden=false;
       warning.textContent=note;
     }
-    if(!layout) return;
+    if(editing) editor.drawList();
+    if(focus && !focus.isConnected){
+      const {circuitTube,route,line}=focus.dataset;
+      if(circuitTube && editing){
+        find('[data-circuit-tube="1"]').tabIndex=-1;
+        const el=find(`[data-circuit-tube="${circuitTube}"]`);
+        el.tabIndex=0;
+        el.focus({preventScroll:true});
+      }else if(route||line){
+        find(route?`[data-route="${route}"]`:`[data-line="${line}"]`)?.focus({preventScroll:true});
+      }
+    }
+    if(!layout||editing) return;
     const {paths,tail}=layout;
     const common=`<div class="common-path"><b>${evap?"共用入口":"共用尾管"} · 100%</b>
       <div>${evap?"入口":"匯流"} → ${tail.join(" → ")} → ${evap?"分流":"出口"}</div></div>`;
@@ -235,6 +264,7 @@ export function connectCircuits(root,prepareInlet,createWorker){
     },
     update(state){
       job=state;
+      editor.sync(state);
       paint();
     },
     publish

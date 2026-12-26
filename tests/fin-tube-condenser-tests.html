@@ -74,7 +74,37 @@ try{
   assert(!$("#routing")&&!$("#balance")&&!$("#cond12")&&!$("#estimate").checked&&!$("#routes").value,"不預設接管或分流模型");
   nodes[7].click();$("#go").click();
   assert(doc.activeElement===$("#optimize")&&!$("#go").disabled,"未指定接管時引導選擇");
+  const tube=id=>$('[data-circuit-tube="'+id+'"]');
+  const connect=(...ids)=>ids.forEach(id=>tube(id).querySelector("text").dispatchEvent(new MouseEvent("click",{bubbles:true})));
+  const routeAction=name=>$('[data-route="'+name+'"]').click();
+  const initial={rows:$("#rows").value,across:$("#across").value,paths:$("#paths").value};
+  setFields({rows:2,across:4,paths:2});
+  connect(7,8,4,4);
+  assert($("#routes").value==="7 8 4" && $('[data-from="8"][data-to="4"]') && $(".route-hint").textContent.includes("已接入"),"連續接管與阻擋重複");
+  routeAction("next");
+  connect(5,6,2,1,3);
+  assert($("#routes").value==="7 8 4\n5 6 2 1" && !$(".share-value") && $(".route-hint").textContent.includes("保留"),"保留共用管及未接完不求解");
+  routeAction("pop");
+  routeAction("next");
+  connect(3,1);
+  assert($("#routes").value==="7 8 4\n5 6 2\n3 1" && $('[data-port="out"][data-end="1"]') &&
+    $('[data-from="4"][data-to="3"][data-path="2"]'),"尾管完成時採求解器支路順序");
+  routeAction("undo");
+  assert($("#routes").value.endsWith("\n3") && !$(".share-value"),"完成後可復原上一步");
+  routeAction("pop");
+  connect(1,3);
+  routeAction("edit");
+  routeAction("clear");
+  assert($("#routes").value==="\n5 6 2\n1 3" && tube(7).dataset.path==="","清空一路保留空行");
+  connect(4,8,7);
+  assert($("#routes").value==="4 8 7\n5 6 2\n1 3","重接第一路");
+  routeAction("reset");
+  assert(!$("#routes").value && !$(".circuit-link"),"整組重新接管");
+  routeAction("undo");
+  assert($("#routes").value==="4 8 7\n5 6 2\n1 3","復原重新接管");
+  setFields({...initial,routes:""});
   $("#estimate").click();
+  assert(!$("[data-route]") && !$(".circuit-link"),"等長估算不提供實體接管");
   async function submit(){
     if(!$("#routes").value&&!$("#estimate").checked) $("#estimate").click();
     nodes[7].click();$("#go").click();
@@ -288,6 +318,13 @@ try{
   $("#evaporator").click();
   loadCase(evap6);
   nodes[5].click();
+  setFields({routes:""});
+  connect(24,40);
+  assert($("#routes").value==="24 40" && $('[data-port="in"][data-end="24"]') && tube(40).dataset.path==="0","先接蒸發器共用入口");
+  setFields({routes:evap6.routes.replace(/ 16$/,"")});
+  $('[data-line="2"]').click();
+  tube(16).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+  assert($("#routes").value===evap6.routes,"手動輸入後用鍵盤接續接管");
   assert($('[data-port="in"][data-end="24"]') && $('[data-port="out"][data-end="1"]') &&
     $('[data-from="25"][data-to="42"][data-path="1"]') && $('[data-from="25"][data-to="10"][data-path="2"]') &&
     $("#route-info").textContent.includes("第 25 管後"),"蒸發器實際流向");

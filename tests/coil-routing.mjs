@@ -1,9 +1,25 @@
 import assert from "node:assert/strict";
 import init from "../assets/coolprop/coolprop.js";
 import {defaults,solveNetwork} from "../assets/coil-model.js";
-import {parseRoutes} from "../assets/coil-network.js";
+import {parseRoutes,routeDraft} from "../assets/coil-network.js";
 import {cond12,evap6} from "./coil-samples.js";
 import {routeCandidates,optimizeRoutes} from "../assets/coil-routing.js";
+
+// An empty line is an editable path, never a zero-length solver branch.
+for(const mode of ["dew","evap"]){
+  const s={mode,rows:2,across:4,paths:2};
+  const draft=routeDraft("\n8 7\n4 1",s);
+  assert.deepEqual(draft.lines,[[],[8,7],[4,1]]);
+  assert.deepEqual(draft.tail,mode==="evap"?[]:[4,1]);
+  assert.equal(draft.owner.get(7),1);
+  assert.equal(draft.remaining,4);
+  assert.equal(draft.empty,1);
+  assert.throws(()=>parseRoutes("\n8 7\n4 1",s),/支路/);
+  assert.throws(()=>routeDraft("5\n1 5",s),/重複/);
+  assert.throws(()=>routeDraft("9",s),/整數/);
+  assert.throws(()=>routeDraft("1 2 3 4 5 6 7",s),/剩餘管數/);
+  assert.equal(routeDraft("1，2\n3 4\n5,6 7 8",s).remaining,0);
+}
 
 const cp=await init();
 for(const sample of [cond12,evap6]){

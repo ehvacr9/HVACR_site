@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=40">
+  <link rel="stylesheet" href="assets/coil.css?v=41">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -60,9 +60,9 @@
           </div>
           <div id="routing-editor" hidden>
             <label><span id="route-label">實體管號 · 每行一條支路，最後一行為共同尾管</span>
-              <textarea id="routes" rows="5" placeholder="輸入管號，或使用上方一鍵優化" spellcheck="false" maxlength="6000"></textarea>
+              <textarea id="routes" rows="5" placeholder="點選示意圖管號，或在此輸入" spellcheck="false" maxlength="6000"></textarea>
             </label>
-            <small>從迎風第一排起，依排、由上至下編號。依冷媒方向輸入管號，以空格或逗號分隔，每支管只填一次。</small>
+            <small>從迎風第一排起，依排由上至下編號。依冷媒方向點選圖中管號，按「下一路」換行。也可直接輸入，以空格或逗號分隔，每支管只填一次。</small>
             <label>進風分布 · 選填
               <textarea id="airProfile" rows="5" spellcheck="false" maxlength="800" placeholder="留空採均勻進風" aria-describedby="air-profile-help"></textarea>
             </label>
@@ -199,7 +199,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=72"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=73"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

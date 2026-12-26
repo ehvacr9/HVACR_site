@@ -1,4 +1,4 @@
-import {connectCircuits} from "./coil-circuits.js?v=1";
+import {connectCircuits} from "./coil-circuits.js?v=2";
 import {math} from "./coil-math.js?v=9";
 import {airSources,fins} from "./coil-air.js?v=1";
 import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=2";
@@ -6,7 +6,7 @@ import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
 import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=18";
 import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=27";
-import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=16";
+import {parseRoutes,routeDraft,networkViews,tubeMap} from "./coil-network.js?v=17";
 
 import {connectGuide} from "./coil-guide.js?v=36";
 
@@ -116,7 +116,7 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
 const createWorker=()=>new Worker(new URL("./coil-worker.js?v=28",import.meta.url),{type:"module"});
-const circuits=connectCircuits($("circuit-view"),prepareInlet,createWorker);
+const circuits=connectCircuits($("circuit-view"),$("routes"),prepareInlet,createWorker);
 const panels=[...form.querySelectorAll(".parameter-card"),$("network-panel"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","接管與分流","關聯式模型","求解設定"];
 const tree=$("coil-tree");
@@ -349,7 +349,7 @@ function runState(text,kind){
   $("run-state").dataset.kind=kind;
 }
 function invalidate(optimizing=false){
-  let gridError,gridField="ncuts",layout,shift=$("staggered").checked ? .5 : 0;
+  let gridError,gridField="ncuts",layout,draft,shift=$("staggered").checked ? .5 : 0;
   const info=$("grid-info");
   delete info.dataset.cuts;
   const network= !$("estimate").checked;
@@ -393,8 +393,13 @@ function invalidate(optimizing=false){
     if(network){
       grid=tubeGrid(s.rows*s.across,s.ncuts??8);
       gridField="routes";
-      const routes=$("routes").value.trim();
-      if(routes&&!optimizing){
+      const routes=$("routes").value;
+      if(!optimizing) draft=routeDraft(routes,s);
+      if(draft?.remaining){
+        $("route-info").textContent=draft.owner.size?
+          `已接 ${draft.owner.size} 支，剩餘 ${draft.remaining} 支。可繼續點選圖面管號。`:
+          "點選圖面管號、手動輸入或使用一鍵優化。";
+      }else if(routes.trim()&&!optimizing){
         layout=parseRoutes(routes,s);
         const {links,paths,tail}=layout;
         s.links=links;
@@ -425,7 +430,7 @@ function invalidate(optimizing=false){
   $("stop-run").hidden=true;
   if($("go").disabled&&worker){unlockLoading();worker.terminate();worker=null;$("go").disabled=false}
   const issue=review(s,network,gridError);
-  circuits.update({s,layout,shift,estimate:!network,issue:issue?.msg});
+  circuits.update({s,layout,draft,shift,estimate:!network,issue:issue?.msg});
   updateGuide();
   status.dataset.kind="";
   status.textContent="";
@@ -644,8 +649,8 @@ function startRun(optimize){
   }
   if(!$("estimate").checked&&!s.links&&!optimize){
     selectPanel(5);
-    status.textContent="請先優化接管、手動輸入管號，或勾選僅估算等長迴路。";
-    $("optimize").focus();
+    status.textContent="請先在圖面或左欄完成接管，也可一鍵優化或勾選僅估算等長迴路。";
+    ($("routes").value.trim()?$("routes"):$("optimize")).focus();
     return;
   }
   if(optimize){
