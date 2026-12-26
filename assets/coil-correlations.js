@@ -1,29 +1,10 @@
+import {waveFactor,waveFit} from "./coil-wave.js?v=1";
 // Literature identifiers in coil-sources.js. SI, Darcy factors (4 × Fanning).
 const {max,min,sqrt,log,PI}=Math;
 
 // Nominal herringbone wave height and half-wavelength in mm, shared by j and f.
 export const waveGeometry={pd:1.08,xf:4.58};
 export const waveSlope=waveGeometry.pd/waveGeometry.xf;
-
-// Site-specific C¹ transition, not part of Wang et al. (2002). Compare both
-// regressions at the SAME Re. Outside the band evaluate only the original fit.
-export const waveBand=Object.freeze({lower:800,upper:1200});
-export function waveFactor(re,fs,lowFit,highFit){
-  const {lower,upper}=waveBand;
-  const geometry={wave:true,fs,tanTheta:waveSlope,...waveGeometry};
-  function fit(equation,constant,...terms){
-    const value=terms.reduce((x,[,base,power])=>x*base**power,constant);
-    return {equation,constant,terms,value};
-  }
-  if(re<=lower||re>=upper){
-    const result=(re<=lower?lowFit:highFit)(fit);
-    return {...geometry,...result,branch:"式 ("+result.equation+") · Re "+(re<=lower?"≤ "+lower:"≥ "+upper)};
-  }
-  const low=lowFit(fit),high=highFit(fit);
-  const z=(re-lower)/(upper-lower),weight=z*z*(3-2*z);
-  return {...geometry,branch:`式 (${low.equation})、(${high.equation}) · 本站平滑過渡`,
-    blend:{lower,upper,z,weight,low,high},value:(1-weight)*low.value+weight*high.value};
-}
 
 // Hp7.for AIRHT5 -> Airhtc.for PLAIN1, SLIT2, FLOUV1. Wave uses Wang (2002).
 // a=transverse, b=longitudinal, p=fin pitch, d=bare OD, dc=collar OD.
@@ -39,22 +20,23 @@ export function colburn(style,n,re,d,dc,a,b,p,t,dh,trace) {
     // Wang, Hwang & Lin (2002), IJR 25, p. 678, Eqs. (31)–(37).
     // Both Re and Dh use the minimum flow area. Fs is clear spacing.
     const fs=p-t,k=waveSlope;
-    const result=waveFactor(re,fs,fit=>{
+    const result=waveFactor(re,1,{n,a,b,dc,dh,fs},R=>{
       const z=log(n*k);
-      const j1=.0045-.491*re**(-.0316-.0171*z)*v**(-.109*z)*
+      const q=-.0316-.0171*z;
+      const j1=.0045-.491*R**q*v**(-.109*z)*
         (dc/dh)**(.542+.0471*n)*gap**.984*(fs/a)**(-.349);
-      return fit(31,.882,
-        ["reF",re,j1],["Dc/dhF",dc/dh,-2.72+6.84*k],["fs/Pt",fs/a,2.66*k],
+      return waveFit(31,1+j1+log(R)*q*(j1-.0045),.882,
+        ["reF",R,j1],["Dc/dhF",dc/dh,-2.72+6.84*k],["fs/Pt",fs/a,2.66*k],
         ["fs/Dc",gap,-1.58],["tanTheta",k,-.2]);
-    },fit=>{
+    },R=>{
       const j1=-.0545-.0538*k-.302*n**(-.24)*(fs/b)**(-1.3)*v**.379*(b/dh)**(-1.35)*k**(-.256);
       const j2=-1.29*v**(1.77-9.43*k)*(dc/dh)**(.229-1.43*k)*
         n**(-.166-1.08*k)*(fs/a)**(-.174*log(.5*n));
-      return fit(35,.0646,
-        ["reF",re,j1],["Dc/dhF",dc/dh,j2],["fs/Pt",fs/a,-1.03],
+      return waveFit(35,1+j1,.0646,
+        ["reF",R,j1],["Dc/dhF",dc/dh,j2],["fs/Pt",fs/a,-1.03],
         ["Pl/Dc",b/dc,.432],["tanTheta",k,-.692],["Nr",n,-.737]);
     });
-    if(trace) Object.assign(trace,result,{method:result.branch,branch:"波浪型鰭片 · "+result.branch});
+    if(trace) Object.assign(trace,result,{wave:true,fs,tanTheta:k,...waveGeometry,method:result.branch,branch:"波浪型鰭片 · "+result.branch});
     return result.value;
   }
   if(style==="slit"){

@@ -42,4 +42,21 @@ for(const [mode,start,routes] of [
     peak=Math.max(peak,r.imbalance);
   }
   console.log(mode,start,start+14,"m³/h, max passes",maxPass,"peak imbalance %",peak);
+
+  // Same face and inlet Re, but different branches and local film states.
+  for(let rows=1;rows<=6;rows++){
+    const ids=Array.from({length:4*rows-2},(_,i)=>i+3);
+    const paths=[[1,2],ids.slice(0,ids.length/2),ids.slice(ids.length/2)];
+    if(mode==="dew") paths.reverse().forEach(path=>path.reverse());
+    const job={...s,rows,flow:308,routes:paths.map(path=>path.join(" ")).join("\n")};
+    const r=solveNetwork(cp,job,parseRoutes(job.routes,job).links);
+    assert.ok(r.summary.pass && r.pass<40 && r.history.at(-1).drift<1e-4);
+    assert.equal(r.pressureAir.factor.band.method,"cubic");
+    const inlet=r.bankAll.colburnTrace;
+    assert.equal(inlet.band.method,rows<=3?"rational":"cubic");
+    for(const {detail:{g}} of r.tubeStates){
+      assert.deepEqual(g.colburnTrace.band,inlet.band);
+      assert.notEqual(g.colburnTrace.blend.weight,inlet.blend.weight);
+    }
+  }
 }

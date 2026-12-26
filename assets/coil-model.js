@@ -1,9 +1,9 @@
 import {modelNames} from "./coil-sources.js?v=4";
-import {airPressure} from "./coil-air.js?v=6";
+import {airPressure} from "./coil-air.js?v=7";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=8";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=9";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [

@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=13";
+import {math} from "./coil-math.js?v=14";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -128,20 +128,45 @@ function waveReduction(factor,bindings){
   return exponents.map(([i,formula])=>line("E"+i,"摩擦式指數",formula,inputs,factor.terms[i][2])).join("");
 }
 
-// Both regressions, their powers and the transition weight come from the
-// solver, including when the selected tube is on a different branch.
+const slopeFormulas={
+  31:"1 + E0 + ln(reF) × (E0 − 0.0045) × (−0.0316 − 0.0171 × ln(n × tanTheta))",
+  35:"1 + E0",
+  38:"2 + E0 + 0.245 × ln(reF) × (E0 + 0.574) / (ln(reF) − 5.26)",
+  43:"2 + E0 − 0.0923 × E1 × ln(tanTheta) / ln(reF) + 0.03 × E2 × ln(fs/b)"
+};
+
+// Adaptive fits use the two endpoint Re values. Only the original cubic
+// evaluates both branches at the same inlet or local Re.
 function airFactor(key,title,trace,result,bindings){
   if(!trace.wave) return factorLine(key,title,trace,result);
   const powers=key==="j"?waveHeat:waveReduction;
-  if(!trace.blend) return powers(trace,bindings)+factorLine(key,title,trace,result);
-  const {lower,upper,z,weight,low,high}=trace.blend;
+  const {method,minSlope}=trace.band;
+  const check=`<p>以 ${key==="j"?"Re · j":"Re² · f"} 檢查固定物性下的趨勢。原過渡帶最小對數斜率 ${number(minSlope)}（81 點），低於 0.01 時搜尋單調區間。</p>`;
+  if(!trace.blend) return check+powers(trace,bindings)+factorLine(key,title,trace,result);
+  const {lower,upper,z,weight,low,high,secant,yLow,yHigh,power}=trace.blend;
   const left=key+"Low",right=key+"High";
   const inputs={...bindings,fs:trace.fs,tanTheta:trace.tanTheta,
+    bandL:lower,bandH:upper,responseL:yLow,responseH:yHigh,slopeL:low.slope,slopeH:high.slope,secant,
     blendZ:z,blendW:weight,[left]:low.value,[right]:high.value};
-  const branch=(name,label,fit)=>
-    `<p>${label} · Wang 等（2002）式 (${fit.equation})</p>`+
-    powers(fit,inputs)+factorLine(name,label,fit,fit.value);
-  return `<p>本站平滑過渡 · 兩式均代入本次 Re，其中一式延伸至原分段外。權重由本站設定。</p>`+
+  const branch=(name,label,fit,side)=>{
+    const reF=fit.terms[0][1];
+    const at={...inputs,reF,...Object.fromEntries(fit.terms.map((term,i)=>["E"+i,term[2]]))};
+    return `<p>${label} · Wang 等（2002）式 (${fit.equation}) · Re = ${number(reF)}</p>`+
+      powers(fit,at)+factorLine(name,label,fit,fit.value)+
+      (side?line("slope"+side,"端點對數斜率",slopeFormulas[fit.equation],at,fit.slope):"");
+  };
+  if(method==="rational"){
+    const exponent=power===2?"²":"";
+    return check+`<p>本站自適應過渡 · Re ${lower}–${upper}。兩式分別代入下、上界，對數座標採單調有理二次插值（Durkan 等，2019，式 4）。</p>`+
+      branch(left,"低 Re 式",low,"L")+branch(right,"高 Re 式",high,"H")+
+      line("responseL","下界響應",`bandL${exponent} × ${left}`,inputs,yLow)+
+      line("responseH","上界響應",`bandH${exponent} × ${right}`,inputs,yHigh)+
+      line("secant","對數割線斜率","ln(responseH / responseL) / ln(bandH / bandL)",inputs,secant)+
+      line("blendZ","過渡帶位置","ln(reF / bandL) / ln(bandH / bandL)",inputs,z)+
+      line("blendW","高 Re 式權重","(secant × blendZ² + slopeL × blendZ × (1 − blendZ)) / (secant + (slopeL + slopeH − 2 × secant) × blendZ × (1 − blendZ))",inputs,weight)+
+      line(key,title,`(responseL × exp(blendW × ln(responseH / responseL))) / reF${exponent}`,inputs,result);
+  }
+  return check+`<p>本站三次過渡 · 兩式均代入本次 Re，其中一式延伸至原分段外。</p>`+
     branch(left,"低 Re 式",low)+branch(right,"高 Re 式",high)+
     line("blendZ","過渡帶位置",`(reF − ${lower}) / (${upper} − ${lower})`,inputs,z)+
     line("blendW","高 Re 式權重","blendZ² × (3 − 2 × blendZ)",inputs,weight)+

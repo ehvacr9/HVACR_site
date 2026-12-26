@@ -47,9 +47,11 @@ for(const config of [
     const mixed=r.tubeStates.filter(t=>t.detail.g.colburnTrace.blend);
     assert.ok(mixed.length>0 && mixed.length<r.tubeStates.length);
     for(const {detail:{g}} of r.tubeStates){
-      if(g.re>800 && g.re<1200){
+      const {lower,upper,method}=g.colburnTrace.band;
+      if(g.re>lower && g.re<upper){
         const {low,high,weight}=g.colburnTrace.blend;
-        assert.equal(g.j,(1-weight)*low.value+weight*high.value);
+        assert.equal(method,"rational");
+        near(g.j*g.re,(low.value*lower)**(1-weight)*(high.value*upper)**weight,1e-10);
       }else assert.equal(g.colburnTrace.equation,g.re<1000?31:35);
       near(g.ha,g.j*g.fluxF*g.air.cp/g.pr**(2/3));
     }

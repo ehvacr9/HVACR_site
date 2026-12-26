@@ -97,7 +97,8 @@ function factors(g,dh,re){
 }
 for(const [g,dh,jL,jH,fL,fH] of [
   [nominal,.002508549903540581,.0188631067411606,.0165250245641758,.0662943673658887,.0605538802299295],
-  [second,.0027,.0233392733709014,.0183157198871487,.0778222014809106,.0638010922210419]
+  // The second j curve now joins the original fits at 720 and 1334.
+  [second,.0027,.0268493045142967,.0157939611867586,.0778222014809106,.0638010922210419]
 ]){
   const at=re=>factors(g,dh,re);
   const {trace,factor,j,f}=at(1000);
@@ -105,7 +106,8 @@ for(const [g,dh,jL,jH,fL,fH] of [
   close(trace.blend.high.value,jH,1e-12);
   close(factor.blend.low.value,fL,1e-12);
   close(factor.blend.high.value,fH,1e-12);
-  close(j,(jL+jH)/2,1e-12);
+  if(g===nominal) close(j,(jL+jH)/2,1e-12);
+  else assert.deepEqual([trace.band.lower,trace.band.upper],[720,1334]);
   close(f,(fL+fH)/2,1e-12);
   for(const re of [800,1000,1200]){
     const h=.001,left=at(re-h),mid=at(re),right=at(re+h);
@@ -114,15 +116,14 @@ for(const [g,dh,jL,jH,fL,fH] of [
       close((mid[key]-left[key])/h,(right[key]-mid[key])/h,2e-9);
     }
     if(re===1000) continue;
-    assert.equal(mid.trace.blend,undefined);
     assert.equal(mid.factor.blend,undefined);
-    assert.equal(mid.trace.equation,re===800?31:35);
+    if(g===nominal) assert.equal(mid.trace.equation,re===800?31:35);
     assert.equal(mid.factor.equation,re===800?38:43);
   }
   let prev=at(800);
   for(let re=801;re<1200;re++){
     const next=at(re);
-    for(const item of [next.trace,next.factor]){
+    for(const item of [next.trace,next.factor].filter(item=>item.band.method==="cubic")){
       const {low,high,weight}=item.blend;
       const z=(re-800)/400;
       close(weight,3*z**2-2*z**3,1e-14);
@@ -133,7 +134,7 @@ for(const [g,dh,jL,jH,fL,fH] of [
       close(item.value,low.value+weight*(high.value-low.value),1e-14);
     }
     // At fixed properties h scales as j Re and core loss as f Re².
-    if(g===nominal) assert.ok(next.j*re>prev.j*(re-1));
+    assert.ok(next.j*re>prev.j*(re-1));
     assert.ok(next.f*re**2>prev.f*(re-1)**2);
     prev=next;
   }
@@ -145,7 +146,7 @@ assert.ok(!customHeat.g.colburnTrace.blend && customHeat.pressureAir.factor.blen
 const customDrop=solve(cp,{...nearSwitch,airDrop:"power",fC:.04,fM:0});
 assert.equal(customDrop.pressureAir.f,.04);
 assert.ok(customDrop.g.colburnTrace.blend && !customDrop.pressureAir.factor.blend);
-close(jWave(second,725,.0027),.0267696593611073,1e-12);
+close(jWave(second,720,.0027),.0268493045142967,1e-12);
 close(jWave(second,3600,.0027),.00948138818667301,1e-12);
 close(frictionFactor(wave,second,725,.0027).f,.0988738759813717,1e-12);
 close(frictionFactor(wave,second,3600,.0027).f,.0417145596180063,1e-12);

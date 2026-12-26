@@ -1,7 +1,7 @@
 import {parseRoutes} from "./coil-network.js?v=17";
-import {solveNetworkTrial} from "./coil-model.js?v=32";
+import {solveNetworkTrial} from "./coil-model.js?v=33";
 import {withCoilStates} from "./coil-properties.js?v=4";
-import {solveTarget} from "./coil-target.js?v=16";
+import {solveTarget} from "./coil-target.js?v=17";
 
 // Small deterministic search, not NIST's evolutionary ISHED optimizer.
 // Numbering follows the air stream, slots from top to bottom. Cut a continuous

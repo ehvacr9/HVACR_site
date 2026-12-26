@@ -88,7 +88,7 @@ try{
     assert($("#kc").disabled && $("#ke").disabled && $("#loss-params").hidden && $("#basis-title").textContent.includes("合併式"),"自動模式不重複計入局部損失");
     if(styleFin==="wave") assert($("#fHint a").href.includes("S0140-7007(01)00049-4") &&
       $("#jHint a").href===$("#fHint a").href && $("#active-papers strong").textContent==="j、f" &&
-      ["#jHint","#fHint"].every(id=>$(id).textContent.includes("800–1200")) &&
+      ["#jHint","#fHint"].every(id=>$(id).textContent.includes("依管排數")) &&
       $("#loss-definition").textContent.includes("表 2 註 2") && $("#basis-title").textContent==="合併式","波浪型進出口損失依據");
   }
   setFields({airDrop:"power"});
@@ -166,7 +166,17 @@ try{
     [31,35,38,43].every(eq=>processText.includes("式 ("+eq+")")) &&
     !/undefined|NaN|blendW|blendZ|jLow|fHigh/.test(processText),"j、f 原式與平滑權重推導");
   $('[data-page="input"]').click();
-  setFields({styleFin:originalFin,airBasis:"speed"});
+  setFields({rows:1,fp:1.4});
+  await submit();
+  assert($("#results").textContent.includes("自適應過渡 Re 780–1231") &&
+    $("#results").textContent.includes("自適應過渡 Re 800–1200"),"熱傳與壓降分別選擇過渡帶");
+  $('[data-page="process"]').click();
+  const adaptiveText=$("#process").textContent;
+  assert((adaptiveText.match(/端點對數斜率/g)||[]).length===4 &&
+    (adaptiveText.match(/對數割線斜率/g)||[]).length===2 &&
+    !/NaN|undefined|Infinity|slopeL|responseH|blendZ/.test(adaptiveText),"單排單調過渡推導");
+  $('[data-page="input"]').click();
+  setFields({rows:4,fp:2,styleFin:originalFin,airBasis:"speed"});
   setFields({faceSpeed:2,length:1000,pt:25,across:20});
   assert(+$("#flow").value===3600 && +$("#faceSpeed").value===2,"固定盤管面速");
   setFields({airBasis:"flow",length:900,pt:25.4,across:16});
@@ -393,6 +403,7 @@ try{
   $("#physical-tube").dispatchEvent(new Event("change"));
   assert($(".calc-sections").textContent.includes("局部熱傳因子") && $("#process").textContent.includes("熱傳式指數"),"波浪型逐管熱傳推導");
   assert($(".calc-sections").textContent.includes("高 Re 式權重") &&
+    $(".calc-sections").textContent.includes("對數割線斜率") &&
     $("#results").textContent.includes("3 / 48 管採平滑過渡"),"局部 Re 決定各管過渡權重");
   assert($("#process").textContent.includes("P, Q = 0") && $("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"共用入口推導");
   $('[data-page="input"]').click();

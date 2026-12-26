@@ -1,7 +1,7 @@
-import {optimizeRoutes} from "./coil-routing.js?v=7";
-import {solveTarget} from "./coil-target.js?v=16";
+import {optimizeRoutes} from "./coil-routing.js?v=8";
+import {solveTarget} from "./coil-target.js?v=17";
 import init from "./coolprop/coolprop.js";
-import {solve,solveNetwork} from "./coil-model.js?v=32";
+import {solve,solveNetwork} from "./coil-model.js?v=33";
 let cp;
 onmessage=async ({data})=>{
   try {

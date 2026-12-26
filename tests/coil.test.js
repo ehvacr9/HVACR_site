@@ -52,9 +52,9 @@ export async function run(){
   assert(Math.abs(shah(0,.5,100,45,60)-45)<1e-9 && Math.abs(shah(1,.5,100,45,60)-60)<1e-9,"Shah 端點");
   assert(cdFin(350,.5)>=1.3 && rifledLoss(8,true)>rifledLoss(8,false),"內螺紋管修正");
   assert(bendFactor(.999,1e5,25,3)>0 && tube(5000,1,true).nu===1.9*tube(5000,1).nu,"回彎與單相強化");
-  // Slit (Airhtc.for) and herringbone wave (Wang 2002, Eq. 35).
-  for(const [kind,expected] of [["slit",.0224964732181],["wave",.0152887135307847]]){
-    assert(Math.abs(colburn(kind,2,1280,8.33,8.5586,25.4,15.875,1.1545,.1143,1.55)-expected)<1e-11,kind+" j");
+  // Slit, adaptive wave (580–1656), then unmodified Wang (2002) Eq. 35.
+  for(const [kind,re,expected] of [["slit",1280,.0224964732181],["wave",1280,.0164529969777922],["wave",2400,.0109546753297507]]){
+    assert(Math.abs(colburn(kind,2,re,8.33,8.5586,25.4,15.875,1.1545,.1143,1.55)-expected)<1e-11,kind+" j");
   }
   const ref=check(base);
   for(const ncuts of [1,2,4,8,16]){
