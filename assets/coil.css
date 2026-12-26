@@ -33,8 +33,22 @@ body {--content-limit:1280px;--breadcrumb-inset:clamp(18px,2vw,28px)}
 #network-panel:has(#routing-editor[hidden]) {grid-template-columns:1fr}
 #network-panel>div:first-child {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-content:start}
 #network-panel small {grid-column:1/-1}
-.network-examples {grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
-.network-examples button {font-size:13px;padding:7px 12px}
+#coil .estimate-option {display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;line-height:1.5;cursor:pointer}
+#coil #estimate {width:16px;height:16px;min-width:16px;accent-color:#175949;margin:0;padding:0}
+#route-design {display:grid;gap:8px;min-width:0}
+#route-design small {margin:0}
+#route-design button {font-size:14px;padding:10px 6px}
+#route-design #undo-route {color:#185a4a;border:1px solid #bcd6ce;background:#f5f9f8;font-size:12px;padding:6px}
+#route-trials {font-size:12px;color:#274942;line-height:1.5}
+#route-trials p {margin:3px 0 8px;font-variant-numeric:tabular-nums}
+#route-trials table {font-size:12px;table-layout:fixed;width:100%;border-collapse:collapse}
+#route-trials :is(td,th) {white-space:normal;overflow-wrap:anywhere;padding:4px 3px;text-align:right}
+#route-trials tr>:first-child {width:44%;text-align:left}
+#route-trials .selected {background:#dbefe9;font-weight:700}
+#route-trials details {text-align:left;color:#a43a13}
+#air-reference {font-size:12px;color:#405b54;line-height:1.6;margin-top:8px}
+#air-reference :is(summary,a) {color:#185a4a;font-weight:600;cursor:pointer}
+#air-reference a {text-decoration:underline}
 #routes, #airProfile {resize:vertical;font:14px/1.55 Consolas,monospace;padding:8px;border:1px solid var(--edge);border-radius:5px;width:100%}
 #route-info {font-size:13px;color:var(--green)}
 #route-info[data-error=true] {color:#a13716}
@@ -532,4 +546,19 @@ body:has(#cp-loading[open]) {overflow:hidden}
 @media screen and (min-width:1051px) and (min-height:540px){
  #coil-tree {position:sticky;top:0;align-self:start}
  #workspace {background:linear-gradient(to right,#f4f8f7 12.5%,white 12.5%)}
+}
+
+#air-catalog {font-size:13px;margin-bottom:16px;line-height:1.55;color:#425d59}
+#air-catalog p {margin:8px 0 12px}
+#air-catalog table {width:100%;table-layout:fixed;font-size:12px}
+#air-catalog :is(th,td) {text-align:left;white-space:normal;vertical-align:top;overflow-wrap:anywhere;padding:6px}
+#air-catalog th:first-child {width:15%}
+#air-catalog b {display:block;color:#294945}
+#air-catalog .active>* {background:#e5f3ed;color:#125449}
+#air-catalog .active th {box-shadow:inset 3px 0 #187461}
+#air-equation {display:flex;align-items:center;flex-wrap:wrap;gap:6px 4px;font-size:16px;color:#1b433c;background:#f3f7f6;padding:10px;margin-top:8px}
+#air-equation math {margin:0}
+@media(max-width:460px){
+ #air-equation {font-size:14px}
+ #air-catalog :is(td,th) {padding:5px 3px}
 }

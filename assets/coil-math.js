@@ -1,5 +1,8 @@
 // Render the solver's expression notation without evaluating it.
 const symbols={
+  gap:"s_min",minArea:"A_min",sigmaAir:"σ_a",fluxF:"G_f",reF:"Re_f",dhF:"D_h,f",
+  tubeArea:"A_t",areaRatio:"A_r",vi:"v_in",vo:"v_out",vm:"v_m",kc:"K_c",ke:"K_e",qAir:"q_a",
+  entryLoss:"ΔP_c",accelLoss:"ΔP_m",coreLoss:"ΔP_f,a",exitLoss:"ΔP_e",
   waterL:"h_f,w",waterV:"h_g,w",waterHfg:"h_fg,w",
   turns:"N_b",height:"H_h",ac:"A_c,h",tout:"T_out",hinL:"h_f,in",hinV:"h_g,in",
   speedIn:"u_in",speedOut:"u_out",velocity:"V_fr",flow:"V̇_a",vol:"v_a",mass:"ṁ_r",refVolume:"V̇_r",refDensity:"ρ_r,in",dry:"ṁ_da",

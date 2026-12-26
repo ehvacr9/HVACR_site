@@ -1,5 +1,5 @@
 import {refrigerant,withCoilStates} from "./coil-properties.js?v=4";
-import {solveNetworkTrial,finishNetwork} from "./coil-model.js?v=26";
+import {solveNetworkTrial,finishNetwork} from "./coil-model.js?v=27";
 
 // Fixed inlet pressure. RUNEV3 also controls outlet pressure in the original.
 export function solveTarget(cp,s,progress=()=>{}){
@@ -10,7 +10,7 @@ function iterate(cp,s,progress){
   const target=s.target,evap=s.mode==="evap";
   if(!Number.isFinite(target)||target<=0) throw new RangeError("出口目標須大於 0 K。");
   const prop=refrigerant(cp,s.fluid),trials=[];
-  if(s.control==="iter4a") return cond12Target(cp,s,prop,progress);
+  if(s.control==="iter4a") return iterateSubcooling(cp,s,prop,progress);
   if(s.control==="outlet") return runEv3(cp,s,prop,progress);
   let mass=s.mass,low,high,prev;
   for(let i=1;i<=24;i++){
@@ -73,7 +73,7 @@ export function iterator(tol){
 
 // cdmode_d.for 225–347, ICASE=12, Itsub=1. Properties in SI.
 // ITER4A receives kJ/kg so its near-zero slope threshold keeps the source units.
-function cond12Target(cp,s,prop,progress){
+function iterateSubcooling(cp,s,prop,progress){
   if(s.mode!=="dew") throw new RangeError("冷凝器 ITER4A 須選用露點＋過熱度入口。");
   const temp=s.sat+273.15;
   if(prop("Tcrit","",0,"",0)-temp<10) throw new RangeError("冷凝露點須低於臨界溫度至少 10 K。");

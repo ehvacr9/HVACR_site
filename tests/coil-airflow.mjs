@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {airDistribution} from "../assets/coil-airflow.js";
-import {evap6} from "../assets/coil-network.js";
+import {evap6} from "./coil-samples.js";
 
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-10,`${x} vs ${y}`);
 const make=airProfile=>airDistribution({rows:3,across:3,pt:20,airProfile});

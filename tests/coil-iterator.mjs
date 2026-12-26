@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {iterator,solveTarget} from "../assets/coil-target.js";
 import {defaults} from "../assets/coil-model.js";
-import {evap6} from "../assets/coil-network.js";
+import {evap6} from "./coil-samples.js";
 import init from "../assets/coolprop/coolprop.js";
 
 const p=iterator(.5),m=iterator(.0001);

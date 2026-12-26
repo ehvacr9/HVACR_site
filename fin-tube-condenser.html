@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=38">
+  <link rel="stylesheet" href="assets/coil.css?v=39">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -38,22 +38,19 @@
       <form id="coil">
         <div id="network-panel" class="model-grid">
           <div>
-            <label>流路模型<select id="routing">
-              <option value="uniform">代表迴路 · 等長均分</option>
-              <option value="network">實體接管 · 支路平衡與逐排風場</option>
-            </select></label>
-            <small id="network-note">實體模式採錯列管束，各支路一次匯入共同尾管。</small>
-            <div class="network-examples">
-              <button id="cond12" type="button">COND12n · 固定流量</button>
-              <button id="cond12-target" type="button">COND12n · 反求 5 K</button>
+            <h3>接管與分流</h3>
+            <label class="estimate-option"><input type="checkbox" id="estimate">僅估算等長迴路，略過實體接管</label>
+            <div id="route-design">
+              <small id="network-note"></small>
+              <label>優化時冷媒壓降上限 · kPa
+                <input type="number" id="dpLimit" name="dpLimit" step="any" min="0.001" placeholder="選填 · 不限">
+              </label>
+              <button id="optimize" type="button">一鍵優化接管與分流</button>
+              <small>保留迴路數及工況，試算最多 8 組蛇形配置及目前有效接管，逐管迭代平衡各支路末壓。優先完成冷凝或蒸發，再取換熱量較大者，同值取冷媒壓降較低者。</small>
+              <div id="route-trials" hidden></div>
+              <button type="button" id="undo-route" hidden>還原優化前接管</button>
             </div>
-            <label id="balance-field" hidden>支路流量平衡
-              <select id="balance">
-                <option value="balfl6">EVAP-COND · BALFL1 / BALFL6</option>
-                <option value="quadratic">平方根法 · 舊版對照</option>
-              </select>
-            </label>
-            <label id="control-field" hidden>求解條件
+            <label id="control-field">求解條件
               <select id="control"><option value="fixed">固定冷媒流量</option><option value="target">固定進口壓力 · 反求流量</option><option id="iter4a-choice" value="iter4a">出口過冷度 · ITER4A</option><option id="outlet-choice" value="outlet" hidden>出口露點＋過熱度 · RUNEV3</option></select>
             </label>
             <label id="target-field" hidden><span id="target-label">出口過冷度 K</span>
@@ -63,7 +60,7 @@
           </div>
           <div id="routing-editor" hidden>
             <label><span id="route-label">實體管號 · 每行一條支路，最後一行為共同尾管</span>
-              <textarea id="routes" rows="5" spellcheck="false" maxlength="6000"></textarea>
+              <textarea id="routes" rows="5" placeholder="輸入管號，或使用上方一鍵優化" spellcheck="false" maxlength="6000"></textarea>
             </label>
             <small>從迎風第一排起，依排、由上至下編號。依冷媒方向輸入管號，以空格或逗號分隔，每支管只填一次。</small>
             <label>進風分布 · 選填
@@ -79,7 +76,7 @@
             <h2 id="models-title">關聯式模型 <small lang="en">Correlation Models</small></h2>
             <div class="model-grid">
               <div>
-                <label>空氣側熱傳係數關聯式<select id="airHeat"><option value="auto">EVAP-COND · 依鰭片形狀</option><option value="power">自訂 Colburn j 冪律</option></select></label>
+                <label>空氣側熱傳係數關聯式<select id="airHeat"><option value="auto">EVAP-COND · 自動選用 j</option><option value="power">自訂 Colburn j 冪律</option></select></label>
                 <div id="jParams" class="coefficients" hidden>
                   <label>係數 C<input name="jC" id="jC" type="number" step="any" min="0.00000001" required disabled></label>
                   <label>指數 m<input name="jM" id="jM" type="number" step="any" required disabled></label>
@@ -87,12 +84,24 @@
                 <small id="jHint"></small>
               </div>
               <div>
-                <label>空氣側壓降關聯式<select id="airDrop"><option value="wang">Wang · 平片估算</option><option value="power">自訂摩擦因子 f 冪律</option></select></label>
+                <label>空氣側壓降關聯式<select id="airDrop"><option value="auto">Kays–London · 自動選用 f</option><option value="power">自訂摩擦因子 f 冪律</option></select></label>
                 <div id="fParams" class="coefficients" hidden>
                   <label>係數 C<input name="fC" id="fC" type="number" step="any" min="0.00000001" required disabled></label>
                   <label>指數 m<input name="fM" id="fM" type="number" step="any" required disabled></label>
                 </div>
                 <small id="fHint"></small>
+                <div class="coefficients">
+                  <label>入口 Kc<input id="kc" name="kc" type="number" min="0" step="any" value="0" required></label>
+                  <label>出口 Ke<input id="ke" name="ke" type="number" min="0" step="any" value="0" required></label>
+                </div>
+                <small>入口收縮與出口擴張的額外損失係數。無試驗資料時取 0，仍計入動量變化及壓力回復。</small>
+                <details id="air-reference">
+                  <summary>計算基準與文獻</summary>
+                  <p>熱傳採 <a href="https://github.com/usnistgov/EVAP-COND">NIST EVAP-COND</a> 的 Hp7.for（AIRHT5）與 Airhtc.for。特徵長度 Dc = Do + 2δf，氣膜係數 h = j G cp / Pr<sup>0.66667</sup>。G 以迎風淨面積計。</p>
+                  <p>壓降按 Kays &amp; London《Compact Heat Exchangers》計入收縮、加速、摩擦與出口回復。錯列時另檢查對角最小截面，f 乘以外表面積對最小流通面積之比。</p>
+                  <p>AHRI 410-2023 §5.4、§6.2.4.6 依試驗取得乾濕表面資料。本工具為工程估算，未進行額定認證。</p>
+                  <a href="https://github.com/ehvacr9/HVACR_site/blob/main/docs/coil-air-and-routing.md">完整方程式與來源</a>
+                </details>
               </div>
               <div>
                 <label>冷媒側熱傳係數關聯式<select id="refHeat"></select></label>
@@ -137,7 +146,17 @@
       <button data-page="process" aria-pressed="false">計算過程</button>
       <span id="run-state" role="status"></span>
     </div>
-        <div id="drawing"><div id="projections"></div><div id="drawing-data"></div><small>氣流由前往後。D 為管排名義深度，鰭片抽樣顯示，右視圖與立體圖各自縮放。</small></div>
+        <div id="drawing">
+          <section id="air-catalog" hidden>
+            <h3>鰭片形狀與空氣側關聯式</h3>
+            <p id="model-selection"></p>
+            <table><thead><tr><th>鰭片</th><th>EVAP-COND 熱傳因子 j</th><th>乾面摩擦因子 f</th></tr></thead><tbody id="fin-rows"></tbody></table>
+            <p>熱傳取迎風淨截面，壓降取錯列管束最窄截面。兩者均以領口外徑 Dc 求 Re。自訂冪律只取代所選因子。</p>
+            <h3>Kays–London 空氣側壓降</h3>
+            <div id="air-equation"></div>
+            <p>由左至右為入口收縮、動量變化、芯體摩擦及出口回復。q 為最窄截面動壓，σ 為自由面積比，v 為每公斤濕空氣比容。計算過程會列出各項 Pa 值。</p>
+          </section>
+          <div id="projections"></div><div id="drawing-data"></div><small>氣流由前往後。D 為管排名義深度，鰭片抽樣顯示，右視圖與立體圖各自縮放。</small></div>
         <div class="bar report-heading"><h2 id="view-title">計算結果</h2><span id="tag"></span><div id="report-tools" hidden>
           <button id="pin-case" title="保留本次數據供下次比較，重新整理頁面後清除">設為基準</button>
           <button id="csv">匯出 CSV</button>
@@ -152,7 +171,7 @@
         <section id="results" tabindex="-1" aria-label="計算結果"></section>
         <details class="notes"><summary>模型假設、適用範圍與公式來源</summary>
           <p>本工具供初步選型與比較。代表迴路採等長均分與相同進風，實體接管支援一次分流或匯流。相界及乾濕轉換採局部細分，建議加倍基礎段數檢查結果。風量以入口狀態計，推導中帶號熱量以空氣吸熱為正。</p>
-          <p>空氣熱傳採 EVAP-COND AIRHT5 的平片、波浪片、切縫片及開窗片關聯式。氣側壓降另以平片摩擦式估算，未經 NIST 驗證。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
+          <p>空氣熱傳採 EVAP-COND AIRHT5 的平片、波浪片、切縫片及開窗片關聯式。氣側壓降依片型選乾面摩擦式，配合 Kays–London 比容修正。未經 NIST 驗證。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
           <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。預設冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦預設採 Müller–Steinhagen–Heck，蒸發另計加速壓降。回彎採 EVAP-COND，代表迴路假設中心距等於段距，實體模式依管心座標計算。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合冷媒採 CoolProp 擬純流體模型，未經 EVAP-COND 等效驗證。</p>
           <p>沿程按管段或壓力變化更新物性，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱及水膜對阻力的影響。UA 為顯熱基準。管壁熱阻含鰭管接觸項，未計結霜、污垢及風機熱。</p>
           <p>物性來自 <a href="https://coolprop.org/">CoolProp</a>。尚未以實測盤管校正，定案前請與廠商選型資料核對。</p>
@@ -177,7 +196,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=70"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=71"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

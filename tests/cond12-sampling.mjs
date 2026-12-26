@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import init from "../assets/coolprop/coolprop.js";
 import {defaults,solveNetwork,tube} from "../assets/coil-model.js";
-import {cond12,parseRoutes} from "../assets/coil-network.js";
+import {cond12} from "./coil-samples.js";
+import {parseRoutes} from "../assets/coil-network.js";
 import {refrigerant} from "../assets/coil-properties.js";
 import {shah} from "../assets/coil-correlations.js";
 const cp=await init(),s={...defaults,...cond12,airMix:"enthalpy",balance:"balfl6"};

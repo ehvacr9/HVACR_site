@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import init from "../assets/coolprop/coolprop.js";
 import {defaults,solve,solveNetwork} from "../assets/coil-model.js";
-import {cond12,evap6,parseRoutes} from "../assets/coil-network.js";
+import {cond12,evap6} from "./coil-samples.js";
+import {parseRoutes} from "../assets/coil-network.js";
 import {caseRows,compareRows,caseCsv} from "../assets/coil-case.js";
 
 const cp=await init();

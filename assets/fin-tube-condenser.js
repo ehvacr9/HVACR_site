@@ -1,13 +1,15 @@
-import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=1";
+import {math} from "./coil-math.js?v=9";
+import {airSources,fins} from "./coil-air.js?v=1";
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=2";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=17";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=26";
-import {parseRoutes,evap6,cond12,networkViews,tubeMap} from "./coil-network.js?v=14";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=18";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=27";
+import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=15";
 
-import {connectGuide} from "./coil-guide.js?v=35";
+import {connectGuide} from "./coil-guide.js?v=36";
 
-import {reportHTML} from "./coil-report.js?v=13";
+import {reportHTML} from "./coil-report.js?v=14";
 const $=id=>document.getElementById(id);
 const form=$("coil"), status=$("status"), results=$("results");
 let worker,evap;
@@ -117,6 +119,7 @@ const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","接管
 const tree=$("coil-tree");
 const stages=[["尺寸規格",0,3],["操作條件",3,5],["計算設定",5,8]];
 function selectPanel(index){
+  $("air-catalog").hidden=index!==6;
   updateGuide.select(index);
   panels.forEach((panel,i)=>{
     panel.hidden=i!==index;
@@ -144,13 +147,24 @@ form.addEventListener("invalid",e=>{
   const i=panels.findIndex(panel=>panel.contains(e.target));
   if(i>=0) selectPanel(i);
 },true);
+$("fin-rows").innerHTML=Object.entries(fins).map(([id,f])=>
+  `<tr data-fin="${id}"><th>${f.name}</th><td><b>${f.j} · Wang 等 (${f.year})</b>${f.geometry}</td><td><b>${f.f}</b>${f.terms}</td></tr>`).join("");
+$("air-equation").innerHTML=[
+  "dpAir = qAir × (1 − sigmaAir² + kc)",
+  "+ 2 × qAir × (vo/vi − 1)",
+  "+ qAir × f × outer/minArea × vm/vi",
+  "− qAir × (1 − sigmaAir² − ke) × vo/vi"
+].map(part=>math(part)).join("");
 function updateModels(){
+  const {fin,heat,loss}=airSources({styleFin:$("styleFin").value});
+  for(const tr of $("fin-rows").rows) tr.classList.toggle("active",tr.dataset.fin===$("styleFin").value);
+  $("model-selection").textContent="目前採用 "+fin.name+" ／ "+($("airHeat").value==="power"?"自訂 j":fin.j)+" ／ "+($("airDrop").value==="power"?"自訂 f":fin.f);
   for(const [id,key] of [["airHeat","j"],["airDrop","f"]]){
     const custom=$(id).value==="power",panel=$(key+"Params");
     panel.hidden=!custom;
     for(const input of panel.querySelectorAll("input")) input.disabled=!custom;
     $(key+"Hint").textContent=custom?key+" = C × Reᵐ。採領口外徑與最大質量通量，請填入實驗係數。m = 0 時為定值。":
-      key==="j"?"依鰭片資料選用 Airhtc.for 的熱傳因子。":"所有片型均以平片估算，非 EVAP-COND 壓降輸出。";
+      key==="j"?fin.name+" · "+heat+"。"+fin.geometry+"。":loss+"，乾面 f 依 Re、"+fin.terms+" 計算。濕面未計積水阻力。";
   }
   $("refHint").textContent=evap?"兩相沸騰，乾度超過 0.8 向氣相插值。Gungor–Winterton 採高 Fr 近似。":"兩相冷凝，低於 0.1 及高於 0.95 乾度時向單相插值。";
 }
@@ -228,7 +242,7 @@ function syncFlow(){
     field.disabled=field.closest("label").hidden=field===other;
   }
   const hint=$("flow-info");
-  const initial=$("routing").value==="network" && $("control").value!=="fixed";
+  const initial=!$("estimate").checked && $("control").value!=="fixed";
   try{
     const rho=inletDensity();
     const value=input.valueAsNumber;
@@ -270,12 +284,13 @@ function syncAirFlow(){
 }
 function values(){
   syncAirFlow();
-  const s={styleFin:$("styleFin").value,rifled:$("surfaceType").value==="rifled",mode:evap?"evap":$("routing").value==="network"?"dew":"pt",fluid:$("fluid").value};
+  const s={styleFin:$("styleFin").value,rifled:$("surfaceType").value==="rifled",mode:evap?"evap":!$("estimate").checked?"dew":"pt",fluid:$("fluid").value};
   for(const id of ["airHeat","airDrop","refHeat","refDrop"]) s[id]=$(id).value;
   for(const input of form.querySelectorAll("input[type=number]:enabled")) s[input.name]=input.valueAsNumber;
   s.mass=$("mass").valueAsNumber;
   s.flow=$("flow").valueAsNumber;
   if(!$("ncuts").value) delete s.ncuts;
+  if(!$("dpLimit").value) delete s.dpLimit;
   return s;
 }
 // Validate the entire job, including fields outside the current tree node.
@@ -321,22 +336,23 @@ function review(s,network,gridError){
     fix.textContent=names[first.index]+" · "+first.msg;
     fix.onclick=()=>{$("node-"+first.index).click();first.field.focus()};
   }
-  runState(first?"輸入待修正":"尚未計算",first?"error":"");
+  runState(first?"輸入待修正":network&&!s.links?"接管待設定":"尚未計算",first?"error":"");
   return first;
 }
 function runState(text,kind){
   $("run-state").textContent=text;
   $("run-state").dataset.kind=kind;
 }
-function invalidate(){
+function invalidate(optimizing=false){
   let gridError,gridField="ncuts";
   const info=$("grid-info");
   delete info.dataset.cuts;
-  const network= $("routing").value==="network";
+  const network= !$("estimate").checked;
 
-  $("routing-editor").hidden=!network;
-  $("balance-field").hidden=$("control-field").hidden=!network;
-  $("iter4a-choice").hidden=$("iter4a-choice").disabled=$("cond12-target").hidden=evap;
+  $("dpLimit").disabled=!network;
+  $("route-design").hidden=$("routing-editor").hidden=!network;
+  $("control-field").hidden=!network;
+  $("iter4a-choice").hidden=$("iter4a-choice").disabled=evap;
   $("outlet-choice").hidden=$("outlet-choice").disabled=!evap;
   const targetMode=network && $("control").value!=="fixed";
   const outlet=targetMode && evap && $("control").value==="outlet";
@@ -372,16 +388,18 @@ function invalidate(){
     if(network){
       grid=tubeGrid(s.rows*s.across,s.ncuts??8);
       gridField="routes";
-      const {links,paths,tail}=parseRoutes($("routes").value,s);
-      s.links=links;
+      const routes=$("routes").value.trim();
+      if(routes&&!optimizing){
+        const {links,paths,tail}=parseRoutes(routes,s);
+        s.links=links;
+        $("route-info").textContent=evap?`共用 ${tail.length} 支入口管 · 第 ${tail[0]} 管後分為 ${paths.length} 路`:`${paths.length} 條支路 · 匯入第 ${tail[0]} 管 · 共用 ${tail.length} 支尾管`;
+      }else $("route-info").textContent="尚未指定接管，可使用一鍵優化或手動輸入。";
       s.airMix="enthalpy";
-      s.balance=$("balance").value;
       s.airProfile=$("airProfile").value;
       if(targetMode){
         s.control=$("control").value;
         s.target=$("target").valueAsNumber;
       }
-      $("route-info").textContent=evap?`共用 ${tail.length} 支入口管 · 第 ${tail[0]} 管後分為 ${paths.length} 路`:`${paths.length} 條支路 · 匯入第 ${tail[0]} 管 · 共用 ${tail.length} 支尾管`;
       gridField="airProfile";
       const dist=airDistribution(s);
       if(dist) $("route-info").textContent+=` · 有效風場 ${+dist.H.toFixed(3)} mm`;
@@ -425,15 +443,11 @@ function fluidInfo(){
 }
 function switchDuty(next){
   if(next===evap) return;
-  if(evap!==undefined) snapshots.set(evap,[...form.querySelectorAll("input,select,textarea")].map(el=>[el.id,el.type==="radio"?el.checked:el.disabled && el.dataset.fixed!=null?el.dataset.fixed:el.value]));
+  if(evap!==undefined) snapshots.set(evap,[...form.querySelectorAll("input,select,textarea")].map(el=>[el.id,["checkbox","radio"].includes(el.type)?el.checked:el.disabled && el.dataset.fixed!=null?el.dataset.fixed:el.value]));
+  clearTrials();
   evap=next;
   $("network-note").textContent=evap?"共用入口管後分流一次，逐管計算乾濕面與除濕。":"冷媒進口須為飽和或過熱蒸氣，各支路一次匯入共同尾管。";
   $("route-label").textContent=evap?"實體管號 · 首行為共用入口管，後續每行一條支路":"實體管號 · 每行一條支路，最後一行為共同尾管";
-  $("cond12").textContent=evap?"載入 EVAP6n 接管與工況":"COND12n · 固定流量";
-  $("balance").replaceChildren(...(evap?
-    [["balfl2","BALFL2 · 模式 6"],["balfl5","BALFL5 · 分流對照"]]:
-    [["balfl6","EVAP-COND · BALFL1 / BALFL6"],["quadratic","平方根法 · 舊版對照"]]
-  ).map(([k,v])=>new Option(v,k)));
   $("refHeat").replaceChildren(...(evap?
     [["jung","Jung–Didion (1989)"],["gw","Gungor–Winterton (1987)"]]:
     [["shah","Shah (1979)"],["traviss","Traviss et al."]]
@@ -444,7 +458,7 @@ function switchDuty(next){
   $("pressure").disabled=$("temp").disabled=false;
   const state=snapshots.get(evap);
   if(state){
-    for(const [k,v] of state) $(k)[$(k).type==="radio"?"checked":"value"]=v;
+    for(const [k,v] of state) $(k)[["checkbox","radio"].includes($(k).type)?"checked":"value"]=v;
   }else{
     form.reset();
 
@@ -455,21 +469,56 @@ function switchDuty(next){
   invalidate();
 }
 $("evaporator").onclick=()=>switchDuty(true);
-function loadNetworkExample(preset){
-  $("pressure").disabled=$("temp").disabled=false;
-  form.reset();
-  const {mode,sat,sh,...fields}=preset;
-  for(const [id,value] of Object.entries(fields)) $(id).value=value;
-  $("sat").value=sat;
-  $("pressure").value=+(property("P","T",sat+273.15,1)/1000).toFixed(6);
-  $("temp").value=evap?sat:sat+sh;
-  fluidInfo();
-  invalidate();
+let previousRoute;
+function clearTrials(){
+  previousRoute=undefined;
+  $("undo-route").hidden=$("route-trials").hidden=true;
+  $("route-trials").replaceChildren();
 }
-$("cond12").onclick=()=>loadNetworkExample(evap?evap6:cond12);
-$("cond12-target").onclick=()=>loadNetworkExample({...cond12,mass:250/3600,control:"iter4a",target:5});
+function applyRoutes({best,trials}){
+  previousRoute=$("routes").value;
+  $("routes").value=best.text;
+  invalidate();
+  const root=$("route-trials");
+  root.hidden=false;
+  $("undo-route").hidden=previousRoute===best.text;
+  const title=document.createElement("strong"),summary=document.createElement("p");
+  title.textContent="已套用 "+best.name;
+  summary.textContent=best.phase+" · 分流比 "+best.shares.map(x=>(x*100).toFixed(1)+"%").join(" / ");
+  const table=document.createElement("table");
+  table.innerHTML="<thead><tr><th>配置</th><th>kW</th><th>kPa</th></tr></thead>";
+  const body=table.createTBody();
+  for(const t of trials){
+    const row=body.insertRow();
+    row.classList.toggle("selected",t.name===best.name);
+    row.insertCell().textContent=t.name;
+    if(t.error){
+      const cell=row.insertCell();
+      cell.colSpan=2;
+      const details=document.createElement("details");
+      details.innerHTML="<summary>未通過</summary>";
+      details.append(t.error);
+      cell.append(details);
+    }else{
+      row.cells[0].append(document.createElement("br"),t.phase);
+      row.insertCell().textContent=t.q.toFixed(3);
+      row.insertCell().textContent=(t.dp/1000).toFixed(3);
+    }
+  }
+  root.replaceChildren(title,summary,table);
+  status.textContent="已比較 "+trials.length+" 組候選。請到求解設定產生報告。";
+  runState("接管已優化","ok");
+}
+$("undo-route").onclick=()=>{
+  $("routes").value=previousRoute;
+  clearTrials();
+  invalidate();
+  status.textContent="已還原優化前的接管。";
+};
+$("optimize").onclick=()=>startRun(true);
 $("condenser").onclick=()=>switchDuty(false);
 form.oninput=event=>{
+  clearTrials();
   if(["fluid","pressure","temp","xin"].includes(event.target.id)) syncEvap(event.target.id);
   if(event.target===$("fluid")) fluidInfo();
   if(event.target===$("control") && evap && $("control").value!=="fixed" && $("ncuts").value==="1")
@@ -567,41 +616,61 @@ function render(r,s){
 $("stop-run").onclick=()=>{
   invalidate();
   status.textContent="已停止計算，輸入條件已保留。";
-  ($("go").closest("[hidden]")?$("node-7"):$("go")).focus();
+  ($("go").closest("[hidden]")?$("optimize"):$("go")).focus();
 };
 form.onsubmit=e=>{
   e.preventDefault();
   if($("go").disabled || $("go").closest("[hidden]")) return;
-  const {s,issue}=invalidate();
+  startRun(false);
+};
+function startRun(optimize){
+  if($("go").disabled) return;
+  const {s,issue}=invalidate(optimize);
   if(issue){
     status.dataset.kind="error";
     status.textContent=issue.msg;
     $("fix-input").click();
     return;
   }
+  if(!$("estimate").checked&&!s.links&&!optimize){
+    selectPanel(5);
+    status.textContent="請先優化接管、手動輸入管號，或勾選僅估算等長迴路。";
+    $("optimize").focus();
+    return;
+  }
+  if(optimize){
+    if($("estimate").checked) return;
+    s.optimize=true;
+    s.existing=$("routes").value;
+  }
   try{prepareInlet(s)}catch(error){selectPanel(4);status.dataset.kind="error";status.textContent=error.message;return}
   $("go").disabled=true;
   runState("計算中…","loading");
-  $("stop-run").textContent=s.target==null?"停止計算":"停止反求";
+  $("stop-run").textContent=optimize?"停止優化":s.target==null?"停止計算":"停止反求";
   $("stop-run").hidden=false;
-  $("busy-message").textContent="計算中...";
+  $("busy-message").textContent=optimize?"優化接管中…":"計算中...";
   $("busy-progress").textContent="";
   lockLoading();
   status.dataset.kind="loading";
   $("print").hidden=true;
   $("process").textContent=results.textContent=status.textContent="正在求解物性與分段熱平衡…";
-  function finish({result,error,progress,ready}){
+  function finish({result,error,progress,ready,optimization}){
     if(ready){clearTimeout(loadTimer);return}
     if(progress){
-      status.textContent=progress.pass?
+      status.textContent=progress.candidate&&!progress.pass&&!progress.i?"":progress.pass?
         `逐管迭代第 ${progress.pass} 輪 · 支路末壓偏差 ${progress.error.toFixed(2)} Pa · 風溫變化 ${progress.drift.toPrecision(3)} K`:
         progress.outer?`流量第 ${progress.outer} 輪 · 壓力第 ${progress.inner} 輪 · 試算 ${progress.i} 次 · ${progress.mass.toFixed(6)} kg/s`:`反求第 ${progress.i} 輪 · 冷媒流率 ${progress.mass.toFixed(6)} kg/s`;
+      if(progress.candidate){
+        const detail=progress.pass||progress.i?" · "+status.textContent:"";
+        status.textContent=`候選 ${progress.candidate} / ${progress.count} · ${progress.name}`+detail;
+      }
       $("busy-progress").textContent=status.textContent;
       return;
     }
     unlockLoading();
     $("stop-run").hidden=true;
     $("go").disabled=false;
+    if(optimization){applyRoutes(optimization);return}
     if(error){invalidate();runState("未完成","error")}
     status.dataset.kind=error?"error":"";
     status.textContent=error||"計算完成";
@@ -618,7 +687,7 @@ form.onsubmit=e=>{
   }
   try{
     if(!worker){
-      worker=new Worker(new URL("./coil-worker.js?v=26",import.meta.url),{type:"module"});
+      worker=new Worker(new URL("./coil-worker.js?v=27",import.meta.url),{type:"module"});
       lockLoading(()=>{
         worker.terminate();
         worker=null;
@@ -629,7 +698,7 @@ form.onsubmit=e=>{
     worker.onerror=()=>{worker.terminate();worker=null;finish({error:"無法載入計算模組，請透過 HTTP 或 HTTPS 開啟頁面。"})};
     worker.postMessage(s);
   }catch{finish({error:"請透過 HTTP 或 HTTPS 開啟頁面。"})}
-};
+}
 switchDuty(false);
 // Do not expose a half-initialized form while the local WASM is loading.
 form.inert=true;

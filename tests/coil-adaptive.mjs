@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import init from "../assets/coolprop/coolprop.js";
 import {defaults,solve,solveNetwork} from "../assets/coil-model.js";
-import {evap6,parseRoutes} from "../assets/coil-network.js";
+import {evap6} from "./coil-samples.js";
+import {parseRoutes} from "../assets/coil-network.js";
 import {refrigerant} from "../assets/coil-properties.js";
 const cp=await init();
 const cooling={mode:"evap",fluid:"R410A",air:27,sat:7,xin:.2,mass:.06,paths:8};

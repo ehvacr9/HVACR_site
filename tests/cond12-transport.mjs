@@ -4,7 +4,8 @@ import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
-import {cond12,parseRoutes} from "../assets/coil-network.js";
+import {cond12} from "./coil-samples.js";
+import {parseRoutes} from "../assets/coil-network.js";
 import {defaults,solveNetwork} from "../assets/coil-model.js";
 import init from "../assets/coolprop/coolprop.js";
 

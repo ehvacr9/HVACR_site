@@ -2,7 +2,8 @@
 import {registerHooks} from "node:module";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {cond12,parseRoutes} from "../assets/coil-network.js";
+import {cond12} from "./coil-samples.js";
+import {parseRoutes} from "../assets/coil-network.js";
 import init from "../assets/coolprop/coolprop.js";
 
 const hooks=registerHooks({load(url,context,next){

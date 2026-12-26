@@ -6,6 +6,7 @@
 <pre id="log">執行中…</pre>
 <iframe src="../fin-tube-condenser.html" width="375" height="740"></iframe>
 <script type="module">
+import {cond12,evap6} from "./coil-samples.js";
 import {run} from "./coil.test.js";
 const log=document.querySelector("#log");
 try{
@@ -70,7 +71,12 @@ try{
   assert($("#status").textContent.includes("比較圖"),"構型檢核");
   $("#staggered").click();
   setFields({rows:4,length:900});
+  assert(!$("#routing")&&!$("#balance")&&!$("#cond12")&&!$("#estimate").checked&&!$("#routes").value,"不預設接管或分流模型");
+  nodes[7].click();$("#go").click();
+  assert(doc.activeElement===$("#optimize")&&!$("#go").disabled,"未指定接管時引導選擇");
+  $("#estimate").click();
   async function submit(){
+    if(!$("#routes").value&&!$("#estimate").checked) $("#estimate").click();
     nodes[7].click();$("#go").click();
     for(let i=0;i<300 && $("#go").disabled;i++) await new Promise(r=>setTimeout(r,100));
     assert(!$("#go").disabled,"逾時");
@@ -124,6 +130,7 @@ try{
     assert(!/NaN|Infinity|undefined/.test($("#plot").innerHTML),"圖表數字有效");
   }
   checkPlots();
+  assert($("#process").textContent.includes("Kays & London")&&$("#process").textContent.includes("芯體摩擦"),"壓降推導");
   assert($("#workspace").dataset.view==="report" && $(".summary").offsetWidth,"成功自動開啟報告");
   $('[data-page="process"]').click();
   assert($("#process").offsetWidth && !$("#results").offsetWidth && $("#coil").offsetWidth,"計算過程獨立顯示");
@@ -215,7 +222,7 @@ try{
   }
   $("#condenser").click();
   assert($("#refHeat").value==="traviss","保留冷凝關聯式");
-  setFields({refHeat:"shah",refDrop:"msh",airHeat:"auto",airDrop:"wang"});
+  setFields({refHeat:"shah",refDrop:"msh",airHeat:"auto",airDrop:"auto"});
   assert($("#refHeat").value==="shah" && $("#jC").disabled && $("#fC").disabled,"恢復預設關聯式");
   $("#ncuts").value=2;
   $("#ncuts").dispatchEvent(new Event("input",{bubbles:true}));
@@ -225,14 +232,19 @@ try{
   $('[data-page="input"]').click();
   setFields({ncuts:""});
   assert(!$("#ncuts").value && $("#grid-info").textContent.includes("128 段"),"恢復自動切段");
-  $("#cond12-target").click();
-  assert($("#control").value==="iter4a" && Math.abs($("#mass").value*3600-250)<1e-6 && $("#target").value==="5","COND12n 原始反求條件");
-  $("#cond12").click();
+  function loadCase(sample){
+    if($("#estimate").checked) $("#estimate").click();
+    setFields({control:"fixed",airBasis:"flow",flowBasis:"mass",airHeat:"auto",airDrop:"auto",refDrop:"msh"});
+    const {mode,routing,balance,sat,sh,...fields}=sample;
+    setFields({...fields,temp:mode==="evap"?sat:sat+sh});
+    if(mode!=="evap")setFields({pressure:2794.781});
+  }
+  loadCase(cond12);
   assert($("#route-info").textContent.includes("匯入第 19 管"),"實體接管匯流");
   $("#routes").value+=" 40";
   await submit();
   assert($("#status").textContent.includes("重複"),"禁止重複管號");
-  $("#cond12").click();
+  loadCase(cond12);
   await submit();
   assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
   $('[data-page="process"]').click();
@@ -251,7 +263,7 @@ try{
     !/undefined|NaN/.test($("#process").textContent),"共同尾管分段推導");
   $('[data-page="input"]').click();
   $("#evaporator").click();
-  $("#cond12").click();
+  loadCase(evap6);
   $("#control").value="target";
   $("#control").dispatchEvent(new Event("input",{bubbles:true}));
   assert(!$("#target").disabled && $("#ncuts").value==="4","蒸發器反求分段");
@@ -265,9 +277,9 @@ try{
   $("#target").value="0";
   await submit();
   assert($("#status").textContent.includes("大於 0"),"出口目標檢查");
-  $("#cond12").click();
+  loadCase(evap6);
   assert($("#target").disabled && $("#control").value==="fixed","恢復固定流量");
-  assert($("#airProfile").value.includes("205.2 0.79") && $("#balance").value==="balfl2","EVAP6n 分流");
+  assert($("#airProfile").value.includes("205.2 0.79") && !$("#estimate").checked,"EVAP6n 分流");
   await submit();
   assert($(".network-map")?.children.length===48 && $("#results").textContent.includes("凝結水"),"蒸發器逐管除濕");
   $('[data-page="process"]').click();
@@ -276,7 +288,7 @@ try{
   assert($("#process").textContent.includes("P, Q = 0") && $("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"共用入口推導");
   $('[data-page="input"]').click();
   $("#condenser").click();
-  assert($("#routing").value==="network" && $("#routes").value.includes("19 39 20 40"),"接管快照");
+  assert(!$("#estimate").checked && $("#routes").value.includes("19 39 20 40"),"接管快照");
 
   log.textContent="PASS "+checks+" 項數值檢查及介面流程";
 }catch(e){log.textContent="FAIL "+e.stack;throw e}

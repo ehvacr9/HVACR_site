@@ -1,3 +1,4 @@
+import {airPressure} from "./coil-air.js?v=1";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
@@ -70,25 +71,23 @@ function bank(s,air) {
   const height=(s.across+(n===5 ? .25:-.25))*a;
   const ac=l*(1-t/p)*(height-s.across*d);
   const dh=4*ac*n*b/(outer+2*l/p*n*b*(height-s.across*a)), velocity=s.flow/3600/face, flux=air.rho*s.flow/3600/open;
-  const re=flux*dc/air.mu, r=log(re);
+  const re=flux*dc/air.mu;
   requireValid(re>=300 && re<=8000,"空氣側 Re 超出本工具限制（300–8000），請調整風量或迎風面積。");
   const colburnTrace={};
   const j=s.airHeat==="power"?s.jC*re**s.jM:colburn(s.styleFin,n,re,d,dc,a,b,p,t,dh,colburnTrace);
   if(s.airHeat==="power") Object.assign(colburnTrace,{branch:"自訂 j 冪律",constant:s.jC,terms:[["Re",re,s.jM]]});
-  // Site-only air pressure estimate. No corresponding output in COND SI.RES.
-  const f=s.airDrop==="power"?s.fC*re**s.fM:.0267*re**(-.764+.739*a/b+.177*p/dc-.00758/n)*(a/b)**(-15.689+64.021/r)*(p/dc)**(1.696-15.695/r);
   const pr=air.cp*air.mu/air.k;
   const ha=j*flux*air.cp/pr**.66667;
   const ratio=1.27*min(a,diagonal)/d*sqrt(max(a,diagonal)/min(a,diagonal)-.3);
-  requireValid(ratio>1 && j>0 && j<.2 && f>0 && f<1,"段距與列距比例或摩擦係數異常，請使用接近範例的標準管排。");
+  requireValid(ratio>1 && j>0 && j<.2,"段距與列距比例或摩擦係數異常，請使用接近範例的標準管排。");
   const z=sqrt(2*ha/(s.kf*t))*d/2*(ratio-1)*(1+.35*log(ratio));
   const eta=Math.tanh(z)/z, effective=outer-fins*(1-eta);
   // Hp7.for FINCON & OVLWET, Cond_1000_July_2018.for lines 233–243.
   // FINCON works in inches, then kW/(m² K). EV uses fixed HTF.
   const fpi=.0254/p,apo=PI*d*l*count*(1-t/p),apm=PI*(i+d)*l*count/2;
   const contact=s.mode==="evap"?1e8:exp(6.902+2.889*(.009*fpi*44.2*.0254/d)**.75*(t/p)**1.25)*5.678263*1.6;
-  return {surfaceEfficiency:effective/outer,air,pr,colburnTrace,d,a,b,l,p,t,n,diagonal,height,ac,ratio,effective,apo,apm,contact,fpi,z,fins,dc,dh,flux,j,f,count,face,open,inner,outer,re,velocity,ha,eta,i,total:l*count,
-    dpAir:f*outer/open*flux**2/(2*air.rho),ra:1/(effective*ha),wall:(d-i)/(2*s.kt*apm)+1/(contact*apo)};
+  return {surfaceEfficiency:effective/outer,air,pr,colburnTrace,d,a,b,l,p,t,n,diagonal,height,ac,ratio,effective,apo,apm,contact,fpi,z,fins,dc,dh,flux,j,count,face,open,inner,outer,re,velocity,ha,eta,i,total:l*count,
+    ra:1/(effective*ha),wall:(d-i)/(2*s.kt*apm)+1/(contact*apo)};
 }
 
 // Hp7.for SPHTC and DPHX1 F_COEFF option 501.
@@ -130,7 +129,7 @@ function validateInput(s,network=false){
   const evap=s.mode==="evap";
   requireValid((evap?["jung","gw"]:["shah","traviss"]).includes(s.refHeat??(evap?"jung":"shah")) &&
     ["msh","homogeneous"].includes(s.refDrop??"msh") && ["auto","power"].includes(s.airHeat??"auto") &&
-    ["wang","power"].includes(s.airDrop??"wang"),"關聯式與工況不相容。");
+    ["auto","wang","power"].includes(s.airDrop??"auto"),"關聯式與工況不相容。");
   requireValid(fluids.includes(s.fluid) && ["dew","pt","evap"].includes(s.mode),"請選擇有效的冷媒種類與入口模式。");
   for (const [,fields] of groups) for(const [key,name,, ,lo,hi,mode] of fields) {
     if (mode && mode!==s.mode && !(evap && key==="sat")) continue;
@@ -198,7 +197,6 @@ function solveCore(cp,s,steps,section) {
   const sigma=evap?at("I","Q",0):0;
   const db=evap ? .0146*35*sqrt(2*sigma/(9.81*(liquid.rho-vapor.rho))):0;
   if(turns>0) warnings.add("回彎中心距假定為段距。");
-  if(s.airDrop!=="power") warnings.add("空氣壓降採 Wang 平片估算。");
   if(s.refHeat==="gw") warnings.add("Gungor–Winterton 採高 Fr 形式及本站高乾度插值，非 NIST 基準。");
   if(s.refDrop==="homogeneous") warnings.add("均相直管摩擦假設無滑移，Blasius 採紊流近似。");
   if(evap && ["R410A","R407C","R404A","R507A"].includes(s.fluid)) warnings.add("混合物蒸發以純流體式近似，未使用 HTEVBI 組成修正。");
@@ -438,7 +436,7 @@ function solveCore(cp,s,steps,section) {
   }
   steps=segments.length;
   dp=friction+local+acceleration;
-  requireValid(dp<pin*.15 && g.dpAir<s.atm*100,"壓降相對入口壓力過大，請降低流量或增加流通面積。");
+  requireValid(dp<pin*.15,"壓降相對入口壓力過大，請降低流量或增加流通面積。");
   if(dp>pin*.03) warnings.add("管內壓降超過入口壓力 3%，建議增加基礎分段並比較結果。");
   const pout=pin-dp, tout=prop("T","P",pout,"H",h)-273.15;
   if(section){
@@ -454,7 +452,7 @@ function solveCore(cp,s,steps,section) {
   const wo=max(0,w-cond/dry), ho=hAir+energy/dry;
   const airOut=checked(cp.HAPropsSI("T","P",s.atm*1000,"H",ho,"W",wo),"出口空氣")-273.15;
   const rhOut=ha("R",airOut,"W",wo)*100;
-  requireValid(rhOut<=100.01 && g.dpAir>0 && ua>0 && Number.isFinite(hi),"出口空氣過飽和或計算異常，請調整工況。");
+  requireValid(rhOut<=100.01 && ua>0 && Number.isFinite(hi),"出口空氣過飽和或計算異常，請調整工況。");
   const hSolved=ha("H",airOut,"W",wo),hDryIn=cond?ha("H",s.air,"W",wo):null;
   const shr=energy===0?null:cond===0?1:dry*(hSolved-hDryIn)/energy;
   const airDuty=dry*(hSolved-hAir),refDuty=s.mass*(hin-h);
@@ -469,10 +467,13 @@ function solveCore(cp,s,steps,section) {
   const summary=capacity(energy,shr,100*residual);
   const trace={saturatedIn,sigma,densityGap,hSolved,hDryIn,records,zoneStats,steps,tubes,perTube,cutLength:s.length/perTube,K,turns,bypass,C,ca,dew,critical,db,
     baseSteps,refinements,pressureUpdates,rhoIn,rhoOut};
-  const models=[g.colburnTrace.branch,s.airDrop==="power"?"自訂 f 冪律":"Wang 平片",
+  const pressureAir=airPressure(cp,s,g,airOut,wo);
+  Object.assign(g,{f:pressureAir.f,dpAir:pressureAir.dpAir});
+  if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
+  const models=[g.colburnTrace.branch,pressureAir.sources.loss+" · Kays–London",
     evap?(s.refHeat==="gw"?"Gungor–Winterton":"Jung–Didion"):(s.refHeat==="traviss"?"Traviss":"Shah"),
     s.refDrop==="homogeneous"?"均相 McAdams / Blasius":"Müller-Steinhagen & Heck"];
-  return {models,trace,summary,basis:prop.basis,g,margin,shr,ts,bubble,glide,pin,pout,tin,tout,hin,h,hAir,ho,vol,dry,airOut,rhOut,quality,phase,energy,ua,hi,dp,friction,local,acceleration,
+  return {models,pressureAir,trace,summary,basis:prop.basis,g,margin,shr,ts,bubble,glide,pin,pout,tin,tout,hin,h,hAir,ho,vol,dry,airOut,rhOut,quality,phase,energy,ua,hi,dp,friction,local,acceleration,
     fractions,segments,bubbleOut,dewOut,speedIn,speedOut,airDuty,refDuty,residual,volOut,curves,
     film,cond,wo,w,G,zones,profile,warnings:[...warnings]};
 }
@@ -650,7 +651,9 @@ export function solveNetworkTrial(cp,s,links,progress){
       else if(imbalance>.1) warnings.add("兩側熱量差超過 0.1%，請檢查逐排混風近似與迭代殘差。");
       if(evap && phase!=="過熱蒸氣") warnings.add("出口未達過熱蒸氣。");
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
-      const models=[bankAll.colburnTrace.branch,s.airDrop==="power"?"自訂 f":"Wang 平片",
+      const pressureAir=airPressure(cp,s,bankAll,airOut,wo);
+      if(cond>0) warnings.add("有除濕，氣側壓降未計凝結水滯留。濕表面評定須另有實測資料。");
+      const models=[bankAll.colburnTrace.branch,pressureAir.sources.loss+" · Kays–London",
         evap?(s.refHeat==="gw"?"Gungor–Winterton":"Jung–Didion"):s.refHeat==="traviss"?"Traviss":"Shah",s.refDrop==="homogeneous"?"均相":"Müller-Steinhagen & Heck"];
       if(pin-end.p>pin*.03) warnings.add("管內壓降超過入口壓力 3%，建議增加基礎分段並比較結果。");
       // Parallel paths contribute in proportion to their mass fractions.
@@ -664,9 +667,9 @@ export function solveNetworkTrial(cp,s,links,progress){
       const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
       const summary=capacity(energy,shr,imbalance);
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      return {pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
-        h:end.h,mass:s.mass,energy,airOut,dpAir:bankAll.dpAir,
+        h:end.h,mass:s.mass,energy,airOut,dpAir:pressureAir.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p};
     }
     const settled=error<1 && prevError<1;

@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=8";
+import {math} from "./coil-math.js?v=9";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -50,7 +50,7 @@ function flowLine(s){
     line("refVolume",prefix+"冷媒體積流率","3600 × mass / refDensity",b,f.volume,"m³/h");
 }
 function overview(r,s){
-  const {g,trace:t}=r, j=g.colburnTrace;
+  const {g,trace:t}=r;
   const b={...s,...g,...t,...r,zDry:g.z,hinL:t.saturatedIn.liquid,hinV:t.saturatedIn.vapor,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho};
   const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
   return block("01　管排幾何與有效面積","錯列管束幾何 · EVAP-COND · ridhx1.for / Hp7.for · HYDDIA / Airhtc.for",
@@ -60,7 +60,7 @@ function overview(r,s){
     row("turns","每迴路回彎數","tubes − 1",t.turns,"個")+
     row("dc","領口外徑","d + 2 × t",g.dc,"m")+
     row("face","迎風面積","l × a × across",g.face,"m²")+
-    row("open","最小流通面積","face × (1 − t/p) × (a − dc)/a",g.open,"m²")+
+    row("open","迎風淨截面積","face × (1 − t/p) × (a − dc)/a",g.open,"m²")+
     row("fins","鰭片面積","(2 × l)/p × count × (a × b − π × d²/4)",g.fins,"m²")+
     row("apo","裸管外面積","π × d × l × count × (1 − t/p)",g.apo,"m²")+
     row("outer","氣側總面積","fins + apo",g.outer,"m²")+
@@ -83,22 +83,53 @@ function overview(r,s){
     flowLine(s)+row("G","冷媒質量通量","4 × mass / (π × i² × paths)",r.G,"kg/(m²·s)")+
     row("speedIn","入口流速","G / rhoIn",r.speedIn,"m/s")+row("speedOut","出口流速","G / rhoOut",r.speedOut,"m/s")+
     (s.faceSpeed!=null?row("flow","空氣進口風量","3600 × velocity × face",s.flow,"m³/h"):row("velocity","盤管面速","flow / (3600 × face)",g.velocity,"m/s")))+
-  block("03　空氣側熱傳與壓降",`熱傳 · ${escape(j.branch)}，壓降 · ${r.models[1]}。壓降非 NIST 基準輸出。`,
-    table(["ρ kg/m³","μ Pa·s","k W/(m·K)","cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.rho,g.air.mu,g.air.k,g.air.cp,t.ca]])+
-    row("flux","最大質量通量","(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
+  airBlock(r,s);
+}
+
+function factorLine(key,title,{constant,terms},result){
+  return table(["變數","底數","指數"],terms.map(([name,base,power],i)=>
+    [name,"B"+i+" = "+number(base),"E"+i+" = "+number(power)]),v=>math(v))+
+    line(key,title,constant+" × "+terms.map((_,i)=>"B"+i+"^E"+i).join(" × "),
+      Object.fromEntries(terms.flatMap(([,base,e],i)=>[["B"+i,base],["E"+i,e]])),result);
+}
+
+function airBlock(r,s){
+  const g=r.bankAll??r.g,j=g.colburnTrace,loss=r.pressureAir;
+  const b={...s,...g,...loss,mu:g.air.mu,k:g.air.k,cp:g.air.cp,rho:g.air.rho,zDry:g.z};
+  const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,b,v,u);
+  return block((r.bankAll?"全盤管進風基準 · ":"03　")+"空氣側熱傳與壓降",
+    escape(loss.sources.heat)+"。摩擦因子採 "+escape(loss.sources.loss)+"，代入 Kays & London。AHRI 410 §6.2.4.6 另需乾濕面試驗資料。",
+    "<p>"+escape(loss.sources.fin.name+" · "+loss.sources.heat+"。"+(s.airHeat==="power"?"":loss.sources.fin.geometry+"。"))+
+    (r.bankAll?"此處為全盤管入口基準，各管熱傳以局部膜物性計算。":"")+"</p>"+
+    table(["ρ kg/m³","μ Pa·s","k W/(m·K)","cp J/(kg·K)","乾基 cp J/(kg·K)"],[[g.air.rho,g.air.mu,g.air.k,g.air.cp,g.air.ca]])+
+    row("flux","迎風淨截面質量通量","(rho × flow) / (3600 × open)",g.flux,"kg/(m²·s)")+
     row("re","雷諾數","flux × dc / mu",g.re)+row("pr","普朗特數","cp × mu / k",g.pr)+
     `<p>${escape(j.branch)}　雷諾數適用範圍 300 至 8000。下表列出本次使用的底數與指數。</p>`+
-    table(["變數","底數","指數"],j.terms.map(([key,base,power],i)=>[key,"B"+i+" = "+number(base),"E"+i+" = "+number(power)]),v=>math(v))+
-    line("j","熱傳因子",j.constant+" × "+j.terms.map((_,i)=>"B"+i+"^E"+i).join(" × "),
-      Object.fromEntries(j.terms.flatMap(([,base,e],i)=>[["B"+i,base],["E"+i,e]])),g.j)+
+    factorLine("j","熱傳因子",j,g.j)+
     row("ha","氣膜係數","j × flux × cp / pr^0.66667",g.ha,filmUnit)+
     row("diagonal","對角管距","√(b² + (a/2)²)",g.diagonal,"m")+
     row("ratio","等效半徑比","1.27 × min(a,diagonal)/d × √(max(a,diagonal)/min(a,diagonal) − 0.3)",g.ratio)+
     row("zDry","鰭片參數","√(2 × ha/(kf × t)) × d/2 × (ratio − 1) × (1 + 0.35 × ln(ratio))",g.z)+
     row("eta","乾鰭效率","tanh(zDry)/zDry",g.eta)+row("effective","有效面積","outer − fins × (1 − eta)",g.effective,"m²")+
     row("surfaceEfficiency","總表面效率","effective / outer",g.surfaceEfficiency)+
-    row("f","摩擦因子",s.airDrop==="power"?"fC × re^fM":"0.0267 × re^(−0.764 + 0.739 × a/b + 0.177 × p/dc − 0.00758/n) × (a/b)^(−15.689 + 64.021/ln(re)) × (p/dc)^(1.696 − 15.695/ln(re))",g.f)+
-    row("dpAir","空氣壓降","f × outer/open × flux² / (2 × rho)",g.dpAir,"Pa"));
+    row("gap","最窄流道寬度",g.n>1?"min(a − dc,2 × (diagonal − dc))":"a − dc",loss.gap,"m")+
+    row("minArea","最小流通面積","face × (1 − t/p) × gap/a",loss.minArea,"m²")+
+    row("sigmaAir","自由面積比","minArea / face",loss.sigmaAir)+
+    row("fluxF","最窄截面質量通量","rho × flow / (3600 × minArea)",loss.fluxF,"kg/(m²·s)")+
+    row("reF","壓降雷諾數","fluxF × dc / mu",loss.reF)+
+    row("dhF","壓降水力直徑","4 × minArea × n × b / outer",loss.dhF,"m")+
+    row("tubeArea","全長裸管基準面積","π × d × total",loss.tubeArea,"m²")+
+    row("areaRatio","外表面積比","outer / tubeArea",loss.areaRatio)+
+    `<p>${escape(loss.sources.loss)} · 表面摩擦因子，以下 Re 以最窄截面計。壓降採整體進風與混合出風，未計水膜阻力。</p>`+
+    factorLine("f","摩擦因子",loss.factor,loss.f)+
+    table(["入口比容 m³/kg","出口比容 m³/kg","入口 Kc","出口 Ke"],[[loss.vi,loss.vo,loss.kc,loss.ke]])+
+    row("vm","平均濕空氣比容","(vi + vo)/2",loss.vm,"m³/kg")+
+    row("qAir","最窄截面動壓","fluxF² × vi / 2",loss.qAir,"Pa")+
+    row("entryLoss","入口收縮","qAir × (1 − sigmaAir² + kc)",loss.entryLoss,"Pa")+
+    row("accelLoss","動量變化","2 × qAir × (vo/vi − 1)",loss.accelLoss,"Pa")+
+    row("coreLoss","芯體摩擦","qAir × f × outer/minArea × vm/vi",loss.coreLoss,"Pa")+
+    row("exitLoss","出口回復","−qAir × (1 − sigmaAir² − ke) × vo/vi",loss.exitLoss,"Pa")+
+    row("dpAir","空氣側總壓降","entryLoss + accelLoss + coreLoss + exitLoss",loss.dpAir,"Pa"));
 }
 
 function segment(r,s,m){
@@ -239,7 +270,7 @@ export function renderNetworkProcess(root,r,s,overview){
     row("sensible","顯熱量","qKW × shr",r.summary.sensible,"kW")+
     row("latent","潛熱量","qKW × (1 − shr)",r.summary.latent,"kW")+
     row("errorPct","熱平衡 · "+(r.summary.pass?"通過":"需檢查"),"100 × |airDuty − refDuty| / max(|airDuty|,|refDuty|,1)",r.summary.errorPct,"%"));
-  root.innerHTML=balance+(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
+  root.innerHTML=balance+airBlock(r,s)+(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
     <div class="calc-tools"><label>實體管號<select id="physical-tube"></select></label>
     <label>管內段號<select id="physical-cut"></select></label></div></section><div class="calc-sections"></div>`;
   const tubes=root.querySelector("#physical-tube"),cuts=root.querySelector("#physical-cut"),detail=root.querySelector(".calc-sections");

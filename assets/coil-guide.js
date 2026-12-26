@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=26";
+import {fluidLabel,groups} from "./coil-model.js?v=27";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -146,14 +146,16 @@ const extra={
   flowBasis:["流率類型","選擇質量或進口實際體積作為總流率基準。"],
   refVolume:["冷媒體積流率","進口狀態下所有迴路的實際體積流率，兩相採均相密度。","V̇ᵣ","m³/h"],
   fluid:["冷媒種類"],
-  routing:["流路模型","選擇代表迴路或實體逐管計算。"],
-  balance:["支路流量平衡","調整各路流量，使支路末端壓力趨於一致。"],
+  dpLimit:["冷媒壓降上限","優化時只保留總冷媒壓降不高於此值的方案。留空不限制。","ΔPmax","kPa"],
+  estimate:["等長估算","勾選後假設各迴路等長均流，略過逐管分流與進風分布。"],
+  kc:["入口收縮損失","Kays–London 入口附加損失係數。","Kc"],
+  ke:["出口擴張損失","Kays–London 出口附加損失係數。","Ke"],
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
   routes:["管號序列","依流向填寫，每支管恰好出現一次。"],
   airProfile:["進風分布","首行為框高及首管中心邊距，後續各行為位置與速度。","y, V","mm, m/s"],
-  airHeat:["空氣側熱傳","決定空氣側熱傳係數。","j"],
-  airDrop:["空氣側壓降","計算空氣側摩擦損失。","f"],
+  airHeat:["空氣側熱傳","依鰭片選用 EVAP-COND 的 Colburn j 或自訂冪律。","j"],
+  airDrop:["空氣側壓降","各片型採不同乾面摩擦因子，代入 Kays–London 壓降式。","f"],
   refHeat:["冷媒側熱傳","選擇兩相區熱傳關聯式。","hᵣ"],
   refDrop:["冷媒側壓降","選擇兩相直管摩擦模型。","ΔPᵣ"],
   ncuts:["每管基礎分段數","單管軸向初始等分數，實算可在邊界細分。","Nseg","段"]
@@ -190,6 +192,7 @@ function fillTable(panel,index,defaults){
     const unit=(data?.[2]??custom?.[3]??"—").replace("W/m·K","W/(m·K)");
     let initial=(evaporating?defaults[key]:null)??field.defaultValue;
     let range=field.min&&field.max?field.min+" – "+field.max:field.min?"≥ "+field.min:"有限實數";
+    if(key==="estimate"){initial="不勾選";range="勾選或取消"}
     if(key==="pattern"){initial="錯列";range="錯列、順排"}
     if(field.options){
       const options=[...field.options].filter(o=>!o.hidden&&!o.disabled);
@@ -284,10 +287,10 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
       return;
     }
     svg.innerHTML=resources()+draw(index,key);
-    const info=key==="faceSpeed"?["盤管面速",extra.faceSpeed[1]]:key==="sat" && $("routing").value==="network" && $("control").value==="outlet"?
+    const info=key==="faceSpeed"?["盤管面速",extra.faceSpeed[1]]:key==="sat" && !$("estimate").checked && $("control").value==="outlet"?
       ["出口露點","指定出口飽和蒸氣露點，入口壓力由逐管壓降反求。"]:
-      key==="paths" && $("routing").value==="network"?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:definitions[key];
-    caption.textContent=info?info.join("　"):selected===5?$("route-info").textContent && $("routing").value==="network"?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
+      key==="paths" && !$("estimate").checked?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:definitions[key];
+    caption.textContent=info?info.join("　"):selected===5?$("route-info").textContent && !$("estimate").checked?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
       selected===6?"上列為空氣側，下列為冷媒側。實際代入值見計算過程。":
       selected===7?$("grid-info").textContent:"聚焦參數以查看尺寸與工況定義。";
   }
@@ -322,7 +325,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
     const bore=Math.min(1,di/od);
     const S=symbols;
     const nc=num("paths"),total=num("rows")*num("across");
-    const network=$("routing").value==="network";
+    const network=!$("estimate").checked;
     const series=nc>0 && total>0 && Number.isInteger(total/nc)?total/nc:null;
     const splitFlow=nc>0 && num("mass")>0?String(+(num("mass")/nc).toPrecision(5)):"—";
     const result=(get,unit)=>report?fmt(get(report))+unit:"待計算";

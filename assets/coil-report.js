@@ -132,7 +132,11 @@ export function reportHTML(r,s){
     row("體積流量","m³/h",s.flow,r.dry*r.volOut*3600),
     row("盤管面速","m/s",g.velocity,r.dry*r.volOut/g.face),
     ...(evap?[row("凝結水量","kg/h",r.cond*3600)]:[]),
-    row("空氣側壓降（"+r.models[1]+"）","Pa",g.dpAir),row("雷諾數 Re","—",fmt(g.re,0)),
+    row("氣側熱傳依據","—",r.pressureAir.sources.heat),
+    row("熱傳因子 j","—",fmt(g.j,6)),row("雷諾數 Re","—",fmt(g.re,0)),
+    row("摩擦因子 f（"+r.pressureAir.sources.loss+"）","—",fmt(g.f,6)),
+    row("最小流通面積","m²",fmt(r.pressureAir.minArea,6)),
+    row("空氣側壓降 · Kays–London","Pa",g.dpAir),
     row("氣側熱傳係數","W/(m²·K)",g.ha),row("平均表面溫度","°C",r.film)
   ]);
   const refrigerant=group("03　冷媒側進出狀態",[

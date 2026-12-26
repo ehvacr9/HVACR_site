@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {balanceStep} from "../assets/coil-balance.js";
 import {solveCondenserNetwork,defaults} from "../assets/coil-model.js";
-import {parseRoutes,cond12} from "../assets/coil-network.js";
+import {cond12} from "./coil-samples.js";
+import {parseRoutes} from "../assets/coil-network.js";
 import init from "../assets/coolprop/coolprop.js";
 
 const close=(a,b,tolerance=1e-10)=>assert.ok(Math.abs(a-b)<tolerance,`${a} vs ${b}`);
