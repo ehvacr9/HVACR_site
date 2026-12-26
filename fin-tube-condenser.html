@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=37">
+  <link rel="stylesheet" href="assets/coil.css?v=38">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -26,9 +26,8 @@
   </header>
   <main class="wrap">
     <p class="breadcrumb"><a href="index.html">首頁</a> ／ <a href="tools.html">計算工具</a> ／ <span aria-current="page">管鰭式盤管計算器</span></p>
-    <p class="eyebrow">Finned-tube Coil</p>
-    <h1>管鰭式盤管計算器</h1>
-    <div class="toolbar">
+    <div class="coil-heading">
+      <div><p class="eyebrow">Finned-tube Coil</p><h1>管鰭式盤管計算器</h1></div>
       <div class="modes" aria-label="換熱模式">
         <button id="evaporator" aria-pressed="false">蒸發器 <small>Evaporator</small></button>
         <button id="condenser" aria-pressed="true">冷凝器 <small>Condenser</small></button>
@@ -60,7 +59,7 @@
             <label id="target-field" hidden><span id="target-label">出口過冷度 K</span>
               <input id="target" name="target" type="number" step="any" min="0" value="5" disabled required>
             </label>
-            <small id="target-note" hidden><span id="boundary">固定入口露點</span>，以冷媒側指定流率換算的質量流率為初值。每輪重算全盤管，修改輸入可停止反求。蒸發器從每管 1 段切入反求時自動改為 4 段，可再調整。</small>
+            <small id="target-note" hidden><span id="boundary">固定入口露點</span>，以冷媒側指定流率換算的質量流率為初值。每輪重算全盤管，求解期間可按「停止反求」保留輸入。蒸發器從每管 1 段切入反求時自動改為 4 段，可再調整。</small>
           </div>
           <div id="routing-editor" hidden>
             <label><span id="route-label">實體管號 · 每行一條支路，最後一行為共同尾管</span>
@@ -122,11 +121,13 @@
                 <small>每路最多 2,048 段。管號依冷媒流向編號，切段不增加實體回彎。</small>
               </div>
             </div>
+            <dl id="solve-check"></dl>
             <button type="submit" id="go">計算並產生報告</button>
           </div>
         </div>
         <div class="run">
           <div class="param-actions"><button type="button" id="show-definitions" aria-haspopup="dialog" aria-controls="param-help">參數定義</button></div>
+          <button type="button" id="fix-input" hidden></button>
           <div role="status" id="status"></div></div>
       </form>
       <div class="output">
@@ -134,17 +135,26 @@
       <button data-page="input" aria-pressed="true">示意圖</button>
       <button data-page="report" aria-pressed="false">圖表／報告</button>
       <button data-page="process" aria-pressed="false">計算過程</button>
+      <span id="run-state" role="status"></span>
     </div>
         <div id="drawing"><div id="projections"></div><div id="drawing-data"></div><small>氣流由前往後。D 為管排名義深度，鰭片抽樣顯示，右視圖與立體圖各自縮放。</small></div>
-        <div class="bar report-heading"><h2 id="view-title">計算結果</h2><span id="tag"></span><button id="print" hidden>列印報告</button></div>
+        <div class="bar report-heading"><h2 id="view-title">計算結果</h2><span id="tag"></span><div id="report-tools" hidden>
+          <button id="pin-case" title="保留本次數據供下次比較，重新整理頁面後清除">設為基準</button>
+          <button id="csv">匯出 CSV</button>
+          <button id="print" hidden>列印報告</button>
+        </div></div>
+        <div id="comparison" hidden>
+          <div class="case-bar"><strong>工況比較</strong><span id="base-info"></span><button id="clear-case">清除基準</button></div>
+          <div id="case-table"></div>
+        </div>
         <div id="alerts" role="status"></div>
         <section id="process" aria-label="計算過程" hidden></section>
         <section id="results" tabindex="-1" aria-label="計算結果"></section>
         <details class="notes"><summary>模型假設、適用範圍與公式來源</summary>
           <p>本工具供初步選型與比較。代表迴路採等長均分與相同進風，實體接管支援一次分流或匯流。相界及乾濕轉換採局部細分，建議加倍基礎段數檢查結果。風量以入口狀態計，推導中帶號熱量以空氣吸熱為正。</p>
           <p>空氣熱傳採 EVAP-COND AIRHT5 的平片、波浪片、切縫片及開窗片關聯式。氣側壓降另以平片摩擦式估算，未經 NIST 驗證。管套外徑取外徑加兩倍鰭厚。工具限制為 1–6 排、Re 300–8000，非全部幾何皆經驗證。</p>
-          <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。預設冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦預設採 Müller–Steinhagen–Heck，蒸發另計加速壓降。回彎採 EVAP-COND，代表迴路假設中心距等於段距，實體模式依管心座標計算。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合物採線性滑移近似，未經 EVAP-COND 等效驗證。</p>
-          <p>熱傳以入口壓力計算，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱及水膜對阻力的影響。UA 為顯熱基準。不含結霜、污垢、接觸熱阻及風機熱。</p>
+          <p>總熱阻為氣膜、管壁與內膜串聯。單相 Re 低於 2000 採 Nu = 4.364，其餘採 McAdams。預設冷凝採 Shah，蒸發採 Jung 純流體式近似，乾度 0.8 起插值。內螺紋管依相態修正熱傳及直管壓降。兩相摩擦預設採 Müller–Steinhagen–Heck，蒸發另計加速壓降。回彎採 EVAP-COND，代表迴路假設中心距等於段距，實體模式依管心座標計算。物性使用瀏覽器內的 CoolProp。純冷媒比焓以 −40 °C 飽和液為零，水保留原基準，混合冷媒按組分近似 ASH 基準。混合冷媒採 CoolProp 擬純流體模型，未經 EVAP-COND 等效驗證。</p>
+          <p>沿程按管段或壓力變化更新物性，出口依扣除壓降後的壓力與比焓重新求相態。濕盤管採 Lewis 數 1 與飽和表面焓差，忽略凝結水帶走的顯熱及水膜對阻力的影響。UA 為顯熱基準。管壁熱阻含鰭管接觸項，未計結霜、污垢及風機熱。</p>
           <p>物性來自 <a href="https://coolprop.org/">CoolProp</a>。尚未以實測盤管校正，定案前請與廠商選型資料核對。</p>
         </details>
       </div>
@@ -167,7 +177,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=69"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=70"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>

@@ -1,0 +1,74 @@
+// Keep a small snapshot, never a copy of the full CoolProp/segment trace.
+// Keys are shared across routing modes. Convert SI for display only, never
+// subtract rounded report strings or compare superheat with subcooling.
+export function caseRows(r,s){
+  const g=r.g??r;
+  const fin={plain:"平片",wave:"波浪片",slit:"切縫片",louver:"開窗片"};
+  return [
+    ["總換熱量","kW",r.summary.qKW],
+    ["顯熱","kW",r.summary.sensible],["潛熱","kW",r.summary.latent],
+    ["顯熱比","",r.shr],["總熱導 UA","W/K",r.ua],
+    ["出風溫度","°C",r.airOut],["出風相對濕度","%",r.rhOut],
+    ["凝結水量","kg/h",r.cond*3600],
+    ["空氣側壓降","Pa",g.dpAir],["冷媒側壓降","kPa",r.dp/1000],
+    ["出口相態","",r.phase],
+    ["出口過熱度","K",r.phase==="過熱蒸氣"?r.margin:null],
+    ["出口過冷度","K",r.phase==="液態"?r.margin:null],
+    ["出口乾度","",r.phase==="兩相"?r.quality:null],
+    ["冷媒出口壓力","kPa",r.pout/1000],["冷媒出口溫度","°C",r.tout],
+    ["冷媒出口比焓","kJ/kg",r.h/1000],
+    ["熱平衡誤差","%",r.summary.errorPct],
+    ["模式","",s.mode==="evap"?"蒸發器":"冷凝器"],
+    ["流路模型","",r.tubeStates?"實體接管":"代表迴路"],
+    ["冷媒種類","",s.fluid],["冷媒質量流率","kg/s",r.mass??s.mass],
+    ["冷媒進口壓力","kPa",r.pin/1000],["冷媒進口溫度","°C",r.tin],
+    ["冷媒進口比焓","kJ/kg",r.hin/1000],["空氣進口風量","m³/h",s.flow],
+    ["進口乾球溫度","°C",s.air],["進口相對濕度","%",s.rh],
+    ["空氣進口壓力","kPa",s.atm],["迎風面積","m²",g.face],["盤管面速","m/s",g.velocity],
+    ["管排數","排",s.rows],["每排管數","支",s.across],["迴路數","路",s.paths],
+    ["段距","mm",s.pt],["列距","mm",s.pl],["單管有效長","mm",s.length],
+    ["管外徑","mm",s.od],["管內徑","mm",s.id],["管導熱係數","W/(m·K)",s.kt],
+    ["管內表面","",s.rifled?"內螺紋":"光滑"],["鰭片形狀","",fin[s.styleFin]??"平片"],
+    ["鰭片節距","mm",s.fp],["鰭片厚度","mm",s.th],["鰭片導熱係數","W/(m·K)",s.kf],
+    ["每管基礎分段","段",r.cuts??r.trace.perTube],
+    ...r.models.map((model,i)=>[["空氣側熱傳模型","空氣側壓降模型","冷媒側熱傳模型","冷媒側壓降模型"][i],"",model])
+  ];
+}
+
+export function compareRows(rows,base){
+  const before=new Map(base?.map(([name,,value])=>[name,value]));
+  const differentFluid=before.get("冷媒種類")!==rows.find(row=>row[0]==="冷媒種類")?.[2];
+  return rows.map(([name,unit,value])=>{
+    const ref=before.get(name);
+    const comparable=Number.isFinite(value)&&Number.isFinite(ref)&&
+      !(name.endsWith("比焓")&&differentFluid);
+    return [name,unit,value,ref,comparable?value-ref:null];
+  });
+}
+
+export function caseCsv(rows,base,r){
+  const lines=[];
+  const write=(...fields)=>lines.push(fields.map(v=>{
+    if(v==null) return "";
+    if(typeof v==="number") return String(v);
+    const text=String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""');
+    return '"'+text+'"';
+  }).join(","));
+  write("項目","單位","本次",...(base?["基準","差值（本次減基準）"]:[]));
+  for(const row of compareRows(rows,base)) write(...row.slice(0,base?5:3));
+  for(const warning of r.warnings) write("模型提示","",warning);
+  write();
+  // Uniform trace covers one representative circuit, with delta scaled
+  // to all parallel paths. In network mode delta is local to the tube.
+  write(r.tubeStates?"實體管號":"代表迴路管號","基礎段","實算序號","相態","段長 mm","入口壓力 Pa",
+    "入口焓 J/kg","出口焓 J/kg","冷媒溫度 °C","分段出風 °C","管內熱傳係數 W/(m²·K)",
+    "直管壓降 Pa","回彎壓降 Pa","加速壓降 Pa",r.tubeStates?"本管空氣吸熱 W":"全迴路空氣吸熱 W");
+  function segments(records,tube){
+    for(const m of records) write(tube??m.tube,m.cut,m.index,m.phase,m.length,m.pIn,m.h,m.next,m.temp,
+      m.segment.air,m.htc,m.straight,m.bendDrop,m.momentum,m.delta);
+  }
+  if(r.tubeStates){
+    for(const t of r.tubeStates) segments(t.detail.trace.records,t.tubeId);
+  }else segments(r.trace.records);
+  return "\ufeff"+lines.join("\r\n")+"\r\n";
+}

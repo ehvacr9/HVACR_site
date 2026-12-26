@@ -1,4 +1,4 @@
-import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=3";
+import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
 import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=3";
@@ -47,12 +47,22 @@ export function faceArea({length,pt,across}){
   return (length/1000)*(pt/1000)*across;
 }
 
+// UI and solver share the same dimensional limits in mm. Real circuits
+// are defined by tube IDs and need not divide the tube count evenly.
+export function geometryIssue(s,network){
+  const count=s.rows*s.across,dc=s.od+2*s.th;
+  if(!network&&count%s.paths)
+    return ["paths","總管數 "+count+" 支無法被 "+s.paths+" 路整除，請調整迴路數。"];
+  if(s.id>=s.od) return ["id","管內徑須小於管外徑。"];
+  if(s.th>=s.fp) return ["th","鰭片厚度須小於鰭片節距。"];
+  if(dc>=s.pt||dc>=Math.hypot(s.pl,s.pt/2)||dc>=2*s.pl)
+    return [dc>=s.pt?"pt":"pl","管套重疊，請加大管距或減小外徑。"];
+}
+
 // Hp7.for HYDDIA, FINEF2 and ridhx1.for DT. Uniform rows, AoCor=1.
 function bank(s,air) {
   const [d,i,t,p,a,b,l]=[s.od,s.id,s.th,s.fp,s.pt,s.pl,s.length].map(v=>v/1000);
   const n=s.rows, count=n*s.across, dc=d+2*t, diagonal=Math.hypot(b,a/2);
-  requireValid(count%s.paths===0,"總管數必須能被迴路數整除，才能等長配管。");
-  requireValid(i<d && dc<a && dc<diagonal && dc<2*b && t<p,"請檢查內外徑、段距、列距與鰭片淨間隙，管套不可重疊。");
   const face=faceArea(s), open=face*(1-t/p)*(a-dc)/a;
   const fins=2*l/p*count*(a*b-PI*d**2/4);
   const outer=fins+PI*d*count*l*(1-t/p), inner=PI*i*l*count;
@@ -115,13 +125,8 @@ export function tubeGrid(tubes,ncuts,target=128){
   requireValid(tubes*perTube<=2048,"每路超過 2048 段，請降低每管分段數。");
   return {tubes,perTube,steps:tubes*perTube};
 }
-export function solve(cp,s,steps=128) {
-  return withCoilStates(cp,session=>solveCore(session,s,steps));
-}
-
-// Internal one-tube mode shares the same correlations and energy balance
-// with the uniform circuit solver. Network pressures in Pa, enthalpy J/kg.
-function solveCore(cp,s,steps,section) {
+// Limits on the coil inlet and total flow do not apply to intermediate tubes.
+function validateInput(s,network=false){
   const evap=s.mode==="evap";
   requireValid((evap?["jung","gw"]:["shah","traviss"]).includes(s.refHeat??(evap?"jung":"shah")) &&
     ["msh","homogeneous"].includes(s.refDrop??"msh") && ["auto","power"].includes(s.airHeat??"auto") &&
@@ -132,6 +137,33 @@ function solveCore(cp,s,steps,section) {
     requireValid(Number.isFinite(s[key]) && s[key]>=lo && s[key]<=hi &&
       (!["rows","across","paths"].includes(key) || Number.isInteger(s[key])),name+" 超出範圍或格式錯誤。");
   }
+  const issue=geometryIssue(s,network);
+  if(issue) throw new RangeError(issue[1]);
+}
+
+function outlet(prop,pout,h,tout){
+  const quality=prop("Q","P",pout,"H",h);
+  const phase=quality>=0 && quality<=1?"兩相":h<prop("H","P",pout,"Q",0)?"液態":"過熱蒸氣";
+  const bubbleOut=prop("T","P",pout,"Q",0)-273.15,dewOut=prop("T","P",pout,"Q",1)-273.15;
+  const margin=phase==="兩相"?null:phase==="液態"?bubbleOut-tout:tout-dewOut;
+  return {quality,phase,bubbleOut,dewOut,margin};
+}
+
+function capacity(energy,shr,errorPct){
+  const qKW=abs(energy)/1000;
+  return {qKW,sensible:shr===null?0:qKW*shr,latent:shr===null?0:qKW*(1-shr),
+    errorPct,pass:errorPct<=.1};
+}
+
+export function solve(cp,s,steps=128) {
+  return withCoilStates(cp,session=>solveCore(session,s,steps));
+}
+
+// Internal one-tube mode shares the same correlations and energy balance
+// with the uniform circuit solver. Network pressures in Pa, enthalpy J/kg.
+function solveCore(cp,s,steps,section) {
+  const evap=s.mode==="evap";
+  if(!section) validateInput(s);
   const ha=(out,t=s.air,key="R",v=s.rh/100)=>checked(cp.HAPropsSI(out,"P",s.atm*1000,"T",t+273.15,key,v),out);
   const w=section?.w??ha("W"), hAir=section?.hAir??ha("H"), dew=w?(section?.dew??(ha("D")-273.15)):-Infinity;
   const g=section?.g??bank(s,humidAirFilm(cp,s.air,s.atm*1000,w));
@@ -196,7 +228,7 @@ function solveCore(cp,s,steps,section) {
       const pIn=pin-friction-local-acceleration;
       // Refresh saturation at every tube and after a material change in pressure.
       // Fixed refresh points prevent pressure threshold chatter between condenser passes.
-      if((n && !completed && (section && !evap || n%perTube===0))||abs(pIn-pressure)>.002*pressure){
+      if(pIn!==pressure && ((n && !completed && (section && !evap || n%perTube===0))||abs(pIn-pressure)>.002*pressure)){
         pressure=pIn;
         pressureUpdates++;
         requireValid(pressure>.85*pin,"壓降相對入口壓力過大，請增加迴路。");
@@ -337,7 +369,9 @@ function solveCore(cp,s,steps,section) {
       const next=h-delta/s.mass;
       const crossed=(h-hl)*(next-hl)<0 || (h-hv)*(next-hv)<0;
       const overshoot=(next-limit)*(h-limit)<-1e-5;
-      const endTemp=at("T","H",next)-273.15;
+      // A rejected overshoot can be outside the property domain. Bisect
+      // before flashing that trial so a recoverable step stays recoverable.
+      const endTemp=overshoot?temp:at("T","H",next)-273.15;
       const endTrial=endTemp+(s.air-endTemp)*ri/(ri+1/(C*(1-bypass)));
       const wetEdge=evap && ((rec.trial-dew)*(endTrial-dew)<0 ||
         (lastWet!==undefined && lastWet!==!!rec.wet));
@@ -411,12 +445,9 @@ function solveCore(cp,s,steps,section) {
     const detail=section.capture?{g,G,hAir,w,dry,trace:{networkCondenser:!evap,baseSteps,refinements,pressureUpdates,dew,sigma,db,densityGap,records,steps,tubes,perTube,K,bypass,C,ca,critical}}:null;
     return {steps,cond,acceleration,h,p:pout,heat:energy,tout,dp,friction,local,ua,hi,detail,warnings:[...warnings]};
   }
-  const quality=prop("Q","P",pout,"H",h);
-  const phase=quality>=0 && quality<=1?"兩相":h<prop("H","P",pout,"Q",0)?"液態":"過熱蒸氣";
+  const {quality,phase,bubbleOut,dewOut,margin}=outlet(prop,pout,h,tout);
   if(evap && phase!=="過熱蒸氣") warnings.add("出口尚含液相，未完全蒸發。");
   if(!evap && phase!=="液態") warnings.add("出口仍含蒸氣，未完全冷凝。");
-  const bubbleOut=prop("T","P",pout,"Q",0)-273.15,dewOut=prop("T","P",pout,"Q",1)-273.15;
-  const margin=phase==="兩相"?null:phase==="液態"?bubbleOut-tout:tout-dewOut;
   const rhoIn=prop("D","P",pin,"H",hin),rhoOut=prop("D","P",pout,"H",h);
   const speedIn=G/rhoIn,speedOut=G/rhoOut;
   requireValid(cond<=dry*w+1e-12,"凝結水量超過入口含水量，請檢查工況。");
@@ -435,9 +466,7 @@ function solveCore(cp,s,steps,section) {
     const t=tMin+(tMax-tMin)*i/32;
     return [t,ha("W",t,"R",rh)*1000];
   }));
-  const qKW=abs(energy)/1000;
-  const summary={qKW,sensible:shr===null?0:qKW*shr,latent:shr===null?0:qKW*(1-shr),
-    errorPct:100*residual,pass:residual<=.001};
+  const summary=capacity(energy,shr,100*residual);
   const trace={saturatedIn,sigma,densityGap,hSolved,hDryIn,records,zoneStats,steps,tubes,perTube,cutLength:s.length/perTube,K,turns,bypass,C,ca,dew,critical,db,
     baseSteps,refinements,pressureUpdates,rhoIn,rhoOut};
   const models=[g.colburnTrace.branch,s.airDrop==="power"?"自訂 f 冪律":"Wang 平片",
@@ -451,14 +480,28 @@ function solveCore(cp,s,steps,section) {
 // Cond_1000_July_2018.for: iterate row temperatures and parallel drops.
 // COND links point downstream. EVAP IFROM points upstream to one common inlet.
 export {solveNetwork as solveCondenserNetwork};
-export function solveNetwork(cp,s,links){
-  return withCoilStates(cp,session=>solveNetworkCore(session,s,links));
+export function solveNetwork(cp,s,links,progress){
+  return withCoilStates(cp,session=>finishNetwork(session,s,solveNetworkTrial(session,s,links,progress)));
 }
 
-function solveNetworkCore(cp,s,links){
+// Outlet constraints use only the mixed state. Flash individual air strips
+// once for the accepted solution, never for rejected mass/pressure trials.
+export function finishNetwork(cp,s,result){
+  for(const {detail} of result.tubeStates){
+    if(!detail) continue;
+    const {hAir,w,dry,trace}=detail;
+    for(const m of trace.records)
+      m.segment.air=checked(cp.HAPropsSI("T","H",hAir+m.heat/dry,"P",s.atm*1000,"W",w-m.moisture/dry),"分段出風")-273.15;
+  }
+  return result;
+}
+
+export function solveNetworkTrial(cp,s,links,progress){
+  validateInput(s,true);
   const evap=s.mode==="evap";
   const count=s.rows*s.across;
-  requireValid((evap||s.mode==="dew") && links.length===count && links.every(v=>Number.isInteger(v)&&v>=0&&v<=count),"接管資料無效。");
+  const cuts=tubeGrid(count,s.ncuts??8).perTube;
+  requireValid((evap||s.mode==="dew") && links?.length===count && links.every(v=>Number.isInteger(v)&&v>=0&&v<=count),"接管資料無效。");
   const incoming=Array(count+1).fill(0);
   for(const to of links) incoming[to]++;
   const starts=links.map((_,i)=>i+1).filter(i=>!incoming[i]);
@@ -518,9 +561,9 @@ function solveNetworkCore(cp,s,links){
     return row(prev)===row(neighbor)?[[prev,same],[neighbor,.5]]:[[prev,same]];
   }
   const feeders=Array.from({length:count},(_,i)=>upstream(i+1));
-  const cuts=tubeGrid(1,s.ncuts??8).perTube;
   const tubeStates=Array(count);
   const history=[];
+  const minPass=13;
   const warnings=new Set();
   function path(ids,mass,p,h,branch){
     let last;
@@ -542,7 +585,7 @@ function solveNetworkCore(cp,s,links){
       const localDew=evap&&wMix?checked(cp.HAPropsSI("D","T",inlet+273.15,"P",s.atm*1000,"W",wMix),"露點")-273.15:dew;
       try{
         last=solveCore(cp,{...s,paths:1,mass,air:inlet},cuts,{prop,w:wMix,dry:airMass,g,p,h,cc,
-          dew:localDew,hAir:mix?hMix:undefined,capture:mix});
+          dew:localDew,hAir:mix?hMix:undefined,capture:mix && history.length+1>=minPass});
       }catch(error){
         if(error instanceof RangeError) throw new RangeError(`實體管 #${i}，第 ${history.length+1} 輪。 ${error.message}`);
         throw error;
@@ -559,7 +602,7 @@ function solveNetworkCore(cp,s,links){
         last.air=airT(hIn+last.heat/airMass,wMix);
       }
       for(const message of last.warnings) warnings.add(message);
-      tubeStates[i-1]={tubeId:i,next:j,branch,row:row(i)+1,slot:(i-1)%s.across+1,steps:last.steps,
+      tubeStates[i-1]={tubeId:i,next:j,branch,row:row(i)+1,slot:(i-1)%s.across+1,steps:last.steps,dp:last.dp,
         wIn:wMix,wOut:outW[i],cond:last.cond,acceleration:last.acceleration,ua:last.ua,hi:last.hi,friction:last.friction,bend:last.local,airMass,detail:last.detail,
         airIn:inlet,airOut:last.air,mass,pIn:p,pOut:last.p,hIn:h,hOut:last.h,heat:last.heat,cc};
       out[i]=last.air;
@@ -589,17 +632,16 @@ function solveNetworkCore(cp,s,links){
     // Cond_1000_July_2018.for 719–725 plus branch and air stability checks.
     const drift=max(...out.map((temp,id)=>abs(temp-before[id])));
     entry.drift=drift;
+    progress?.({pass,error,drift});
     const wo=evap?tubeStates.slice(-s.across).reduce((v,t)=>v+t.airMass*t.wOut,0)/(dry*s.across):w;
     const cond=tubeStates.reduce((v,t)=>v+t.cond,0);
     const waterError=abs(cond-dry*s.across*(w-wo));
     entry.moistDrift=max(...outW.map((v,i)=>abs(v-beforeW[i])));
     entry.waterError=waterError;
-    if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>12 && error<500 && prevError<1000 && delta<.002 && change<.005 && (!mix||drift<.0001)){
+    if(entry.moistDrift<1e-8 && waterError<1e-8 && pass>=minPass && error<500 && prevError<1000 && delta<.002 && change<.005 && (!mix||drift<.0001)){
       const airOut=mix?airT(tubeStates.slice(-s.across).reduce((sum,t)=>sum+t.airMass*outH[t.tubeId],0)/(dry*s.across),wo):
         out.slice(-s.across).reduce((v,t)=>v+t,0)/s.across;
-      const bubbleOut=prop("T","P",end.p,"Q",0)-273.15,dewOut=prop("T","P",end.p,"Q",1)-273.15;
-      const quality=prop("Q","P",end.p,"H",end.h);
-      const phase=quality>=0&&quality<=1?"兩相":end.tout<bubbleOut?"液態":"過熱蒸氣";
+      const state=outlet(prop,end.p,end.h,end.tout),{phase}=state;
       const energy=s.mass*(hin-end.h);
       const outletH=checked(cp.HAPropsSI("H","T",airOut+273.15,"W",wo,"P",s.atm*1000),"出風焓");
       const airDuty=dry*s.across*(outletH-inH);
@@ -610,24 +652,22 @@ function solveNetworkCore(cp,s,links){
       if(!evap && phase!=="液態") warnings.add("出口未達過冷液態。");
       const models=[bankAll.colburnTrace.branch,s.airDrop==="power"?"自訂 f":"Wang 平片",
         evap?(s.refHeat==="gw"?"Gungor–Winterton":"Jung–Didion"):s.refHeat==="traviss"?"Traviss":"Shah",s.refDrop==="homogeneous"?"均相":"Müller-Steinhagen & Heck"];
+      if(pin-end.p>pin*.03) warnings.add("管內壓降超過入口壓力 3%，建議增加基礎分段並比較結果。");
       // Parallel paths contribute in proportion to their mass fractions.
       // Common tubes carry the total flow and are counted once.
       const component=k=>tubeStates.reduce((sum,t)=>sum+t[k]*t.mass/s.mass,0);
       const drops={straight:component("friction"),bend:component("bend"),acceleration:component("acceleration")};
       const actualSteps=tubeStates.reduce((v,t)=>v+t.steps,0);
-      // Only flash the individual air strips for the accepted network.
-      // During iteration only the mass-weighted tube outlet is needed.
-      for(const tube of tubeStates){
-        if(!tube.detail) continue;
-        const {hAir,w,dry,trace}=tube.detail;
-        for(const m of trace.records)
-          m.segment.air=airT(hAir+m.heat/dry,w-m.moisture/dry);
-      }
+      const dryMass=dry*s.across;
+      const hDryIn=cond?checked(cp.HAPropsSI("H","P",s.atm*1000,"T",s.air+273.15,"W",wo),"等濕進風焓"):null;
+      const shr=energy===0?null:cond===0?1:dryMass*(outletH-hDryIn)/energy;
+      const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
+      const summary=capacity(energy,shr,imbalance);
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass:dry*s.across,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
-        warnings:[...warnings],phase,quality,bubbleOut,dewOut,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
+      return {face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+        warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:bankAll.dpAir,
-        pout:end.p,tout:end.tout,dp:pin-end.p,margin:bubbleOut-end.tout};
+        pout:end.p,tout:end.tout,dp:pin-end.p};
     }
     const settled=error<1 && prevError<1;
     prevError=error;previous=end.h;change=delta;
@@ -684,8 +724,8 @@ export function solveSubcooling(cp,s,links,target){
   const prop=refrigerant(cp,s.fluid);
   let mass=s.mass,prev,lo,hi;
   for(let iteration=1;iteration<=16;iteration++){
-    const r=solveCondenserNetwork(cp,{...s,mass},links);
-    const t=r.tout+r.margin+273.15-target;
+    const r=solveNetwork(cp,{...s,mass},links);
+    const t=r.bubbleOut+273.15-target;
     const at=k=>prop(k,"P",r.pout,"T",t);
     const diff=at("H")-r.h;
     if(abs(diff)<.25*at("C")) return {...r,iteration};

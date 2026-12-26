@@ -1,10 +1,11 @@
+import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=1";
 import init from "./coolprop/coolprop.js";
 import {airDistribution} from "./coil-airflow.js";
-import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=16";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea} from "./coil-model.js?v=25";
-import {parseRoutes,evap6,cond12,networkViews} from "./coil-network.js?v=13";
+import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=17";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=26";
+import {parseRoutes,evap6,cond12,networkViews,tubeMap} from "./coil-network.js?v=14";
 
-import {connectGuide} from "./coil-guide.js?v=34";
+import {connectGuide} from "./coil-guide.js?v=35";
 
 import {reportHTML} from "./coil-report.js?v=13";
 const $=id=>document.getElementById(id);
@@ -26,6 +27,8 @@ const views=document.querySelectorAll(".views button");
 for(const button of views){
   button.onclick=()=>{
     const page=button.dataset.page;
+    const output=button.closest(".output");
+    if(output.getBoundingClientRect().top<0) output.scrollIntoView({block:"start"});
     $("workspace").dataset.view=page;
     $("drawing").hidden=page!=="input";
     results.hidden=page!=="report";
@@ -275,7 +278,58 @@ function values(){
   if(!$("ncuts").value) delete s.ncuts;
   return s;
 }
+// Validate the entire job, including fields outside the current tree node.
+// Native constraints remain authoritative for each individual input.
+function review(s,network,gridError){
+  const issues=new Map();
+  const add=(id,msg)=>{
+    const field=$(id),index=panels.findIndex(panel=>panel.contains(field));
+    if(index>=0 && !issues.has(index)) issues.set(index,{field,msg,index});
+  };
+  for(const field of form.querySelectorAll("input:invalid,select:invalid,textarea:invalid")){
+    const label=field.closest("label")?.firstChild?.textContent.trim().split("\n")[0]||"輸入值";
+    add(field.id,field.validity.customError?field.validationMessage:
+      label+" "+(field.validity.valueMissing?"尚未填寫。":field.validity.stepMismatch?"須為整數。":
+        field.min&&field.max?"須介於 "+field.min+" 與 "+field.max+"。":"格式有誤。"));
+  }
+  const val=id=>$(id).valueAsNumber;
+  const count=s.rows*s.across;
+  if(!$("staggered").checked || $("slabs").value!=="1")
+    add($("staggered").checked?"slabs":"staggered","目前為比較圖。請切回錯列及 1 Slab 後計算。");
+  const geometry=geometryIssue(s,network);
+  if(geometry) add(...geometry);
+  if(!s.flowInput&&cp&&!issues.has(7)) add($("temp").disabled?"sat":"temp","無法換算流率，請確認冷媒進口壓力與溫度。");
+  if(!$("target").disabled&&!(val("target")>0)) add("target","出口目標須大於 0 K。");
+  if(gridError&&!issues.size) add(gridError.id,gridError.message);
+  const area=faceArea(s);
+  const num=(v,unit)=>Number.isFinite(v)?Number(v.toPrecision(6))+" "+unit:"—";
+  const checks=[
+    [network?"實體接管":"代表迴路",num(count,"支")+" ／ "+num(s.paths,"路")],
+    ["迎風面積",num(area,"m²")],["盤管面速",num(val("flow")/3600/area,"m/s")],
+    ["進風狀態",num(val("air"),"°C")+" ／ "+num(val("rh"),"%")],
+    [$("target").disabled?"冷媒流率":"流率初值",fluidLabel(s.fluid)+" · "+num(s.mass,"kg/s")]
+  ];
+  $("solve-check").innerHTML=checks.map(([label,value])=>`<dt>${label}</dt><dd>${value}</dd>`).join("");
+  panels.forEach((panel,i)=>{
+    const node=$("node-"+i);
+    node.toggleAttribute("data-issue",issues.has(i));
+    node.title=issues.get(i)?.msg||"";
+  });
+  const first=issues.values().next().value,fix=$("fix-input");
+  fix.hidden=!first;
+  if(first){
+    fix.textContent=names[first.index]+" · "+first.msg;
+    fix.onclick=()=>{$("node-"+first.index).click();first.field.focus()};
+  }
+  runState(first?"輸入待修正":"尚未計算",first?"error":"");
+  return first;
+}
+function runState(text,kind){
+  $("run-state").textContent=text;
+  $("run-state").dataset.kind=kind;
+}
 function invalidate(){
+  let gridError,gridField="ncuts";
   const info=$("grid-info");
   delete info.dataset.cuts;
   const network= $("routing").value==="network";
@@ -309,37 +363,57 @@ function invalidate(){
     "實體網路合計最多 2,048 個基礎段。實算段數另計。":"留空自動設定基礎段數。邊界可細分至基礎段長的 1/256。";
   info.nextElementSibling.hidden=network;
   $("route-info").dataset.error="false";
+  updateModels();
+  const flowInput=syncFlow();
+  const s=values();
+  s.flowInput=flowInput;
   try{
-    const s=values();
     let grid;
     if(network){
+      grid=tubeGrid(s.rows*s.across,s.ncuts??8);
+      gridField="routes";
       const {links,paths,tail}=parseRoutes($("routes").value,s);
+      s.links=links;
+      s.airMix="enthalpy";
+      s.balance=$("balance").value;
+      s.airProfile=$("airProfile").value;
+      if(targetMode){
+        s.control=$("control").value;
+        s.target=$("target").valueAsNumber;
+      }
       $("route-info").textContent=evap?`共用 ${tail.length} 支入口管 · 第 ${tail[0]} 管後分為 ${paths.length} 路`:`${paths.length} 條支路 · 匯入第 ${tail[0]} 管 · 共用 ${tail.length} 支尾管`;
-      const dist=airDistribution({...s,airProfile:$("airProfile").value});
+      gridField="airProfile";
+      const dist=airDistribution(s);
       if(dist) $("route-info").textContent+=` · 有效風場 ${+dist.H.toFixed(3)} mm`;
-      grid=tubeGrid(links.length,s.ncuts??8);
     }else grid=tubeGrid(s.rows*s.across/s.paths,s.ncuts);
     info.dataset.cuts=grid.perTube;
     info.textContent=s.length>0?
       `${grid.tubes} 管 × ${grid.perTube} 段 ＝ ${grid.steps} 段，每段 ${+(s.length/grid.perTube).toFixed(3)} mm。相界與乾濕交界自動細分。`:"請輸入有效管長。";
   }catch(error){
+    gridError={message:error.message,id:gridField};
     info.textContent=error.message;
     if(network){
       $("route-info").textContent=error.message;
       $("route-info").dataset.error="true";
     }
   }
-  updateModels();
   $("stop-run").hidden=true;
-  if($("go").disabled){unlockLoading();worker?.terminate();worker=null;$("go").disabled=false}
-  syncFlow();
+  if($("go").disabled&&worker){unlockLoading();worker.terminate();worker=null;$("go").disabled=false}
+  const issue=review(s,network,gridError);
   updateGuide();
   status.dataset.kind="";
   status.textContent="";
   $("alerts").replaceChildren();
   $("tag").textContent=fluidLabel($("fluid").value);
   $("print").hidden=true;
-  $("process").textContent=results.textContent="請至「求解設定」按「計算並產生報告」。";
+  current=null;
+  showComparison();
+  for(const region of [$("process"),results]){
+    if(region.firstElementChild?.className==="empty-view") continue;
+    region.innerHTML='<div class="empty-view"><strong>尚無計算結果</strong>確認工況與分段設定後，即可產生報告及逐段推導。<button>前往求解設定</button></div>';
+    region.querySelector("button").onclick=()=>{$("node-7").click();$("go").focus()};
+  }
+  return {s,issue};
 }
 function fluidInfo(){
   const id=$("fluid").value;
@@ -404,65 +478,112 @@ form.oninput=event=>{
 };
 
 $("print").onclick=()=>window.print();
+// One reference per duty, scoped to this page. Only the current report
+// retains its trace, and edits immediately revoke the download action.
+const references=new Map();
+let current;
+function showComparison(){
+  const base=references.get(evap);
+  $("report-tools").hidden=!current;
+  $("comparison").hidden=!base;
+  $("pin-case").textContent=base?"更新基準":"設為基準";
+  $("pin-case").disabled=current?.rows===base;
+  $("csv").onclick=null;
+  if(current){
+    const {r,s,rows}=current;
+    $("csv").onclick=()=>{
+      const blob=new Blob([caseCsv(rows,base,r)],{type:"text/csv;charset=utf-8"});
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(blob);
+      link.download="coil-"+(evap?"evaporator":"condenser")+"-"+s.fluid+".csv";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+  }
+  const table=$("case-table");
+  table.replaceChildren();
+  if(!base) return;
+  const saved=new Map(base.map(([name,,v])=>[name,v]));
+  $("base-info").textContent="基準 · "+saved.get("冷媒種類")+" ／ "+saved.get("總換熱量").toFixed(3)+" kW";
+  if(!current||current.rows===base){
+    table.textContent="已保留這組數據。修改參數並重新計算，即可比較差值。重新整理頁面會清除基準。";
+    return;
+  }
+  const fmt=v=>v==null?"—":typeof v==="number"?String(+v.toPrecision(6)):v;
+  const rows=compareRows(current.rows,base).filter(([name,,v,ref])=>v!==ref||
+    ["總換熱量","空氣側壓降","冷媒側壓降","出風溫度","出口相態"].includes(name));
+  const t=document.createElement("table");
+  t.innerHTML="<thead><tr><th>項目</th><th>基準</th><th>本次</th><th>差值</th></tr></thead>";
+  const body=t.createTBody();
+  for(const [name,unit,value,ref,diff] of rows){
+    const tr=body.insertRow();
+    for(const text of [name+(unit?" "+unit:""),fmt(ref),fmt(value),(diff>0?"+":"")+fmt(diff)])
+      tr.insertCell().textContent=text;
+  }
+  table.append(t);
+}
+$("pin-case").onclick=()=>{
+  references.set(evap,current.rows);
+  showComparison();
+};
+$("clear-case").onclick=()=>{references.delete(evap);showComparison()};
 function render(r,s){
-  $("alerts").innerHTML=r.warnings.map(msg=>`<p class="warn">${msg}</p>`).join("");
+  const notice=[],risks=[];
+  for(const msg of r.warnings) (/外推|未達|未完全|超過|低流量|層流/.test(msg)?risks:notice).push(msg);
+  $("alerts").replaceChildren();
+  for(const [title,items,kind] of [["適用限制",risks,"warn"],["模型假設",notice,"model-note"]]){
+    if(!items.length) continue;
+    const line=document.createElement("p"),label=document.createElement("b");
+    line.className=kind;
+    label.textContent=title;
+    line.append(label,items.join(" "));
+    $("alerts").append(line);
+  }
   if(s.links){
     const views=networkViews(r,s);
     renderNetworkProcess($("process"),r,s,views.process);
     results.innerHTML=views.report;
+    $("map-field").onchange=e=>{$("map-plot").innerHTML=tubeMap(r,s,e.target.value)};
+    $("map-plot").onclick=e=>{
+      const cell=e.target.closest("[data-tube]");
+      if(!cell) return;
+      document.querySelector('[data-page="process"]').click();
+      const tube=$("physical-tube");
+      tube.value=cell.dataset.tube;
+      tube.dispatchEvent(new Event("change"));
+      tube.focus({preventScroll:true});
+      tube.closest(".calc-picker").scrollIntoView({block:"start"});
+    };
   }else{
     renderProcess($("process"),r,s);
     results.innerHTML=reportHTML(r,s);
   }
+  current={r,s,rows:caseRows(r,s)};
+  showComparison();
+  const incomplete=evap?r.phase!=="過熱蒸氣":r.phase!=="液態";
+  runState(!r.summary.pass?"熱平衡待檢查":incomplete?"已收斂 · "+r.phase:"已收斂",!r.summary.pass||incomplete?"warn":"ok");
   $("print").hidden=false;
 }
 $("stop-run").onclick=()=>{
   invalidate();
-  status.textContent="已停止反求，輸入條件已保留。";
+  status.textContent="已停止計算，輸入條件已保留。";
   ($("go").closest("[hidden]")?$("node-7"):$("go")).focus();
 };
 form.onsubmit=e=>{
   e.preventDefault();
   if($("go").disabled || $("go").closest("[hidden]")) return;
-  const s=values();
-  s.flowInput=syncFlow();
-  s.mass=$("mass").valueAsNumber;
-  try{prepareInlet(s)}catch(error){selectPanel(4);status.dataset.kind="error";status.textContent=error.message;return}
-  if($("routing").value==="network"){
-    try{
-      s.links=parseRoutes($("routes").value,s).links;
-      s.airProfile=$("airProfile").value;
-      airDistribution(s);
-      s.airMix="enthalpy";
-      s.balance=$("balance").value;
-      if($("control").value!=="fixed"){
-        s.control=$("control").value;
-        s.target=$("target").valueAsNumber;
-        if(!(s.target>0)){
-          status.dataset.kind="error";
-          status.textContent="出口目標須大於 0 K。";
-          selectPanel(5);
-          $("target").focus();
-          return;
-        }
-      }
-    }
-    catch(error){
-      status.dataset.kind="error";
-      status.textContent=error.message;
-      selectPanel(5);
-      $(s.links?"airProfile":"routes").focus();
-      return;
-    }
-  }
-  if(!$("staggered").checked || $("slabs").value!=="1"){
+  const {s,issue}=invalidate();
+  if(issue){
     status.dataset.kind="error";
-    selectPanel(0);
-    status.textContent="目前為比較圖。請切回錯列及 1 Slab 後計算。";
+    status.textContent=issue.msg;
+    $("fix-input").click();
     return;
   }
+  try{prepareInlet(s)}catch(error){selectPanel(4);status.dataset.kind="error";status.textContent=error.message;return}
   $("go").disabled=true;
-  $("stop-run").hidden=s.target==null;
+  runState("計算中…","loading");
+  $("stop-run").textContent=s.target==null?"停止計算":"停止反求";
+  $("stop-run").hidden=false;
   $("busy-message").textContent="計算中...";
   $("busy-progress").textContent="";
   lockLoading();
@@ -472,20 +593,21 @@ form.onsubmit=e=>{
   function finish({result,error,progress,ready}){
     if(ready){clearTimeout(loadTimer);return}
     if(progress){
-      status.textContent=progress.outer?`流量第 ${progress.outer} 輪 · 壓力第 ${progress.inner} 輪 · 試算 ${progress.i} 次 · ${progress.mass.toFixed(6)} kg/s`:`反求第 ${progress.i} 輪 · 冷媒流率 ${progress.mass.toFixed(6)} kg/s`;
+      status.textContent=progress.pass?
+        `逐管迭代第 ${progress.pass} 輪 · 支路末壓偏差 ${progress.error.toFixed(2)} Pa · 風溫變化 ${progress.drift.toPrecision(3)} K`:
+        progress.outer?`流量第 ${progress.outer} 輪 · 壓力第 ${progress.inner} 輪 · 試算 ${progress.i} 次 · ${progress.mass.toFixed(6)} kg/s`:`反求第 ${progress.i} 輪 · 冷媒流率 ${progress.mass.toFixed(6)} kg/s`;
       $("busy-progress").textContent=status.textContent;
       return;
     }
     unlockLoading();
     $("stop-run").hidden=true;
     $("go").disabled=false;
-    if(error) invalidate();
+    if(error){invalidate();runState("未完成","error")}
     status.dataset.kind=error?"error":"";
     status.textContent=error||"計算完成";
     if(error) $("alerts").textContent=$("process").textContent=results.textContent=error;
     if(result){
-      updateGuide(s.links?{...result,g:{dpAir:result.dpAir},
-        margin:result.phase==="兩相"?null:result.phase==="液態"?result.margin:result.tout-result.dewOut}:result);
+      updateGuide(s.links?{...result,g:{dpAir:result.dpAir}}:result);
       render(result,result.control?{...s,mass:result.mass}:s);
       const reportTab=document.querySelector('[data-page="report"]');
       reportTab.click();
@@ -496,7 +618,7 @@ form.onsubmit=e=>{
   }
   try{
     if(!worker){
-      worker=new Worker(new URL("./coil-worker.js?v=25",import.meta.url),{type:"module"});
+      worker=new Worker(new URL("./coil-worker.js?v=26",import.meta.url),{type:"module"});
       lockLoading(()=>{
         worker.terminate();
         worker=null;
@@ -518,6 +640,8 @@ try{
   cp=await Promise.race([init(),timeout]);
   invalidate();
 }catch{
+  runState("物性模組未就緒","error");
+  $("go").disabled=true;
   status.textContent="CoolProp 載入失敗，請重新整理頁面。";
   status.dataset.kind="error";
 }finally{

@@ -1,8 +1,12 @@
-import {refrigerant} from "./coil-properties.js?v=3";
-import {solveNetwork} from "./coil-model.js?v=25";
+import {refrigerant,withCoilStates} from "./coil-properties.js?v=4";
+import {solveNetworkTrial,finishNetwork} from "./coil-model.js?v=26";
 
 // Fixed inlet pressure. RUNEV3 also controls outlet pressure in the original.
 export function solveTarget(cp,s,progress=()=>{}){
+  return withCoilStates(cp,session=>finishNetwork(session,s,iterate(session,s,progress)));
+}
+
+function iterate(cp,s,progress){
   const target=s.target,evap=s.mode==="evap";
   if(!Number.isFinite(target)||target<=0) throw new RangeError("出口目標須大於 0 K。");
   const prop=refrigerant(cp,s.fluid),trials=[];
@@ -12,7 +16,7 @@ export function solveTarget(cp,s,progress=()=>{}){
   for(let i=1;i<=24;i++){
     if(!(mass>=.0001&&mass<=100)) throw new RangeError("反求超出流率範圍，請調整初值或目標。");
     progress({i,mass});
-    const r=solveNetwork(cp,{...s,mass},s.links);
+    const r=solveNetworkTrial(cp,{...s,mass},s.links);
     const sat=evap?r.dewOut:r.bubbleOut;
     const setT=sat+(evap?target:-target)+273.15;
     // cdmode_d.for 293–320: target liquid enthalpy at current outlet pressure.
@@ -20,7 +24,7 @@ export function solveTarget(cp,s,progress=()=>{}){
     const cpTarget=prop("C","P",r.pout,"T",setT);
     const diff=(evap?1:-1)*(r.h-setH);
     const valid=r.phase===(evap?"過熱蒸氣":"液態");
-    const actual=valid?(evap?r.tout-sat:sat-r.tout):null;
+    const actual=valid?r.margin:null;
     const t={mass,actual,phase:r.phase,diff,setH,h:r.h,p:r.pout,pass:r.pass};
     trials.push(t);
     if(valid && Math.abs(actual-target)<.05 && Math.abs(diff)<.25*cpTarget)
@@ -80,7 +84,7 @@ function cond12Target(cp,s,prop,progress){
   let mass=s.mass;
   for(let i=1;i<=25;i++){
     progress({i,mass});
-    const r=solveNetwork(cp,{...s,mass},s.links);
+    const r=solveNetworkTrial(cp,{...s,mass},s.links);
     const setT=r.bubbleOut+273.15-s.target;
     const setH=prop("H","P",r.pout,"T",setT);
     const tolerance=.25*prop("C","P",r.pout,"T",setT);
@@ -116,9 +120,9 @@ function runEv3(cp,s,prop,progress){
     for(let inner=1;inner<=20;){
       const inlet=prop("T","P",p1*1000,"Q",1)-273.15;
       progress({i:trials.length+1,outer,inner,mass,inlet});
-      const r=solveNetwork(cp,{...s,mass,sat:inlet},s.links);
+      const r=solveNetworkTrial(cp,{...s,mass,sat:inlet},s.links);
       const dp=p2-r.pout/1000;
-      const actual=r.phase==="過熱蒸氣"?r.tout-r.dewOut:null;
+      const actual=r.phase==="過熱蒸氣"?r.margin:null;
       const t={outer,inner,inlet,mass,actual,phase:r.phase,setH,h:r.h,p:r.pout,pin:r.pin,dp,pass:r.pass};
       trials.push(t);
       const estimate=mass*(r.h-r.hin)/(setH-r.hin);

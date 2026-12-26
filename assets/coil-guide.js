@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=25";
+import {fluidLabel,groups} from "./coil-model.js?v=26";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -91,8 +91,9 @@ function draw(){
     dimension("pt",u-12,v+H*sideScale,H*sideScale,"H "+format(H),true)+
     mark("flow",repeat(3,i=>{
       const cy=120+(i-1)*Math.min(36,H*sideScale/3);
-      return line(12,cy,50,cy,green,1.7)+line(345,cy,383,cy,airColor,1.7)+
-        `<path fill="${green}" d="M52 ${cy}l-9 -4v8Z"/><path fill="${airColor}" d="M385 ${cy}l-9 -4v8Z"/>`;
+      const edge=u-40;
+      return line(edge-48,cy,edge-2,cy,green,1.7)+line(415-u,cy,461-u,cy,airColor,1.7)+
+        `<path fill="${green}" d="M${edge} ${cy}l-9 -4v8Z"/><path fill="${airColor}" d="M${463-u} ${cy}l-9 -4v8Z"/>`;
     }));
   // Orthographic axes: front X down-right, depth up-right, height down.
   const k=Math.min(340/(.866*(L+D)),178/(H+.5*(L+D)));
@@ -119,7 +120,19 @@ function draw(){
     view("立體圖","Isometric",iso,n*m+" 支　·　"+$("paths").value+" 迴路　·　"+slabs+" 區段")+
     view("前視圖","Front",face(false),"迎風 "+format(area)+" m²　·　"+(Number.isFinite(value("flow"))?format(value("flow")/3600/area)+" m/s":"—"))+
     view("右視圖","Right",side,(stagger?"錯列":"順排")+"　"+n+" × "+m+"　 Pt "+pt+" mm");
-  data.textContent="尺寸 mm　·　管徑 Ø"+od+" / "+di+"　·　"+$("styleFin").selectedOptions[0].text+" Fp "+fp+"　·　"+fluidLabel($("fluid").value)+"　·　"+$("air").value+" °C / "+$("rh").value+" % RH";
+  const stats=[
+    ["管束尺寸 W × H × D",[L,H,D].map(format).join(" × ")+" mm"],
+    ["管徑 Ø 外／內",od+" / "+di+" mm"],
+    [$("styleFin").selectedOptions[0].text+"節距",fp+" mm"],
+    ["進口空氣",($("air").value||"—")+" °C / "+($("rh").value||"—")+" %"],
+    ["冷媒種類",fluidLabel($("fluid").value)]
+  ];
+  data.replaceChildren(...stats.map(([label,value])=>{
+    const item=document.createElement("span"),b=document.createElement("b");
+    b.textContent=value;
+    item.append(label,b);
+    return item;
+  }));
 }
 const symbolsById={
   rows:"Nᵣ",across:"Nₜ",paths:"N꜀",pt:"Pₜ",pl:"Pₗ",od:"Dₒ",id:"Dᵢ",length:"L",
@@ -577,7 +590,29 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
 }
 export function connectGuide(defaults){
   const detail=detailGuide(defaults);
-  const update=result=>{draw();detail.update(result)};
+  let previous,focus,hover;
+  const form=$("coil");
+  const fields=["length","rows","across","pt","pl","od","id","fp","th","paths","slabs","styleFin","fluid","flow","air","rh"];
+  function highlight(){
+    const board=$("projections");
+    const field=hover||focus;
+    const key=field==="faceSpeed"?"flow":field==="styleFin"||field==="th"?"fp":field;
+    for(const g of board.querySelectorAll(".accent")) g.classList.remove("accent");
+    if(key&&fields.includes(key))
+      for(const g of board.querySelectorAll('[data-key="'+key+'"]')) g.classList.add("accent");
+  }
+  form.addEventListener("focusin",e=>{focus=e.target.id;hover=null;highlight()});
+  form.addEventListener("focusout",()=>{focus=null;highlight()});
+  form.addEventListener("pointerover",e=>{
+    const key=e.target.closest("label")?.querySelector("input,select")?.id;
+    if(key!==hover){hover=key;highlight()}
+  });
+  form.addEventListener("pointerleave",()=>{hover=null;highlight()});
+  const update=result=>{
+    const key=fields.map(id=>$(id).value).concat($("staggered").checked,$("coil").dataset.duty).join("|");
+    if(key!==previous){draw();highlight();previous=key}
+    detail.update(result);
+  };
   update.select=detail.select;
   return update;
 }

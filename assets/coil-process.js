@@ -228,7 +228,18 @@ function balance(r,s){
 }
 
 export function renderNetworkProcess(root,r,s,overview){
-  root.innerHTML=(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
+  const bindings={...r,...r.summary,dry:r.dryMass,hSolved:r.outletH,hAir:r.inH,refDuty:r.energy};
+  const row=(symbol,name,formula,v,u)=>line(symbol,name,formula,bindings,v,u);
+  const balance=block("全盤管熱量與熱平衡","coil-model.js · solveNetworkTrial。共用管只計一次，空氣吸熱為正。",
+    row("ua","整體熱導","Σ UAᵢ",r.ua,"W/K")+
+    row("refDuty","冷媒側熱量","mass × (hin − h)",r.energy,"W")+
+    row("airDuty","空氣側熱量","dry × (hSolved − hAir)",r.airDuty,"W")+
+    row("qKW","總換熱量","|energy| / 1000",r.summary.qKW,"kW")+
+    row("shr","顯熱比",r.shr===null?"零負荷":r.cond===0?"無凝結水，取 1":"dry × (hSolved − hDryIn) / energy",r.shr)+
+    row("sensible","顯熱量","qKW × shr",r.summary.sensible,"kW")+
+    row("latent","潛熱量","qKW × (1 − shr)",r.summary.latent,"kW")+
+    row("errorPct","熱平衡 · "+(r.summary.pass?"通過":"需檢查"),"100 × |airDuty − refDuty| / max(|airDuty|,|refDuty|,1)",r.summary.errorPct,"%"));
+  root.innerHTML=balance+(s.flowInput?block("冷媒流率換算","CoolProp · 進口密度 kg/m³，反求時採初始試算狀態",flowLine(s)):"")+overview+`<section class="calc-picker"><h3>逐管分段推導</h3>
     <div class="calc-tools"><label>實體管號<select id="physical-tube"></select></label>
     <label>管內段號<select id="physical-cut"></select></label></div></section><div class="calc-sections"></div>`;
   const tubes=root.querySelector("#physical-tube"),cuts=root.querySelector("#physical-cut"),detail=root.querySelector(".calc-sections");

@@ -12,8 +12,9 @@ const referenceTemperature=233.15;
 // The public adapter below still owns the ASH reference shift. These keys
 // therefore use the unshifted CoolProp enthalpy, and never round inputs.
 const outputs={T:"T",D:"rhomass",H:"hmass",V:"viscosity",L:"conductivity",C:"cpmass",I:"surface_tension"};
+const sessions=new WeakSet();
 export function withCoilStates(cp,run){
-  if(!cp.factory||!cp.input_pairs) return run(cp);
+  if(sessions.has(cp)||!cp.factory||!cp.input_pairs) return run(cp);
   const slots=new Map();
   const session=Object.create(cp);
   // Exact keys, bounded lifetime and capacity.
@@ -56,8 +57,9 @@ export function withCoilStates(cp,run){
       return cp.PropsSI(out,a,p,b,v,id);
     }
   };
+  sessions.add(session);
   try{return run(session)}
-  finally{for(const {state} of slots.values()) state.delete()}
+  finally{sessions.delete(session);for(const {state} of slots.values()) state.delete()}
 }
 
 function valid(v){

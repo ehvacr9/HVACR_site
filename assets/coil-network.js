@@ -54,6 +54,29 @@ const table=(title,heads,rows)=>`<div class="network-table"><table><caption>${ti
   <tbody>${rows.map(cells=>`<tr>${cells.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 
 
+// All quantities come from the accepted physical tube states. Positive
+// duty means heating in COND and cooling in EVAP, as in the summary.
+const mapFields={
+  air:["管後風溫","°C",t=>t.airOut],
+  duty:["換熱量","W",(t,sign)=>sign*t.heat],
+  dp:["冷媒壓降","kPa",t=>t.dp/1000],
+  ua:["總熱導","W/K",t=>t.ua]
+};
+export function tubeMap(r,s,metric="air"){
+  const [label,unit,read]=mapFields[metric],evap=s.mode==="evap";
+  const values=r.tubeStates.map(t=>read(t,evap?-1:1));
+  const lo=Math.min(...values),hi=Math.max(...values);
+  const cells=Array.from({length:s.across},(_,slot)=>Array.from({length:s.rows},(_,row)=>{
+    const id=row*s.across+slot,t=r.tubeStates[id],v=values[id];
+    const ratio=hi===lo ? .5 : (v-lo)/(hi-lo);
+    const tag=t.branch?"B"+t.branch:evap?"入":"尾";
+    const value=n(v,metric==="dp"?4:2);
+    return `<button type="button" data-tube="${t.tubeId}" title="第 ${t.tubeId} 管 · ${label} ${value} ${unit} · 查看分段推導" style="--heat:hsl(${200-174*ratio} 66% 88%)"><b>#${t.tubeId} · ${tag}</b>${value}</button>`;
+  }).join("")).join("");
+  return `<div class="map-legend"><strong>${label} · ${unit}</strong><span>${n(lo,4)}</span><i></i><span>${n(hi,4)}</span></div>
+    <div class="network-map" style="--rows:${s.rows}">${cells}</div>`;
+}
+
 export function networkViews(r,s){
   const iter4a=r.control?.method==="ITER4A";
   const dual=r.control?.pTarget!=null;
@@ -65,13 +88,10 @@ export function networkViews(r,s){
     return [branch(first.branch),ids.join(" → "),n(100*(r.shares[index]??1),2),n(first.mass*1000),
       n((first.pIn-last.pOut)/1000),n(ids.reduce((sum,id)=>sum+sign*states[id-1].heat,0)/1000)];
   });
-  const temps=states.map(t=>t.airOut),lo=Math.min(...temps),hi=Math.max(...temps);
-  const map=Array.from({length:s.across},(_,slot)=>Array.from({length:s.rows},(_,row)=>{
-    const t=states[row*s.across+slot],ratio=(t.airOut-lo)/(hi-lo||1);
-    return `<span style="background:hsl(${195-168*ratio} 65% 88%)"><b>#${t.tubeId} · ${t.branch?"B"+t.branch:evap?"入":"尾"}</b>${n(t.airOut,2)} °C</span>`;
-  }).join("")).join("");
-  const report=`<p>空氣進口風量 ${n(s.flow)} m³/h · 盤管面速 ${n(r.velocity)} m/s · ${s.rows} 排 × ${s.across} 支 · 每管 ${s.length} mm · ${r.models.join(" ／ ")}</p>`+table("Output Summary · 實體接管"+(evap?"蒸發器":"冷凝器"),["項目","數值","項目","數值"],[
-    [evap?"冷媒吸熱 kW":"冷媒放熱 kW",(sign*r.energy/1000).toFixed(3),evap?"空氣放熱 kW":"空氣吸熱 kW",(sign*r.airDuty/1000).toFixed(3)],
+  const report=`<p class="network-meta">空氣進口風量 ${n(s.flow)} m³/h · 盤管面速 ${n(r.velocity)} m/s · ${s.rows} 排 × ${s.across} 支 · 每管 ${s.length} mm · ${r.models.join(" ／ ")}</p>`+table("Output Summary · 實體接管"+(evap?"蒸發器":"冷凝器"),["項目","數值","項目","數值"],[
+    [evap?"冷媒吸熱 kW":"冷媒放熱 kW",r.summary.qKW.toFixed(3),evap?"空氣放熱 kW":"空氣吸熱 kW",(sign*r.airDuty/1000).toFixed(3)],
+    ["顯熱 kW",n(r.summary.sensible),"潛熱 kW",n(r.summary.latent)],
+    ["顯熱比 SHF",n(r.shr,4),"總熱導 UA W/K",n(r.ua)],
     ...(evap?[
       ["進風含濕量 g/kg乾空氣",n(r.w*1000),"出風含濕量 g/kg乾空氣",n(r.wo*1000)],
       ["凝結水 kg/h",n(r.cond*3600),"水量殘差 kg/s",r.waterError.toExponential(2)]
@@ -93,14 +113,16 @@ export function networkViews(r,s){
       ["反求入口露點 °C",n(r.ts,5),"目標出口絕壓 kPa",n(r.control.pTarget)],
       ["流量迭代次數",r.control.outer,"出口壓力偏差 kPa",n(r.pout/1000-r.control.pTarget,5)]
     ]:[]),
-    ["總流率 kg/s",n(r.mass,6),r.phase==="液態"?"過冷度 K":r.phase==="兩相"?"出口乾度":"過熱度 K",n(r.phase==="液態"?r.margin:r.phase==="兩相"?r.quality:r.tout-r.dewOut)],
+    ["總流率 kg/s",n(r.mass,6),r.phase==="液態"?"過冷度 K":r.phase==="兩相"?"出口乾度":"過熱度 K",n(r.phase==="兩相"?r.quality:r.margin)],
     ["分流算法",evap?r.balance.toUpperCase():r.balance==="balfl6"?"BALFL1 / BALFL6":"平方根法","迭代次數",r.pass],
     ["末壓最大偏差 Pa",n(r.error,5),"最大出風變化 K",n(r.history.at(-1).drift,7)],
     ["實體管數",states.length,"每管基礎段",r.cuts],
     ["基礎總段數",states.length*r.cuts,"實算總段數",r.actualSteps]
   ])+table("冷媒流向 · 支路依"+order+"管號排序",["流路","管號順序","流量 %","流量 g/s","壓降 kPa","換熱 kW"],evap?[pathRows.at(-1),...pathRows.slice(0,-1)]:pathRows)+
-  `<h3>逐排出風溫度 · 氣流由左往右</h3><p>每欄一排，B 表示支路。藍色為較低溫，橘色為較高溫。各格顯示管號及管後空氣溫度。</p>
-  <div class="network-map" style="--rows:${s.rows}">${map}</div>`+
+  `<div class="map-head"><h3>逐管分布 · 氣流由左往右</h3>
+    <select id="map-field" aria-label="逐管分布項目">${Object.entries(mapFields).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select></div>
+    <p class="map-guide">每欄一排，B 表示支路。點選管號可查看該管的分段推導。</p>
+    <div id="map-plot">${tubeMap(r,s)}</div>`+
   table("逐排熱量與風溫",["管排","平均進風 °C","平均出風 °C","換熱 kW"],Array.from({length:s.rows},(_,j)=>{
     const row=states.filter(t=>t.row===j+1),sum=k=>row.reduce((v,t)=>v+t[k],0);
     const avg=k=>row.reduce((v,t)=>v+t.airMass*t[k],0)/sum("airMass");

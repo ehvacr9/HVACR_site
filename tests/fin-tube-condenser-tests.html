@@ -77,14 +77,20 @@ try{
   }
   await submit();
   const baseDuty=$(".summary tbody").textContent;
+  $("#pin-case").click();
+  assert(!$("#comparison").hidden && $("#pin-case").disabled,"保留冷凝工況基準");
   nodes[3].click();
   setFields({airBasis:"speed"});
+  assert($("#report-tools").hidden && !$(".summary"),"修改後撤銷舊報告及匯出");
   assert($("#flow").disabled && Math.abs(+$("#flow").value-3000)<1e-8,"盤管面速換算");
   $("#show-definitions").click();
   assert($("#param-rows").textContent.includes("盤管面速"),"面速定義");
   $("#close-help").click();
   await submit();
   assert($(".summary tbody").textContent===baseDuty && $("#process").textContent.includes("空氣進口風量"),"風量與面速等效");
+  assert($("#case-table tr:nth-child(1) td:last-child").textContent==="0","等效風量的總負荷差為零");
+  $("#clear-case").click();
+  assert($("#comparison").hidden && !$("#pin-case").disabled,"清除比較基準");
   setFields({faceSpeed:2,length:1000,pt:25,across:20});
   assert(+$("#flow").value===3600 && +$("#faceSpeed").value===2,"固定盤管面速");
   setFields({airBasis:"flow",length:900,pt:25.4,across:16});
@@ -144,6 +150,12 @@ try{
   assert($("#tag").textContent.includes("R-410A") && $("#results").textContent.includes("溫度滑移"),"R-410A 報告");
   $('[data-page="input"]').click();
   assert(!$("#coil .modes") && !$('#fluid option[value="Water"]'),"僅保留冷媒");
+  setFields({id:12});
+  assert(nodes[1].hasAttribute("data-issue")&&$("#fix-input").textContent.includes("內徑"),"即時幾何檢查");
+  $("#fix-input").click();
+  assert(doc.activeElement===$("#id")&&!$("#projections svg"),"定位錯誤且不繪製無效管徑");
+  setFields({id:8.4});
+  assert($("#projections .accent"),"修正管徑後恢復圖面高亮");
   $("#paths").value=3;
   await submit();
   assert($("#status").textContent.includes("整除") && !$("#plot"),"無效迴路");
@@ -224,7 +236,15 @@ try{
   await submit();
   assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
   $('[data-page="process"]').click();
-  $("#physical-tube").value="19";
+  $('[data-page="report"]').click();
+  for(const key of ["duty","ua","dp","air"]){
+    $("#map-field").value=key;
+    $("#map-field").dispatchEvent(new Event("change"));
+    assert($(".network-map").children.length===40&&!/NaN|undefined/.test($("#map-plot").textContent),"逐管圖層 "+key);
+  }
+  $('[data-tube="19"]').click();
+  assert($("#workspace").dataset.view==="process"&&$("#physical-tube").value==="19","由分布圖定位實體管");
+  assert($("#process").textContent.includes("顯熱比")&&$("#process").textContent.includes("潛熱量"),"實體管網熱平衡推導");
   $("#physical-cut").value="8";
   $("#physical-cut").dispatchEvent(new Event("change"));
   assert($("#physical-tube").selectedOptions[0].textContent.includes("共同尾管") && $(".calc-sections math") &&
