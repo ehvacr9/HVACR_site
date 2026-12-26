@@ -1,10 +1,10 @@
-import {studies} from "./coil-sources.js?v=3";
-import {waveGeometry,waveSlope} from "./coil-correlations.js?v=6";
+import {studies} from "./coil-sources.js?v=4";
+import {waveGeometry,waveSlope} from "./coil-correlations.js?v=7";
 
 // Dry surface heat transfer and friction are selected independently.
 export const fins={
   plain:{name:"平板型鰭片",j:"plain",geometry:"單排與多排分別計算，依 Fp、Pt、Pl、Dc、Dh 及排數",f:"plain",terms:"Pt/Pl、Fp/Dc、排數"},
-  wave:{name:"波浪型鰭片",j:"waveJ",geometry:`人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。波紋角與半波長低於該組試件範圍，j 為外推值`,f:"waveF",terms:"淨間距 Fs、波紋角 θ、管距及排數，以 Re = 1000 分段"},
+  wave:{name:"波浪型鰭片",j:"wave",geometry:`錯列人字波紋，波高 Pd ${waveGeometry.pd} mm、半波投影長 Xf ${waveGeometry.xf} mm。最窄截面 Re < 1000 採式 (31)，其餘採式 (35)`,f:"wave",terms:"淨間距 Fs、波紋角 θ、管距及排數，以 Re = 1000 分段"},
   slit:{name:"裂口型鰭片",j:"slitJ",geometry:"縫寬 SS 2.2 mm、縫高 SH 0.99 mm。排數 > 2 且 Re ≤ 700 採低速式",f:"slitF",terms:"Fp/Dc、深徑比 Nr Pl/Dc"},
   louver:{name:"百葉窗型鰭片",j:"louver",geometry:"窗高 SLH 1.4 mm、節距 SLP 2.4 mm。分界 Re = 1000",f:"louver",terms:"窗高節距比、面積比、水力直徑及排數，分單排與多排"}
 };
@@ -16,14 +16,15 @@ const frictionBases={
   plain:{label:"合併式",note:"平板型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。"},
   louver:{label:"合併式",note:"百葉窗型圓管式的 f 已含進出口損失，見 Wang 綜述表 6 註 1。扁管資料須另核對。"},
   slitF:{label:"合併式",note:"Kim 與 Jacobi 報告附錄 A 反算 f 時只扣除密度變化項，進出口損失已包含在 f 內。"},
-  waveF:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，採名義波紋角 ${(Math.atan(waveSlope)*180/Math.PI).toFixed(2)}°。Re < 1000 採式 (38)，Re ≥ 1000 採式 (43)，不另加 Kc、Ke。`},
+  wave:{label:"合併式",note:`Wang 等（2002）表 2 註 2 明列 f 已含進出口損失。適用於錯列圓管、人字波紋乾面，採名義波紋角 ${(Math.atan(waveSlope)*180/Math.PI).toFixed(2)}°。Re < 1000 採式 (38)，Re ≥ 1000 採式 (43)，不另加 Kc、Ke。`},
   combined:{label:"合併式",note:"自訂 f 已含進出口損失，只另計密度變化的影響。"},
   core:{label:"分列式",separate:true,note:"自訂 f 僅含芯體摩擦。依同一試驗基準另計進口收縮與出口擴張損失。"}
 };
-export function airSources(s){
+export function airSources(s,trace){
   const fin=fins[s.styleFin??"plain"];
   if(!fin) throw new RangeError("不支援此鰭片形狀。");
-  const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name;
+  const heat=s.airHeat==="power"?"自訂 j 冪律":fin.name+" · "+studies[fin.j].name+
+    (trace?.equation?" · 進風基準式 ("+trace.equation+")":"");
   const loss=s.airDrop==="power"?"自訂 f 冪律":fin.name+" · "+studies[fin.f].name;
   const key=s.airDrop==="power"?(s.lossBasis==="core"?"core":"combined"):fin.f;
   const basis=frictionBases[key];
@@ -95,17 +96,15 @@ function waveRange(g){
 // CoolProp Vha uses kg of humid air (consistent with G), not kg dry air.
 // Use inlet static pressure at both ends for this low-Mach rating estimate.
 export function airPressure(cp,s,g,airOut,wo){
-  const {face,d,dc,a,b,n,p,t,diagonal,air,outer,total}=g;
-  const gap=n>1?Math.min(a-dc,2*(diagonal-dc)):a-dc;
-  const minArea=face*(1-t/p)*gap/a;
-  const sigmaAir=minArea/face,fluxF=air.rho*s.flow/3600/minArea,reF=fluxF*dc/air.mu;
-  const tubeArea=Math.PI*d*total,areaRatio=outer/tubeArea,dhF=4*minArea*n*b/outer;
+  const {face,d,air,outer,total,gap,minArea,dhF,fluxF,reF}=g;
+  const sigmaAir=minArea/face,tubeArea=Math.PI*d*total,areaRatio=outer/tubeArea;
   const factor=frictionFactor(s,g,reF,dhF,areaRatio);
   const {f}=factor;
   if(!(reF>=300&&reF<=8000&&f>0&&f<1)) throw new RangeError("最窄流道的 Re 或摩擦因子超出工具範圍，請檢查風量、管距及鰭片幾何。");
-  const sources=airSources(s);
-  const outside=sources.fin.f==="waveF"&&s.airDrop!=="power"?waveRange(g):[];
-  const warning=outside.length?"波浪型 f 超出 Wang 等（2002）表 2 範圍（"+outside.join("、")+"），壓降為外推估算。":"";
+  const sources=airSources(s,g.colburnTrace);
+  const automatic=[s.airHeat!=="power"?"j":"",s.airDrop!=="power"?"f":""].filter(Boolean).join("、");
+  const outside=s.styleFin==="wave"&&automatic?waveRange(g):[];
+  const warning=outside.length?"波浪型 "+automatic+" 超出 Wang 等（2002）表 2 範圍（"+outside.join("、")+"），屬外推估算。":"";
   // Never apply stale manual coefficients to an inclusive factor, including
   // worker jobs that did not pass through the form's disabled controls.
   const kc=sources.basis.separate?s.kc:0,ke=sources.basis.separate?s.ke:0;

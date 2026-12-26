@@ -42,6 +42,11 @@ for(const config of [
     .reduce((sum,key)=>sum+exported.get(key),0),r.pressureAir.dpAir);
   if(s.mode==="evap") assert.ok(r.pressureAir.accelLoss<0);
   if(s.routes && s.styleFin==="wave"){
+    assert.match(exported.get("氣側熱傳依據"),/Hwang.*2002.*式/);
+    for(const {detail:{g}} of r.tubeStates){
+      assert.equal(g.colburnTrace.equation,g.re<1000?31:35);
+      near(g.ha,g.j*g.fluxF*g.air.cp/g.pr**(2/3));
+    }
     assert.equal(r.pressureAir.factor.equation,r.pressureAir.reF<1000?38:43);
     assert.match(exported.get("空氣側壓降模型"),/Hwang.*2002.*式/);
     assert.equal(r.pressureAir.kc,0);

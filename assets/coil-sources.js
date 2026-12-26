@@ -3,8 +3,7 @@
 const paper=(name,title,link)=>({name,title,url:link.startsWith("10.")?"https://doi.org/"+link:link});
 export const studies={
   plain:paper("Wang、Chi、Chang (2000)","Heat transfer and friction characteristics of plain fin-and-tube heat exchangers, part II: Correlation","10.1016/S0017-9310(99)00333-6"),
-  waveJ:paper("Wang、Jang、Chiou (1999)","A heat transfer and friction correlation for wavy fin-and-tube heat exchangers","10.1016/S0017-9310(98)00288-9"),
-  waveF:paper("Wang、Hwang、Lin (2002)","Empirical correlations for heat transfer and flow friction characteristics of herringbone wavy fin-and-tube heat exchangers","10.1016/S0140-7007(01)00049-4"),
+  wave:paper("Wang、Hwang、Lin (2002)","Empirical correlations for heat transfer and flow friction characteristics of herringbone wavy fin-and-tube heat exchangers","10.1016/S0140-7007(01)00049-4"),
   slitJ:paper("Wang、Lee、Sheu (2001)","A comparative study of compact enhanced fin-and-tube heat exchangers","10.1016/S0017-9310(01)00011-4"),
   slitF:paper("Kim & Jacobi (2000)","Condensate Accumulation Effects on the Air-Side Thermal Performance of Slit-Fin Surfaces · ACRC CR-26","https://fileserver-az.core.ac.uk/download/pdf/4822512.pdf"),
   louver:paper("Wang、Lee、Chang、Lin (1999)","Heat transfer and friction correlation for compact louvered fin-and-tube heat exchangers","10.1016/S0017-9310(98)00302-0"),

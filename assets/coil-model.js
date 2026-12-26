@@ -1,9 +1,9 @@
-import {modelNames} from "./coil-sources.js?v=3";
-import {airPressure} from "./coil-air.js?v=4";
+import {modelNames} from "./coil-sources.js?v=4";
+import {airPressure} from "./coil-air.js?v=5";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=6";
+import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=7";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
   ["空氣側", [
@@ -71,14 +71,21 @@ function bank(s,air) {
   // HYDDIA scans five NTUB slots, including unused slots.
   const height=(s.across+(n===5 ? .25:-.25))*a;
   const ac=l*(1-t/p)*(height-s.across*d);
-  const dh=4*ac*n*b/(outer+2*l/p*n*b*(height-s.across*a)), velocity=s.flow/3600/face, flux=air.rho*s.flow/3600/open;
-  const re=flux*dc/air.mu;
+  // Wang (2002) uses the same Gc, ReDc and Dh for both wave correlations.
+  // In the network each tube receives its own film properties and flow.
+  const gap=n>1?min(a-dc,2*(diagonal-dc)):a-dc;
+  const minArea=face*(1-t/p)*gap/a,dhF=4*minArea*n*b/outer;
+  const fluxF=air.rho*s.flow/3600/minArea,reF=fluxF*dc/air.mu;
+  const wave=s.styleFin==="wave" && s.airHeat!=="power";
+  const dh=wave?dhF:4*ac*n*b/(outer+2*l/p*n*b*(height-s.across*a));
+  const velocity=s.flow/3600/face,flux=wave?fluxF:air.rho*s.flow/3600/open;
+  const re=wave?reF:flux*dc/air.mu;
   requireValid(re>=300 && re<=8000,"空氣側 Re 超出本工具限制（300–8000），請調整風量或迎風面積。");
   const colburnTrace={};
   const j=s.airHeat==="power"?s.jC*re**s.jM:colburn(s.styleFin,n,re,d,dc,a,b,p,t,dh,colburnTrace);
   if(s.airHeat==="power") Object.assign(colburnTrace,{branch:"自訂 j 冪律",constant:s.jC,terms:[["Re",re,s.jM]]});
   const pr=air.cp*air.mu/air.k;
-  const ha=j*flux*air.cp/pr**.66667;
+  const ha=j*flux*air.cp/pr**(wave?2/3:.66667);
   const ratio=1.27*min(a,diagonal)/d*sqrt(max(a,diagonal)/min(a,diagonal)-.3);
   requireValid(ratio>1 && j>0 && j<.2,"段距與列距比例或摩擦係數異常，請使用接近範例的標準管排。");
   const z=sqrt(2*ha/(s.kf*t))*d/2*(ratio-1)*(1+.35*log(ratio));
@@ -88,6 +95,7 @@ function bank(s,air) {
   const fpi=.0254/p,apo=PI*d*l*count*(1-t/p),apm=PI*(i+d)*l*count/2;
   const contact=s.mode==="evap"?1e8:exp(6.902+2.889*(.009*fpi*44.2*.0254/d)**.75*(t/p)**1.25)*5.678263*1.6;
   return {surfaceEfficiency:effective/outer,air,pr,colburnTrace,d,a,b,l,p,t,n,diagonal,height,ac,ratio,effective,apo,apm,contact,fpi,z,fins,dc,dh,flux,j,count,face,open,inner,outer,re,velocity,ha,eta,i,total:l*count,
+    gap,minArea,dhF,fluxF,reF,
     ra:1/(effective*ha),wall:(d-i)/(2*s.kt*apm)+1/(contact*apo)};
 }
 

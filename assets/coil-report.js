@@ -152,7 +152,7 @@ export function reportHTML(r,s){
     row("直管摩擦壓降","kPa",fmt(r.friction/1000,6)),...(evap?[row("加速壓降","kPa",fmt(r.acceleration/1000,6))]:[]),row("回彎壓降","kPa",fmt(r.local/1000,6)),row("冷媒側總壓降","kPa",fmt(r.dp/1000,6))
   ]);
   const geometry=group("04　盤管幾何與面積統計",[
-    row("迎風面積 W × H","m²",fmt(g.face,5)),row("最小自由流通面積","m²",fmt(g.open,5)),
+    row("迎風面積 W × H","m²",fmt(g.face,5)),row("迎風淨截面積","m²",fmt(g.open,5)),
     row("總氣側換熱面積 Aₒ","m²",g.outer),row("總管內面積 Aᵢ","m²",g.inner),
     row("鰭片效率","%",100*g.eta),row("管排數","排",s.rows),row("每排管數","支",s.across),
     row("迴路數","路",s.paths),row("單迴路串聯管數","支",g.count/s.paths),

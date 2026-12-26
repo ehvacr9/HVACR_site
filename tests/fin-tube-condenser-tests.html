@@ -81,12 +81,13 @@ try{
   const originalFin=$("#styleFin").value;
   assert(!$("#slabs")&&!/Slabs?|區段示意/i.test($("#parameters").textContent+$("#projections").textContent),"移除未求解的並聯區段");
   assert([...$("#styleFin").options].map(o=>o.text).join("/")==="平板型鰭片/波浪型鰭片/裂口型鰭片/百葉窗型鰭片","鰭片型式");
-  for(const [styleFin,heat,loss] of [["wave","Jang","Hwang"],["slit","Sheu","Jacobi"],["louver","Lin","Lin"],["plain","Chi","Chi"]]){
+  for(const [styleFin,heat,loss] of [["wave","Hwang","Hwang"],["slit","Sheu","Jacobi"],["louver","Lin","Lin"],["plain","Chi","Chi"]]){
     setFields({styleFin});
     assert($("#jHint a").textContent.includes(heat)&&$("#fHint a").textContent.includes(loss),"熱傳與摩擦來源 "+styleFin);
     assert($("#fin-rows .active").dataset.fin===styleFin && $("#jHint a").href.includes("doi.org"),"自動來源與鰭片連動");
     assert($("#kc").disabled && $("#ke").disabled && $("#loss-params").hidden && $("#basis-title").textContent.includes("合併式"),"自動模式不重複計入局部損失");
     if(styleFin==="wave") assert($("#fHint a").href.includes("S0140-7007(01)00049-4") &&
+      $("#jHint a").href===$("#fHint a").href && $("#active-papers strong").textContent==="j、f" &&
       $("#loss-definition").textContent.includes("表 2 註 2") && $("#basis-title").textContent==="合併式","波浪型進出口損失依據");
   }
   setFields({airDrop:"power"});
@@ -379,6 +380,7 @@ try{
   $('[data-page="process"]').click();
   $("#physical-tube").value="24";
   $("#physical-tube").dispatchEvent(new Event("change"));
+  assert($(".calc-sections").textContent.includes("局部熱傳因子") && $("#process").textContent.includes("熱傳式指數"),"波浪型逐管熱傳推導");
   assert($("#process").textContent.includes("P, Q = 0") && $("#process").textContent.includes("DISTR4") && $(".calc-sections math") && !/undefined|NaN/.test($("#process").textContent),"共用入口推導");
   $('[data-page="input"]').click();
   $("#condenser").click();
