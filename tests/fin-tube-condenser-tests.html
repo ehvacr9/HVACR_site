@@ -27,6 +27,15 @@ try{
     }
   }
   const nodes=[...doc.querySelectorAll("#coil-tree button")];
+  function checkSimpleDefaults(){
+    assert($("#estimate").defaultChecked && $("#estimate").closest("label").textContent.trim()==="僅估算等長迴路，略過實體接管","等長迴路選項名稱及初始勾選狀態");
+    assert($("#estimate").checked && !$("#estimate-note").hidden && $("#network-panel").hidden &&
+      $("#control-field").hidden && $("#grid-label").textContent==="代表迴路","預設等長均流與代表迴路");
+    assert($("#routePreset").value==="row" && $("#headerMode").value==="ideal" && $("#headerIn").disabled &&
+      $("#headerLoss").value==="friction" && $("#headerPhase").value==="homogeneous" && $("#headerPhase").disabled,
+      "接管、集管及分相初始值採最簡模型");
+  }
+  checkSimpleDefaults();
   assert(nodes.length===7 && nodes[5].textContent==="關聯式模型" && nodes[6].textContent==="求解設定","先選關聯式，再設定求解與接管");
   for(const node of nodes){
     node.click();
@@ -59,6 +68,7 @@ try{
   $("#inline").click();
   assert(!$("#staggered").checked && $("#inline").checked,"排列互斥");
   $("#evaporator").click();
+  checkSimpleDefaults();
   assert($("#staggered").checked,"蒸發器預設排列");
   $("#condenser").click();
   assert($("#inline").checked,"保留冷凝器順排");
@@ -72,9 +82,52 @@ try{
   $("#staggered").click();
   setFields({rows:4,length:900});
   nodes[6].click(); // Validation moved the editor to the tube array.
-  assert($("#routePreset").value==="row" && !$("#estimate").checked && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
-  assert($("#headerMode").value==="U" && !$("#headerIn").disabled && $(".header-caption").textContent.includes("U 型"),"預設同端進出");
-  assert($("#headerLoss").value==="tee" && $(".header-caption").textContent.includes("90° 三通"),"預設沿程與三通模型");
+  $("#estimate").click();
+  assert($("#routePreset").value==="row" && $("#estimate-note").hidden && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
+  assert($("#headerMode").value==="ideal" && $("#headerIn").disabled && $(".header-caption").textContent.includes("理想集管"),"實體接管預設理想集管");
+  assert($("#airProfileMode").value==="uniform" && $("#profile-editor").hidden,"進風預設均勻");
+  setFields({airProfileMode:"table",profileHeight:412.4,profileStart:9.35});
+  const measurements=()=>[...doc.querySelectorAll("#profile-points input")];
+  function sample(i,v){
+    const field=measurements()[i];
+    field.value=v;
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  [40,1.2,360,2.5].forEach((v,i)=>sample(i,v));
+  const preview=$("#profile-preview");
+  assert(preview.textContent.includes("37.9%") && preview.textContent.includes("62.1%") &&
+    preview.textContent.includes("406.4 mm") && preview.textContent.includes("3000 m³/h"),"首排風量預覽與總量");
+  assert(doc.documentElement.scrollWidth<=375 && $(".profile-guide"),"進風分布手機寬度");
+  $("#profile-add").click();
+  assert(measurements().length===6 && preview.textContent.includes("測點 3"),"新增測點檢核");
+  $("#profile-points .profile-row:last-child button").click();
+  assert(measurements().length===4 && !preview.dataset.error,"移除空白測點");
+  sample(2,10);
+  assert(preview.textContent.includes("測點 2") && !$(".profile-bar"),"倒序時撤下預覽");
+  $("#fix-input").click();
+  assert(doc.activeElement===measurements()[2],"定位錯誤測點");
+  const paste=new Event("paste",{bubbles:true,cancelable:true});
+  Object.defineProperty(paste,"clipboardData",{value:{getData:()=>"40\t2.5\n360\t1.2"}});
+  measurements()[0].dispatchEvent(paste);
+  assert(paste.defaultPrevented && measurements()[2].value==="360" && !preview.dataset.error,"試算表兩欄貼上");
+  setFields({airProfileMode:"raw"});
+  assert($("#airProfile").value.includes("360\t1.2") && !$("#profile-bulk").hidden,"整批輸入保留測點");
+  setFields({airProfile:"412.4 9.35\n40 1.2\n360 2.5",airProfileMode:"table"});
+  assert(measurements()[3].value==="2.5" && preview.textContent.includes("37.9%"),"貼上格式與逐點輸入一致");
+  $("#show-definitions").click();
+  assert($("#param-rows").textContent.includes("外框尺寸與測點"),"測點與單位說明");
+  $("#close-help").click();
+  $("#evaporator").click();
+  assert($("#airProfileMode").value==="uniform","兩種工況的進風分布獨立");
+  $("#condenser").click();
+  nodes[6].click();
+  assert($("#airProfileMode").value==="table" && measurements()[1].value==="1.2","切回工況保留測點");
+  setFields({airProfileMode:"uniform"});
+  assert($("#profile-editor").hidden && !$(".profile-bar") && $("#airProfile").disabled,"回到均勻進風不套用草稿");
+  setFields({headerMode:"U"});
+  assert($("#headerLoss").value==="friction" && !$("#headerIn").disabled && $(".header-caption").textContent.includes("僅摩擦"),"實體集管預設只計沿程摩擦");
+  setFields({headerLoss:"tee"});
+  assert($(".header-caption").textContent.includes("90° 三通"),"可啟用三通模型");
   assert($("#headerPhase").disabled && $("#headerPhase").closest("label").hidden,"冷凝器隱藏進口分相");
   setFields({headerIn:5});
   assert($("#fix-input").textContent.includes("三通模型"),"三通管徑限制");
@@ -357,7 +410,7 @@ try{
   function loadCase(sample){
     networkTests=true;
     if($("#estimate").checked) $("#estimate").click();
-    setFields({control:"fixed",airBasis:"flow",flowBasis:"mass",airHeat:"auto",airDrop:"auto",refDrop:"msh"});
+    setFields({control:"fixed",headerMode:"U",headerLoss:"tee",airBasis:"flow",flowBasis:"mass",airHeat:"auto",airDrop:"auto",refDrop:"msh"});
     const {mode,routing,balance,sat,sh,commonInlet,...fields}=sample;
     if(commonInlet){delete fields.routes;fields.routePreset="row"}
     setFields({...fields,temp:mode==="evap"?sat:sat+sh});

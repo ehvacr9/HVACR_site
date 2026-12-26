@@ -4,13 +4,13 @@ import {math} from "./coil-math.js?v=18";
 import {airSources,fins} from "./coil-air.js?v=8";
 import {caseRows,compareRows,caseCsv} from "./coil-case.js?v=6";
 import init from "./coolprop/coolprop.js";
-import {airDistribution} from "./coil-airflow.js";
+import {connectAirProfile} from "./coil-air-profile.js?v=1";
 import {renderProcess,renderNetworkProcess} from "./coil-process.js?v=29";
-import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=38";
+import {groups,fluids,fluidLabel,tubeGrid,faceArea,geometryIssue} from "./coil-model.js?v=40";
 import {presetRoutes} from "./coil-routing.js?v=10";
 import {parseRoutes,networkViews,tubeMap} from "./coil-network.js?v=22";
 
-import {connectGuide} from "./coil-guide.js?v=47";
+import {connectGuide} from "./coil-guide.js?v=49";
 
 import {reportHTML} from "./coil-report.js?v=15";
 const $=id=>document.getElementById(id);
@@ -76,7 +76,8 @@ $("parameters").innerHTML=[2,3,4,0,1].map(parameterCard).join("");
 const increments={
   pt:.1,pl:.1,od:.01,id:.01,fp:.1,th:.01,air:.1,atm:.01,
   sat:.1,sh:.1,temp:.1,mass:.001,faceSpeed:.01,refVolume:.01,xin:.01,target:.1,
-  kc:.01,ke:.01,jC:.0001,fC:.0001,jM:.01,fM:.01,headerIn:.5,headerOut:.5,headerSpan:10
+  kc:.01,ke:.01,jC:.0001,fC:.0001,jM:.01,fM:.01,headerIn:.5,headerOut:.5,headerSpan:10,
+  profileHeight:1,profileStart:.1
 };
 for(const field of form.querySelectorAll('input[type="number"]')){
   const label=field.closest("label"),row=document.createElement("span");
@@ -117,7 +118,8 @@ for(const field of form.querySelectorAll('input[type="number"]')){
 
 const evapDefaults={fluid:"R410A",pressure:991.776733,temp:6.914592,paths:8,mass:.06,air:27,rh:50};
 const updateGuide=connectGuide(evapDefaults);
-const createWorker=()=>new Worker(new URL("./coil-worker.js?v=39",import.meta.url),{type:"module"});
+const profile=connectAirProfile($);
+const createWorker=()=>new Worker(new URL("./coil-worker.js?v=41",import.meta.url),{type:"module"});
 const circuits=connectCircuits($("circuit-view"));
 const panels=[...form.querySelectorAll(".parameter-card"),...form.querySelectorAll(".input-group")];
 const names=["管排配置","熱傳管","鰭片","空氣側","冷媒側","關聯式模型","求解設定"];
@@ -332,7 +334,7 @@ function values(){
   syncAirFlow();
   const s={styleFin:$("styleFin").value,rifled:$("surfaceType").value==="rifled",mode:evap?"evap":!$("estimate").checked?"dew":"pt",fluid:$("fluid").value};
   for(const id of ["airHeat","airDrop","refHeat","refDrop","lossBasis"]) s[id]=$(id).value;
-  for(const input of form.querySelectorAll("input[type=number]:enabled")) s[input.name]=input.valueAsNumber;
+  for(const input of form.querySelectorAll("input[type=number][name]:enabled")) s[input.name]=input.valueAsNumber;
   s.mass=$("mass").valueAsNumber;
   s.flow=$("flow").valueAsNumber;
   if(!$("ncuts").value) delete s.ncuts;
@@ -347,6 +349,7 @@ function review(s,network,gridError){
     if(index>=0 && !issues.has(index)) issues.set(index,{field,msg,index});
   };
   for(const field of form.querySelectorAll("input:invalid,select:invalid,textarea:invalid")){
+    if(field.closest("#profile-editor")) continue; // Indexed errors from airDistribution.
     const label=field.closest("label")?.firstChild?.textContent.trim().split("\n")[0]||"輸入值";
     add(field.id,field.validity.customError?field.validationMessage:
       label+" "+(field.validity.valueMissing?"尚未填寫。":field.validity.stepMismatch?"須為整數。":
@@ -384,8 +387,8 @@ function review(s,network,gridError){
     fix.textContent=names[first.index]+" · "+first.msg;
     fix.onclick=()=>{
       $("node-"+first.index).click();
-      if(first.field===$("airProfile")) $("air-profile-details").open=true;
-      first.field.focus();
+      if(first.field===$("airProfile")) profile.focus();
+      else first.field.focus();
     };
   }
   runState(first?"輸入待修正":"尚未計算",first?"error":"");
@@ -435,6 +438,8 @@ function invalidate(){
     (headerLoss==="tee"?"支口採熱傳管內徑，三通壓降採局部均相密度。":"僅計水平光滑管摩擦。")+
     (!evap?"":phase.value==="seeger"?"水平集管向上支取，優先抽氣。空氣／水試驗外推，僅供敏感度分析。":"各路等焓支取，入口乾度隨局部壓力變化。");
 
+  $("estimate-note").hidden=network;
+  profile.show(network);
   $("network-panel").hidden=!network;
   $("control-field").hidden=!network;
   $("iter4a-choice").hidden=$("iter4a-choice").disabled=evap;
@@ -486,13 +491,12 @@ function invalidate(){
       $("route-info").textContent=`${paths.length} 條支路 · ${size} · `+
         (tail.length?`匯入第 ${tail[0]} 管 · 共同尾管 ${tail.length} 支`:"直連出口集管");
       s.airMix="enthalpy";
-      s.airProfile=$("airProfile").value;
       if(targetMode){
         s.control=$("control").value;
         s.target=$("target").valueAsNumber;
       }
       gridField="airProfile";
-      const dist=airDistribution(s);
+      const dist=profile.evaluate(s);
       if(dist) shift=dist.shift/s.pt;
       if(dist) $("route-info").textContent+=` · 有效風場 ${+dist.H.toFixed(3)} mm`;
     }else grid=tubeGrid(s.rows*s.across/s.paths,s.ncuts);
@@ -537,7 +541,7 @@ function fluidInfo(){
 }
 function switchDuty(next){
   if(next===evap) return;
-  if(evap!==undefined) snapshots.set(evap,[...form.querySelectorAll("input,select,textarea")].map(el=>[el.id,["checkbox","radio"].includes(el.type)?el.checked:el.disabled && el.dataset.fixed!=null?el.dataset.fixed:el.value]));
+  if(evap!==undefined) snapshots.set(evap,[...form.querySelectorAll("input[id],select,textarea")].map(el=>[el.id,["checkbox","radio"].includes(el.type)?el.checked:el.disabled && el.dataset.fixed!=null?el.dataset.fixed:el.value]));
   evap=next;
   $("refHeat").replaceChildren(...(evap?["jung","gw"]:["shah","traviss"]).map(key=>new Option(studies[key].name,key)));
   $("evaporator").setAttribute("aria-pressed",evap);
@@ -552,6 +556,7 @@ function switchDuty(next){
 
     if(evap) for(const [key,v] of Object.entries(evapDefaults)) $(key).value=v;
   }
+  profile.load();
   document.querySelector('[data-page="input"]').click();
   fluidInfo();
   invalidate();

@@ -36,8 +36,29 @@ body {--content-limit:1280px;--breadcrumb-inset:clamp(18px,2vw,28px)}
 #grid-info {display:block}
 #solver-panel #solve-check {margin:0}
 #solver-panel :is(summary,button) {cursor:pointer}
-#air-profile-details {font-size:13px;color:var(--green)}
-#air-profile-details summary {font-weight:600;margin-bottom:5px}
+#air-profile-details {font-size:13px;color:var(--green);min-width:0;border-top:1px solid var(--edge);padding-top:12px}
+.profile-guide {display:block;width:100%;max-width:330px;background:#f4f8f7;margin:10px auto 0;border-radius:5px}
+.profile-pair,.profile-row {display:grid;align-items:end;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.profile-pair,#profile-bulk {margin-top:10px}
+.profile-row {align-items:center;grid-template-columns:16px repeat(2,minmax(0,1fr)) 26px;font-variant-numeric:tabular-nums;gap:5px;margin-top:5px}
+#coil #profile-editor .profile-pair label,.profile-head {font-size:12px}
+.profile-head {margin-top:12px;font-weight:600}
+#coil #profile-points input {padding:4px 5px;min-height:32px;font-variant-numeric:tabular-nums}
+#coil #profile-editor [aria-invalid=true] {border-color:#b54b23;background:#fff8f4}
+.profile-actions {display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:#566d67;font-size:12px}
+#coil :is(#profile-add,.profile-row button) {padding:4px 8px;background:#eff6f3;color:var(--green);min-height:30px;font:600 12px system-ui;border:1px solid #c8ddd5;border-radius:4px}
+#coil .profile-row button {padding:0;font-size:17px;background:white}
+#coil :is(#profile-add,.profile-row button):hover {background:#e0efe9}
+#coil :is(#profile-add,.profile-row button):disabled {opacity:.45;cursor:default}
+#profile-preview {margin-top:10px;padding:10px;border-radius:5px;background:#eff7f4;font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+#profile-preview:empty {display:none}
+#profile-preview[data-error=true] {background:#fff5e9;color:#993c17}
+#profile-preview>div:not(.profile-bar) {display:grid;grid-template-columns:1fr auto 1.3fr;gap:4px;align-items:center}
+#profile-preview>div span:last-child {text-align:right}
+#profile-preview .profile-bar {display:flex;background:#4686ab;height:6px;border-radius:4px;overflow:hidden;margin:7px 0}
+.profile-bar i {background:#187461}
+#profile-preview .profile-bar+div {color:#12604e}
+#profile-preview .profile-bar+div+div {color:#225e83}
 #coil :is(#jHint,#fHint,#refHint,#dropHint) a,#air-catalog a {color:#145f51;text-decoration:underline;text-underline-offset:3px}
 #air-catalog a:hover {color:#b45309}
 #coil .estimate-option {display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;line-height:1.5;cursor:pointer}

@@ -12,6 +12,7 @@ const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,a+" vs "+b);
 const sum=values=>values.reduce((a,b)=>a+b,0);
 const dims={headerMode:"U",headerLoss:"friction",headerIn:12,headerOut:12,headerSpan:400,paths:3};
 const geo=headerGeometry(dims);
+assert.equal(headerGeometry({...dims,headerLoss:undefined}).model,"friction");
 assert.equal(headerGeometry({headerMode:"ideal"}),null);
 for(const bad of [{headerMode:"V"},{headerSpan:0},{headerIn:NaN},{headerOut:-2},{paths:1},{commonInlet:true}])
   assert.throws(()=>headerGeometry({...dims,...bad}),/集管/);
@@ -181,7 +182,7 @@ const wide=check({...s,headerIn:22,headerOut:22});
 assert.ok(u.shares[0]-z.shares[0]>.005 && u.shares[0]-ideal.shares[0]>.005);
 assert.ok(wide.drops.inlet<u.drops.inlet && wide.drops.outlet<u.drops.outlet);
 assert.ok(Math.abs(wide.shares[0]-ideal.shares[0])<Math.abs(u.shares[0]-ideal.shares[0]));
-const condenser=check({...defaults,...cond12,headerMode:"U",headerIn:22,headerOut:22,headerSpan:400,airMix:"enthalpy"},cond12.routes);
+const condenser=check({...defaults,...cond12,headerMode:"U",headerLoss:"tee",headerIn:22,headerOut:22,headerSpan:400,airMix:"enthalpy"},cond12.routes);
 assert.ok(condenser.warnings.some(v=>v.includes("流速比")));
 const teeU=check({...s,headerLoss:"tee"}),teeZ=check({...s,headerLoss:"tee",headerMode:"Z"});
 assert.ok(teeU.warnings.some(v=>v.includes("兩相冷媒")));

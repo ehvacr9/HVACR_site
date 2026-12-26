@@ -8,7 +8,7 @@ export function headerGeometry(s){
   const valid=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
   if(!valid(s.headerIn,2,300)||!valid(s.headerOut,2,300)||!valid(s.headerSpan,1,20000))
     throw new RangeError("集管內徑須為 2～300 mm，首末支口距須為 1～20000 mm。");
-  const model=s.headerLoss??"tee";
+  const model=s.headerLoss??"friction";
   const phase=s.mode==="evap"?s.headerPhase??"homogeneous":null;
   if(phase!==null&&!["homogeneous","seeger"].includes(phase)) throw new RangeError("進口集管分相模型無效。");
   if(!["tee","friction"].includes(model)) throw new RangeError("集管壓降模型無效。");

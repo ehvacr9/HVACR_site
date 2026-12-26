@@ -1,4 +1,4 @@
-import {fluidLabel,groups} from "./coil-model.js?v=38";
+import {fluidLabel,groups} from "./coil-model.js?v=40";
 
 const $=id=>document.getElementById(id);
 const definitions={
@@ -141,7 +141,7 @@ const extra={
   refVolume:["冷媒體積流率","進口狀態下所有迴路的實際體積流率，兩相採均相密度。","V̇ᵣ","m³/h"],
   fluid:["冷媒種類"],
   routePreset:["接管配置","同排沿高度、跨排沿深度往返，預設等長並聯直接接至出口集管。總管數無法整除時，各路最多相差一支。"],
-  estimate:["等長估算","勾選後假設各迴路等長均流，略過集管壓降、逐管分流與進風分布。"],
+  estimate:["僅估算等長迴路，略過實體接管","預設各迴路等長、流量均分，略過集管壓降、逐管分流與進風分布。取消勾選後可設定實體接管。"],
   headerMode:["進出口集管","U 型同端進出，Z 型異端進出。依支路行序沿兩支集管等距分布，逐段計算沿程摩擦。理想集管忽略壓降。"],
   headerPhase:["進口兩相分配","均相流採等焓支取。氣液分離依 Ablanque 等人（2010）式（7），在水平集管向上支取時，以局部質量流率比求支口乾度，剩餘冷媒流向下一支口。Seeger 空氣／水資料外推至冷媒與異徑支口，僅供敏感度分析，不適用垂直集管或水平側接。"],
   headerLoss:["集管壓降模型","90° 銳邊三通以熱傳管內徑作支口徑。Idelchik 分流與 Crane 匯流係數以共用腿動壓為基準，靜壓降另扣動壓回復。兩相採均相估算。僅沿程摩擦可供基準比較。"],
@@ -154,7 +154,8 @@ const extra={
   control:["求解條件","選擇固定流量或指定出口狀態反求。"],
   target:["出口目標","指定出口相對飽和溫度的溫差。","ΔT","K"],
   routes:["管號序列","每路一行，依冷媒流向輸入數字，每支管恰好使用一次。行數等於迴路數時直連出口集管，多出的一行為共同尾管。"],
-  airProfile:["進風分布","首行為框高及首管中心邊距，後續各行為位置與速度。","y, V","mm, m/s"],
+  airProfileMode:["進風分布","沒有量測資料時維持均勻進風。自訂時沿迎風面高度量測風速，各管分配依風速曲線積分，總風量由空氣側設定。"],
+  airProfile:["外框尺寸與測點","首行輸入外框高 H 和頂緣至首管中心距 d。後續輸入向下量的測點位置 y 和風速 V。有效範圍扣除上下各 3 mm。","y, V","mm, m/s"],
   airHeat:["空氣側熱傳","依鰭片形狀選用 Wang 等人的 Colburn j 或自訂冪律。","j"],
   airDrop:["空氣側壓降","依片型選取乾面摩擦因子。自動模式採合併式，保留密度變化項，不另加進出口局部損失。","f"],
   refHeat:["冷媒側熱傳","選擇兩相區熱傳關聯式。","hᵣ"],
@@ -184,7 +185,8 @@ function fillTable(panel,index,defaults){
   for(const field of panel.querySelectorAll("input,select,textarea")){
     if(field.type==="radio" && !field.defaultChecked) continue;
     const key=field.type==="radio"?field.name:field.id;
-    if(field.closest("label[hidden],#loss-params[hidden],#header-dims[hidden],#network-panel[hidden]")) continue;
+    if(field.closest("label[hidden],#loss-params[hidden],#header-dims[hidden],#network-panel[hidden],#profile-table")) continue;
+    if(key==="airProfile"&&$("profile-editor").hidden) continue;
     const data=metadata.get(key),custom=extra[key];
     let name=data?.[1]??custom[0];
     let meaning=custom?.[1]??definitions[key][1];
@@ -192,7 +194,7 @@ function fillTable(panel,index,defaults){
     const unit=(data?.[2]??custom?.[3]??"—").replace("W/m·K","W/(m·K)");
     let initial=(evaporating?defaults[key]:null)??field.defaultValue;
     let range=field.min&&field.max?field.min+" – "+field.max:field.min?"≥ "+field.min:"有限實數";
-    if(key==="estimate"){initial="不勾選";range="勾選或取消"}
+    if(key==="estimate"){initial=field.defaultChecked?"勾選":"不勾選";range="勾選或取消"}
     if(key==="pattern"){initial="錯列";range="錯列、順排"}
     if(field.options){
       const options=[...field.options].filter(o=>!o.hidden&&!o.disabled);
@@ -206,7 +208,8 @@ function fillTable(panel,index,defaults){
     if(key==="pressure") name="冷媒進口壓力";
     if(key==="temp") name="冷媒進口溫度";
     if(key==="target"){name=evaporating?"出口過熱度":"出口過冷度";range="> 0"}
-    if(key==="routes"||key==="airProfile") range="最多 "+field.maxLength+" 字元";
+    if(key==="routes") range="最多 "+field.maxLength+" 字元";
+    if(key==="airProfile") range="1～16 點，位置由上至下遞增";
     if(key==="ncuts") initial="自動";
     if(key==="airProfile") initial="均勻";
     const tr=body.insertRow();
@@ -276,8 +279,8 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
   let selected=0,focus,hover;
   function refresh(){
     const key=hover||focus;
-    const routing=selected===6&&(key?.startsWith("header")||["estimate","routes","routePreset","airProfile"].includes(key));
-    const index=routing?5:[2,3,4,0,1,6,7][selected];
+    const routing=selected===6&&(key?.startsWith("header")||["estimate","routes","routePreset"].includes(key));
+    const index=key?.startsWith("airProfile")?0:routing?5:[2,3,4,0,1,6,7][selected];
     const title=titles[index];
     $("detail-title").textContent=title;
     svg.setAttribute("aria-label",title);
@@ -291,7 +294,7 @@ const symbols={air:sub("T","db,in"),atm:sub("P","atm"),flow:sub("V̇","a"),mass:
     const info=key==="faceSpeed"?["盤管面速",extra.faceSpeed[1]]:key==="sat" && !$("estimate").checked && $("control").value==="outlet"?
       ["出口露點","指定出口飽和蒸氣露點，入口壓力由逐管壓降反求。"]:
       key==="paths" && !$("estimate").checked?["迴路數","實體管網中並聯的支路數，共用管段不另計迴路。"]:
-      key?.startsWith("header")?extra[key].slice(0,2):definitions[key];
+      key?.startsWith("header")||key?.startsWith("airProfile")?extra[key].slice(0,2):definitions[key];
     caption.textContent=info?info.join("　"):index===5?$("route-info").textContent && !$("estimate").checked?$("route-info").textContent:"各路等長均分，圖中僅示意分流與匯流。":
       index===6?"上列為空氣側，下列為冷媒側。實際代入值見計算過程。":
       index===7?$("grid-info").textContent:"聚焦參數以查看尺寸與工況定義。";

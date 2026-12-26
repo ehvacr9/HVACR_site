@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/scroll-top.css">
   <link rel="stylesheet" href="assets/breadcrumb-layout.css?v=3">
   <title>管鰭式盤管計算器 | 能源與冷凍空調學習網</title>
-  <link rel="stylesheet" href="assets/coil.css?v=48">
+  <link rel="stylesheet" href="assets/coil.css?v=49">
 </head>
 <body>
   <dialog id="cp-loading" aria-labelledby="busy-message">
@@ -87,8 +87,9 @@
             <h2 id="grid-title">求解設定 <small lang="en">Solver</small></h2>
             <div class="model-grid">
               <div id="solver-controls">
-                <label class="estimate-option"><input type="checkbox" id="estimate">僅估算等長迴路，略過實體接管</label>
-                <label id="control-field">求解條件
+                <label class="estimate-option"><input type="checkbox" id="estimate" checked>僅估算等長迴路，略過實體接管</label>
+                <small id="estimate-note">各路均分冷媒，迎風面風速均勻。取消勾選可設定實體接管、集管與進風分布。</small>
+                <label id="control-field" hidden>求解條件
                   <select id="control"><option value="fixed">固定冷媒流量</option><option value="target">固定進口壓力 · 反求流量</option><option id="iter4a-choice" value="iter4a">出口過冷度 · ITER4A</option><option id="outlet-choice" value="outlet" hidden>出口露點＋過熱度 · RUNEV3</option></select>
                 </label>
                 <label id="target-field" hidden><span id="target-label">出口過冷度 K</span>
@@ -106,7 +107,7 @@
                 <small>每路最多 2,048 段。切段不增加實體回彎。</small>
               </div>
             </div>
-            <section id="network-panel" class="model-grid" aria-labelledby="routing-title">
+            <section id="network-panel" class="model-grid" aria-labelledby="routing-title" hidden>
               <div id="route-design">
                 <h3 id="routing-title">接管與分流</h3>
                 <label>接管配置
@@ -129,12 +130,12 @@
                 <section class="header-settings" aria-label="冷媒集管">
                   <label>進出口集管
                     <select id="headerMode" aria-describedby="header-note">
+                      <option value="ideal">理想集管 · 忽略壓降</option>
                       <option value="U">U 型 · 同端進出</option>
                       <option value="Z">Z 型 · 異端進出</option>
-                      <option value="ideal">理想集管 · 忽略壓降</option>
                     </select>
                   </label>
-                  <div id="header-dims">
+                  <div id="header-dims" hidden>
                     <label hidden>進口兩相分配
                       <select id="headerPhase" aria-describedby="header-note" disabled>
                         <option value="homogeneous">均相流 · 等焓支取</option>
@@ -143,8 +144,8 @@
                     </label>
                     <label>集管壓降模型
                       <select id="headerLoss" aria-describedby="header-note">
-                        <option value="tee">沿程摩擦＋90° 三通與動壓回復</option>
                         <option value="friction">僅沿程摩擦</option>
+                        <option value="tee">沿程摩擦＋90° 三通與動壓回復</option>
                       </select>
                     </label>
                     <label>進口內徑 mm<input id="headerIn" name="headerIn" type="number" value="22" min="2" max="300" step="any" required></label>
@@ -153,11 +154,54 @@
                   </div>
                   <small id="header-note"></small>
                 </section>
-                <details id="air-profile-details">
-                  <summary>進風分布 · 選填</summary>
-                  <label>高度與風速資料<textarea id="airProfile" rows="5" spellcheck="false" maxlength="800" placeholder="留空採均勻進風" aria-describedby="air-profile-help"></textarea></label>
-                  <small id="air-profile-help">首行填框高與首管中心距框邊距離（mm），再逐行填位置（mm）與風速（m/s）。兩側各扣 3 mm，依總風量正規化。</small>
-                </details>
+                <div id="air-profile-details">
+                  <label>進風分布
+                    <select id="airProfileMode" aria-describedby="air-profile-help">
+                      <option value="uniform">均勻進風</option>
+                      <option value="table">依量測風速分配 · 逐點輸入</option>
+                      <option value="raw">依量測風速分配 · 整批貼上</option>
+                    </select>
+                  </label>
+                  <small id="air-profile-help">沒有量測資料時，維持均勻進風即可。若迎風面上、下風速不同，可改用量測值。</small>
+                  <div id="profile-editor" hidden>
+                    <svg class="profile-guide" viewBox="0 0 280 116" role="img" aria-label="面對盤管迎風面，由外框頂緣往下量至首管中心、測點及底緣">
+                      <g stroke="#526d7a" fill="#f1f5f9">
+                        <rect x="53" y="14" width="78" height="88" rx="2"/>
+                        <path d="M61 18V98M70 18V98M79 18V98M88 18V98M97 18V98M106 18V98M115 18V98M124 18V98" stroke="#c1cdd6"/>
+                        <path d="M53 35H131M53 58H131M53 81H131" stroke="#b45309" stroke-width="5"/>
+                        <g fill="#fed7aa" stroke="#9a3412"><circle cx="53" cy="35" r="5"/><circle cx="53" cy="58" r="5"/><circle cx="53" cy="81" r="5"/></g>
+                      </g>
+                      <g stroke="#185a4a">
+                        <path d="M24 14H142M24 102H132M30 14V102M141 14V35H130M92 14V69H167" fill="none" stroke-dasharray="3 2"/>
+                        <path d="M30 16V100M141 16V33M92 16V67"/>
+                      </g>
+                      <path fill="#185a4a" d="M27 21L30 14L33 21ZM27 95L30 102L33 95ZM138 29L141 36L144 29Z"/>
+                      <circle cx="92" cy="69" r="4" fill="#0284c7" stroke="white"/>
+                      <g fill="#185a4a" font-size="12"><text x="6" y="62">H</text>
+                        <text x="151" y="18">頂緣　y = 0</text><text x="151" y="40">首管中心距 d</text>
+                        <text x="170" y="73" fill="#0369a1">測點位置 y</text><text x="151" y="105">底緣　y = H</text></g>
+                    </svg>
+                    <small>面對迎風面，所有距離從外框頂緣往下量。輸入外框全高，程式會自動扣除上、下各 3 mm。</small>
+                    <div id="profile-table" hidden>
+                      <div class="profile-pair">
+                        <label>外框高 H (mm)<input id="profileHeight" type="number" step="any"></label>
+                        <label>首管中心距 d (mm)<input id="profileStart" type="number" step="any"></label>
+                      </div>
+                      <div class="profile-row profile-head"><span>#</span><span>位置 y (mm)</span><span>風速 (m/s)</span></div>
+                      <div id="profile-points"></div>
+                      <div class="profile-actions"><button id="profile-add" type="button">＋ 新增測點</button><span id="profile-count"></span></div>
+                      <small>由上往下依序輸入 1～16 點。可將試算表的位置、風速兩欄貼到第一個位置欄。</small>
+                    </div>
+                    <div id="profile-bulk" hidden>
+                      <label>外框尺寸與測點
+                        <textarea id="airProfile" rows="5" spellcheck="false" maxlength="800" aria-describedby="profile-format"></textarea>
+                      </label>
+                      <small id="profile-format">第一行填 H、d（mm）。之後每行填位置 y（mm）與風速（m/s），由上往下排列。可用空格、逗號或 Tab 分隔。</small>
+                    </div>
+                    <div id="profile-preview" aria-live="polite"></div>
+                    <small>測點間採直線內插，兩端沿用最近測點風速。量測值只決定各管分到的風量，總風量仍由「空氣側」設定。氣側壓降以平均風速估算。</small>
+                  </div>
+                </div>
               </div>
             </section>
             <dl id="solve-check"></dl>
@@ -232,7 +276,7 @@
     </dialog>
   </main>
   <footer><a class="brand" href="index.html"><img src="assets/hvacr-learning-logo.svg?v=3" alt=""><span>能源與冷凍空調學習網</span></a><p>Copyright © 2026 能源與冷凍空調學習網. All rights reserved.</p></footer>
-  <script type="module" src="assets/fin-tube-condenser.js?v=84"></script>
+  <script type="module" src="assets/fin-tube-condenser.js?v=86"></script>
   <button class="scroll-top-button" type="button" aria-label="捲動到最上方" hidden><span class="scroll-top-icon" aria-hidden="true"></span></button>
   <script type="module" src="assets/scroll-top.js"></script>
 </body>
