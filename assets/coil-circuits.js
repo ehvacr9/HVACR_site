@@ -51,7 +51,7 @@ function headerDiagram(paths,s){
       (ideal?"":paths.slice(1).map((_,i)=>arrow(x,y+dir*(i*30+19),dir*90,"#246555")).join(""));
   };
   const exit=reverse?43:bottom;
-  return `<div class="header-caption">${ideal?"理想集管":s.headerMode+" 型 · 首末支口距 "+size(s.headerSpan)+" mm"}</div>
+  return `<div class="header-caption">${ideal?"理想集管":s.headerMode+" 型 · 首末支口距 "+size(s.headerSpan)+" mm"}${ideal?"":s.headerLoss==="tee"?" · 90° 三通":" · 僅摩擦"}</div>
     <div class="outlet-header"><svg viewBox="0 0 236 ${height}" role="img" aria-label="進出口集管與支路管號">
     <g fill="#185a4a"><text x="4" y="18">進口${ideal?"":" Ø"+size(s.headerIn)}</text>
     <text x="232" y="${reverse||ideal?18:height-8}" text-anchor="end">出口${ideal?"":" Ø"+size(s.headerOut)}</text></g>
@@ -215,7 +215,7 @@ export function connectCircuits(root){
       <b>B${k+1}</b><span>${ids.length===1?"#"+ids[0]:"#"+ids[0]+" → #"+ids.at(-1)}</span>
       <strong class="share-value">—</strong><i></i></button>`).join("");
     find(".circuit-paths").innerHTML=`<div class="circuit-thead"><b>支路</b><span>入口 → ${shared?"匯流":"出口"}</span><span>分流比</span></div>
-      <div class="circuit-branches">${branches}</div>${headerDiagram(paths,s)}${common}
+      <div class="circuit-branches">${branches}</div>${headers?.geo.model==="tee"?"<small>含三通與動壓回復，負壓降表示靜壓回升。</small>":""}${headerDiagram(paths,s)}${common}
       <div class="circuit-sequence" hidden></div><small>點選支路或管號可鎖定流向，再點一次可解除。</small>`;
     find(".circuit-status").textContent=shares?"報告分流":"求解後顯示分流比";
     if(shares) for(const [index,ratio] of shares.entries()){
@@ -225,6 +225,10 @@ export function connectCircuits(root){
         const path=headers.paths[index],note=document.createElement("span");
         note.className="header-loss";
         note.textContent="集管 ΔP　進 "+path.inlet.toFixed(2)+" ／ 出 "+path.outlet.toFixed(2)+" Pa";
+        if(headers.geo.model==="tee"){
+          const label=(name,c)=>name+" · 摩擦 "+c.friction.toFixed(2)+"，三通 "+c.local.toFixed(2)+"，回復 "+c.recovery.toFixed(2)+" Pa";
+          note.title=label("進口",headers.inlet.costs[index])+"\n"+label("出口",headers.collector.costs[index]);
+        }
         button.append(note);
       }
       button.style.setProperty("--share",ratio*100+"%");

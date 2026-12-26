@@ -1,4 +1,4 @@
-import {math} from "./coil-math.js?v=16";
+import {math} from "./coil-math.js?v=17";
 // Pure presentation: bindings resolve to the worker's unrounded values.
 const number=v=>typeof v==="number" ? (Number.isFinite(v)?String(+v.toPrecision(7)):"無有限值") : v??"—";
 const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -348,14 +348,51 @@ function balance(r,s){
     '<p>容許相對誤差 ≤ 0.1%。此項只檢查模型內部能量守恆。</p>');
 }
 
+function teeEquations(t,diameter){
+  const {ratio:r,areaRatio:a,dividing:split}=t;
+  const base={teeBranch:t.branchMass,teeMass:t.mass,teeRatio:r,teeArea:a,teeDiameter:diameter,teeTrunk:t.diameter,
+    teeFactor:t.factor,teeC:t.factor,teeTau:t.tau,rho:t.rho,teeVelocity:t.velocity,teeHead:t.dynamic};
+  const row=(symbol,label,expression,result,unit)=>line(symbol,label,expression,base,result,unit);
+  const factor=split?(a<=.35?(r<=.4?"1.1 − 0.7 × teeRatio":"0.85"):(r<=.6?"1 − 0.6 × teeRatio":"0.6")):
+    a<=.35?"1":r<=.4?"0.9 × (1 − teeRatio)":"0.55";
+  function leg(l,side){
+    const k=side?(split?"teeFactor × (1 + (teeRatio / teeArea)²)":"teeC × (1 + (teeRatio / teeArea)² − 2 × (1 − teeRatio)²)"):
+      split?"teeTau × teeRatio²":"1.55 × teeRatio − teeRatio²";
+    const data={...base,teeK:l.K,teeOther:l.head,teeLocal:l.local,teeRecovery:l.recovery};
+    const pa=(symbol,title,expression,result)=>line(symbol,title,expression,data,result,"Pa");
+    return line("teeK",side?"側支係數":"直通係數",k,data,l.K)+
+      pa("teeOther",side?"側支動壓":"直通動壓",side?"teeHead × (teeRatio / teeArea)²":"teeHead × (1 − teeRatio)²",l.head)+
+      pa("teeLocal","局部總壓差","teeK × teeHead",l.local)+
+      pa("teeRecovery","動壓回復",split?"teeHead − teeOther":"teeOther − teeHead",l.recovery)+
+      pa("teeDP","靜壓降","teeLocal − teeRecovery",l.dp);
+  }
+  const rule=split?"Idelchik 表 7-4":"Crane 表 2-2";
+  const factorLabel=split?"側支修正因子 A′":"側支修正因子 C";
+  return '<p>共用腿取'+(split?"分流前":"匯流後")+'流量。三腿共用局部均相密度，回復為正表示減速。'+
+    (t.run?"":"末端按全轉向計算，無直通流量。")+'</p>'+
+    row("teeArea","側支面積比","(teeDiameter / teeTrunk)²",a)+
+    row("teeRatio","側支流量比","teeBranch / teeMass",r)+
+    row("teeHead","共用腿動壓","rho × teeVelocity² / 2",t.dynamic,"Pa")+
+    (factor.includes("teeRatio")?row(split?"teeFactor":"teeC","側支修正因子",factor,t.factor):
+      table(["係數來源",factorLabel],[[rule,t.factor]]))+leg(t.branch,true)+
+    (split&&t.run?(a<=.4?table(["係數來源","直通修正因子 τ"],[["Idelchik 圖 7-20",t.tau]]):
+      row("teeTau","直通修正因子",(r<=.5?"2":"0.3")+" × (2 × teeRatio − 1)",t.tau)):"")+
+    (t.run?leg(t.run,false):"");
+}
+
 function headerCalculation(r){
   if(!r.headers) return "";
   const {inlet,collector,paths}=r.headers;
   const steps=[...inlet.segments,...collector.segments];
   const options=steps.map((t,i)=>`<option value="${i}">${i<inlet.segments.length?"進口":"出口"}集管 · B${t.from+1} → B${t.to+1}</option>`);
+  const taps=[...inlet.taps,...collector.taps];
+  const tee=taps.length?'<label>三通支口 <select id="header-tap">'+
+    taps.map(t=>'<option>'+(t.dividing?"進口分流":"出口匯流")+' · B'+(t.index+1)+'</option>').join("")+
+    '</select></label><div id="tee-equations"></div>':"";
   return block("進出口集管 · 分段摩擦與路徑平衡",
-    "本站擴充 · Darcy–Weisbach、Churchill（1977）光滑管摩擦因子、McAdams 均相黏度。物性取各段上游壓力與混合比焓。",
-    '<label>集管段 <select id="header-section">'+options.join("")+'</select></label><div id="header-equations"></div>'+
+    "本站擴充 · Darcy–Weisbach、Churchill（1977）光滑管摩擦因子、McAdams 均相黏度。物性取各段上游壓力與混合比焓。"+
+      (tee?"分流採 Idelchik 圖 7-18、7-20 與表 7-4。匯流採 Crane TP-410 式 2-35、2-36 及修訂表 2-2。":""),
+    '<label>集管段 <select id="header-section">'+options.join("")+'</select></label><div id="header-equations"></div>'+tee+
       '<label>分流支路 <select id="header-branch">'+paths.map((_,i)=>'<option>B'+(i+1)+'</option>').join("")+'</select></label><div id="branch-equations"></div>'+
     line("dp","總壓降","straight + bendDrop + acceleration + inletDP + outletDP",
       {...r.drops,bendDrop:r.drops.bend,inletDP:r.drops.inlet,outletDP:r.drops.outlet},r.dp,"Pa"));
@@ -383,6 +420,15 @@ function showHeaderStep(root,r){
   }
   select.onchange=display;
   display();
+  const tap=root.querySelector("#header-tap");
+  if(tap){
+    const detail=root.querySelector("#tee-equations"),taps=[...r.headers.inlet.taps,...r.headers.collector.taps];
+    tap.onchange=()=>{
+      detail.innerHTML=teeEquations(taps[tap.selectedIndex],r.headers.geo.branch);
+      fitMath(detail);
+    };
+    tap.onchange();
+  }
   const branch=root.querySelector("#header-branch"),trace=root.querySelector("#branch-equations");
   function showBranch(){
     const i=branch.selectedIndex,b=r.headers.paths[i],prev=r.history.at(-2);
@@ -394,6 +440,11 @@ function showHeaderStep(root,r){
       row("pathWeight","分流權重","oldShare × (firstDP / pathDP)^(1 / 1.75)",data.pathWeight)+
       row("newShare","更新質量分率","oldShare + relaxation × (pathWeight / weightSum − oldShare)",data.newShare)+
       row("pathMass","支路質量流率","newShare × mass",b.mass,"kg/s")+
+      (tap?[r.headers.inlet,r.headers.collector].map(({costs},side)=>{
+        const c=costs[i];
+        return line(side?"outletDP":"inletDP",side?"出口集管累計":"進口集管累計","teeFriction + teeLocal − teeRecovery",
+          {teeFriction:c.friction,teeLocal:c.local,teeRecovery:c.recovery},side?b.outlet:b.inlet,"Pa");
+      }).join(""):"")+
       row("pathDP","路徑壓降","inletDP + coilDP + outletDP",b.loss,"Pa")+
       row("exitP","折算至集管出口","tapP − outletDP",b.exit,"Pa")+
       row("pathError","折算末壓偏差","exitP − mixedP",b.residual,"Pa");

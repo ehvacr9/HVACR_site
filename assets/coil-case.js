@@ -12,7 +12,13 @@ export function caseRows(r,s){
     ["空氣側壓降","Pa",g.dpAir],["冷媒側壓降","kPa",r.dp/1000],
     ...(r.tubeStates?[
       ["進出口集管","",r.headers?r.headers.geo.mode+" 型":"理想集管"],
+      ["集管壓降模型","",r.headers?r.headers.geo.model==="tee"?"摩擦＋三通與動壓回復":"僅沿程摩擦":"忽略壓降"],
+      ["分流變異係數 CV","%",r.flowCV],
       ["進口集管加權壓降","Pa",r.drops.inlet??0],["出口集管加權壓降","Pa",r.drops.outlet??0],
+      ...(r.headers?[r.headers.inlet,r.headers.collector].flatMap(({weighted:c},i)=>{
+        const name=i?"出口集管":"進口集管";
+        return [[name+"沿程摩擦","Pa",c.friction],[name+"三通局部項","Pa",c.local],[name+"動壓回復","Pa",c.recovery]];
+      }):[]),
       ...(r.headers?[["進口集管內徑","mm",s.headerIn],["出口集管內徑","mm",s.headerOut],["首末支口距","mm",s.headerSpan]]:[]),
       ...r.shares.flatMap((share,i)=>[
         ["B"+(i+1)+" 分流比","%",share*100],["B"+(i+1)+" 進口集管壓降","Pa",r.headers?.paths[i].inlet??0],

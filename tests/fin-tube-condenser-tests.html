@@ -74,7 +74,12 @@ try{
   nodes[6].click(); // Validation moved the editor to the tube array.
   assert($("#routePreset").value==="row" && !$("#estimate").checked && !$("[data-route],#optimize,#undo-route,#dpLimit,.route-tools"),"固定接管選項");
   assert($("#headerMode").value==="U" && !$("#headerIn").disabled && $(".header-caption").textContent.includes("U 型"),"預設同端進出");
-  setFields({headerMode:"Z",headerSpan:360});
+  assert($("#headerLoss").value==="tee" && $(".header-caption").textContent.includes("90° 三通"),"預設沿程與三通模型");
+  setFields({headerIn:5});
+  assert($("#fix-input").textContent.includes("三通模型"),"三通管徑限制");
+  setFields({headerIn:22,headerLoss:"friction"});
+  assert($(".header-caption").textContent.includes("僅摩擦"),"保留摩擦基準");
+  setFields({headerMode:"Z",headerSpan:360,headerLoss:"tee"});
   assert($(".header-caption").textContent.includes("Z 型 · 首末支口距 360"),"集管方向與支口距連動");
   $("#show-definitions").click();
   $('#param-rows [data-key="headerSpan"]').focus();
@@ -390,7 +395,7 @@ try{
   await submit();
   assert($("#routes").value===cond12.routes && !$("#route-trials"),"手動接管原樣求解");
   verifyShares(true);
-  assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.540"),"逐排熱圖與熱量");
+  assert($(".network-map")?.children.length===40 && $("#results").textContent.includes("23.492"),"逐排熱圖與熱量 "+$("#results").textContent.slice(0,320));
   $('[data-page="process"]').click();
   $('[data-page="report"]').click();
   for(const key of ["duty","ua","dp","air"]){
@@ -401,6 +406,15 @@ try{
   $('[data-tube="19"]').click();
   assert($("#workspace").dataset.view==="process"&&$("#physical-tube").value==="19","由分布圖定位實體管");
   assert($("#process").textContent.includes("顯熱比")&&$("#process").textContent.includes("潛熱量"),"實體管網熱平衡推導");
+  assert($("#results").textContent.includes("動壓回復") && $("#results").textContent.includes("分流變異係數"),"集管靜壓收支與分流均勻度");
+  const tap=$("#header-tap");
+  assert(tap.options.length===6 && $("#tee-equations math"),"進出口支口推導");
+  for(const index of [0,2,3,5]){
+    tap.selectedIndex=index;tap.dispatchEvent(new Event("change"));
+    const detail=$("#tee-equations").textContent;
+    assert(detail.includes("動壓回復") && detail.includes("靜壓降") && !/undefined|NaN|Infinity|—/.test(detail),"三通分流與匯流推導");
+    assert(detail.includes("直通係數")===(index%3!==2),"末端支口無直通流量");
+  }
   const pick=$("#header-section");
   assert(pick.options.length===4 && $("#header-equations math") && $("#process").textContent.includes("全路徑阻力鬆弛"),"集管計算書");
   pick.value="3";pick.dispatchEvent(new Event("change"));
@@ -460,7 +474,10 @@ try{
   assert(!/EVAP-COND/.test(doc.body.textContent),"關聯式及報告採學術文獻名稱");
 
   nodes[6].click();
-  setFields({headerMode:"ideal"});
+  setFields({headerLoss:"friction"});
+  await submit();
+  assert($("#results").textContent.includes("僅沿程摩擦") && !$("#header-tap") && !$("#tee-equations"),"沿程摩擦對照");
+  nodes[6].click();setFields({headerMode:"ideal"});
   assert(!$(".header-loss") && !$("#header-section") && !$(".summary"),"修改集管清除舊結果");
   await submit();
   assert($("#results").textContent.includes("理想集管") && !$("#header-section") && !$(".header-loss"),"理想集管基準報告");

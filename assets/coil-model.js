@@ -3,7 +3,7 @@ import {airPressure} from "./coil-air.js?v=8";
 import {refrigerant,withCoilStates,humidAirFilm,waterLatent} from "./coil-properties.js?v=4";
 import {airDistribution} from "./coil-airflow.js";
 import {balanceStep} from "./coil-balance.js";
-import {headerGeometry,divideHeader,collectHeader} from "./coil-headers.js?v=1";
+import {headerGeometry,divideHeader,collectHeader} from "./coil-headers.js?v=2";
 import {colburn,cdFin,shah,rifledLoss,bendFactor} from "./coil-correlations.js?v=10";
 // UI units are defined once here. All intermediate calculations use SI.
 export const groups = [
@@ -710,9 +710,21 @@ export function solveNetworkTrial(cp,s,links,progress){
           inlet:inlet.loss[i],outlet:collector.loss[i],pIn:pin-inlet.loss[i],pOut:e.p,
           coil:pin-inlet.loss[i]-e.p,loss:loss[i],exit:exits[i],residual:exits[i]-p,mass:s.mass*shares[i]
         }))};
-        if(max(...inlet.loss,...collector.loss)>pin*.03)
-          warnings.add("集管壓降超過入口壓力 3%，請核對集管尺寸及均相摩擦模型的適用性。");
+        if(max(...inlet.loss.map(abs),...collector.loss.map(abs))>pin*.03)
+          warnings.add("集管靜壓變化超過入口壓力 3%，請檢查管徑與密度變化。");
+        if(geo.model==="tee"){
+          const taps=[...inlet.taps,...collector.taps];
+          if(taps.some(t=>t.q!==null)||ends.some(t=>prop("Q","P",t.p,"H",t.h)>=0))
+            warnings.add("三通係數外推至兩相冷媒，採均相流估算。未模擬氣液分離與各路乾度偏差。");
+          if(taps.some(t=>t.re<4000))
+            warnings.add("部分三通共用腿 Re 低於 4000，紊流局部損失係數屬外推。");
+          if(geo.length<=max(geo.inlet,geo.outlet))
+            warnings.add("支口間距未超過集管內徑，獨立三通假設屬外推，未計連續支口干擾。");
+          if(inlet.taps.some(t=>t.ratio/t.areaRatio>5||t.ratio/t.areaRatio<.1))
+            warnings.add("分流側支與共用腿的流速比超出圖示範圍 0.1～5，係數為公式外推。");
+        }
       }
+      const flowCV=100*sqrt(shares.reduce((sum,v)=>sum+(v*shares.length-1)**2,0)/shares.length);
       const actualSteps=tubeStates.reduce((v,t)=>v+t.steps,0);
       const dryMass=dry*s.across;
       const hDryIn=cond?checked(cp.HAPropsSI("H","P",s.atm*1000,"T",s.air+273.15,"W",wo),"等濕進風焓"):null;
@@ -720,7 +732,7 @@ export function solveNetworkTrial(cp,s,links,progress){
       const ua=tubeStates.reduce((sum,t)=>sum+t.ua,0);
       const summary=capacity(energy,shr,imbalance);
       const rhOut=100*checked(cp.HAPropsSI("R","P",s.atm*1000,"T",airOut+273.15,"W",wo),"出口相對濕度");
-      return {headers,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
+      return {headers,flowCV,commonInlet,pressureAir,bankAll,face:bankAll.face,velocity:bankAll.velocity,inletFilm,rhOut,inH,outletH,actualSteps,drops,dryMass,hDryIn,shr,summary,ua,distribution,cond,w,wo,waterError,balance:coupled?"coupled":balance,pass,shares,error,tubeStates,cuts,history,branches,tail,pin,hin,airDuty,imbalance,models,
         warnings:[...warnings],...state,ts:s.sat,tin:evap?prop("T","P",pin,"H",hin)-273.15:s.sat+s.sh,
         h:end.h,mass:s.mass,energy,airOut,dpAir:pressureAir.dpAir,
         pout:end.p,tout:end.tout,dp:pin-end.p};

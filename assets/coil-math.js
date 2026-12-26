@@ -1,5 +1,8 @@
 // Render the solver's expression notation without evaluating it.
 const symbols={
+  teeRatio:"r",teeArea:"a",teeBranch:"ṁ_b",teeMass:"ṁ_c",teeDiameter:"D_b",teeTrunk:"D_c",
+  teeFactor:"A′",teeC:"C",teeTau:"τ",teeK:"K",teeHead:"q_c",teeLocal:"ΔP_K",
+  teeVelocity:"u_c",teeOther:"q_j",teeRecovery:"R",teeDP:"ΔP_j",teeFriction:"ΔP_f",
   headerD:"D_h",headerL:"L_s",headerA:"A_h",headerV:"u_h",headerX:"x",headerDP:"ΔP_s",
   inletDP:"ΔP_in",outletDP:"ΔP_out",coilDP:"ΔP_coil",pathDP:"ΔP_path",
   tapP:"P_end,i",exitP:"P_*,i",mixedP:"P_m",pathError:"ε_P,i",firstDP:"ΔP_1",

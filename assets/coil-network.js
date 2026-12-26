@@ -66,7 +66,11 @@ export function tubeMap(r,s,metric="air"){
 function headerReport(r){
   const {headers:h}=r;
   if(!h) return "";
-  return `<p class="network-meta">集管採水平光滑管沿程摩擦估算，支口按 B1 至 B${r.branches.length} 等距排列。表中壓降沿各路累計，總壓降按流量加權${r.tail.length?"後加共同尾管壓降":""}。未計三通局部損失、動壓回復、高差及兩相分離。</p>`+
+  const tee=h.geo.model==="tee";
+  const components=tee?table("集管靜壓收支 · 流量加權 Pa",["集管","沿程摩擦","三通局部項","動壓回復","淨靜壓降"],
+    [["進口",h.inlet,r.drops.inlet],["出口",h.collector,r.drops.outlet]].map(([name,{weighted:c},dp])=>
+      [name,n(c.friction),n(c.local),n(c.recovery),n(dp)])):"";
+  return `<p class="network-meta">支口按 B1 至 B${r.branches.length} 等距排列。表中壓降沿各路累計，總壓降按流量加權${r.tail.length?"後加共同尾管壓降":""}。${tee?"淨靜壓降＝沿程摩擦＋三通局部項－動壓回復。回復為負表示加速，淨壓降為負表示靜壓回升。90° 銳邊三通採均相估算，未計氣液分離及高差。":"僅計水平光滑管摩擦，忽略三通與動壓變化。"}</p>`+components+
     table("各支路壓降平衡 · Pa",["支路","進口集管","盤管支路","出口集管","路徑合計","折算末壓偏差"],
       h.paths.map((b,i)=>["B"+(i+1),n(b.inlet),n(b.coil),n(b.outlet),n(b.loss),n(b.residual,5)]));
 }
@@ -77,7 +81,9 @@ function headerTrace(r){
   const segments=(title,side)=>table(title+" · 沿流向",["支口","流量 g/s","入口 kPa","比焓 kJ/kg","乾度","密度 kg/m³","黏度 μPa·s","流速 m/s","Re","Darcy f","ΔP Pa"],
     side.segments.map(t=>["B"+(t.from+1)+" → B"+(t.to+1),n(t.mass*1000,5),n(t.p/1000,5),n(t.h/1000,5),
       t.q===null?"單相":n(t.q,5),n(t.rho,5),n(t.mu*1e6,5),n(t.velocity,5),n(t.re,1),n(t.f,7),n(t.dp,6)]));
-  return segments("進口集管",h.inlet)+segments("出口集管",h.collector)+
+  const taps=(name,side)=>side.taps.length?table(name+" · 三通靜壓降 Pa",["支口","分支流量比","共用腿 Re","共用動壓","直通 K","直通 ΔP","側支 K","側支 ΔP"],
+    side.taps.map(t=>["B"+(t.index+1),n(t.ratio,5),n(t.re,1),n(t.dynamic),n(t.run?.K,5),n(t.run?.dp),n(t.branch.K,5),n(t.branch.dp)])):"";
+  return segments("進口集管",h.inlet)+taps("分流",h.inlet)+segments("出口集管",h.collector)+taps("匯流",h.collector)+
     table("各路壓力 · 同一匯流基準",["支路","分率 %","支路入口 kPa","支路末端 kPa","進口集管 Pa","出口集管 Pa","路徑壓降 Pa","修正末壓偏差 Pa"],
       h.paths.map((b,i)=>["B"+(i+1),n(100*r.shares[i],5),n(b.pIn/1000,6),n(b.pOut/1000,6),n(b.inlet,5),n(b.outlet,5),n(b.loss,5),n(b.residual,6)]));
 }
@@ -123,6 +129,7 @@ export function networkViews(r,s){
     ]:[]),
     ["總流率 kg/s",n(r.mass,6),r.phase==="液態"?"過冷度 K":r.phase==="兩相"?"出口乾度":"過熱度 K",n(r.phase==="兩相"?r.quality:r.margin)],
     ["集管配置",r.headers?r.headers.geo.mode+" 型"+(r.headers.geo.mode==="U"?"同端":"異端")+"進出":"理想集管","首末支口距 mm",r.headers?s.headerSpan:"—"],
+    ["集管壓降模型",r.headers?r.headers.geo.model==="tee"?"摩擦＋三通與動壓回復":"僅沿程摩擦":"忽略壓降","分流變異係數 CV %",n(r.flowCV,4)],
     ...(r.headers?[
       ["進口集管內徑 mm",s.headerIn,"出口集管內徑 mm",s.headerOut],
       ["進口集管加權壓降 Pa",n(r.drops.inlet),"出口集管加權壓降 Pa",n(r.drops.outlet)]
