@@ -84,8 +84,11 @@
         frame.style.width = `${width}px`;
         await new Promise((resolve) => setTimeout(resolve, 50));
         assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth
-          && images.every((image) => frame.contentWindow.getComputedStyle(image).objectFit === "contain"
-            && image.getBoundingClientRect().width > 0 && image.getBoundingClientRect().height > 0),
+          && images.every((image, index) => {
+            const { width, height } = image.getBoundingClientRect();
+            if (cards[index].dataset.publication === "other") return width === 0 && height === 0;
+            return frame.contentWindow.getComputedStyle(image).objectFit === "contain" && width > 0 && height > 0;
+          }),
         `Thumbnails fit without page overflow at ${width}px`);
       }
       frame.remove();

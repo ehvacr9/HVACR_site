@@ -28,10 +28,15 @@
       ],
       guideline: ["eurovent-air-handling-units-guidebook.html", "water-cooled-servers-guidelines.html", "data-center-power-equipment-thermal-guidelines.html", "eurovent-data-centre-cooling-guidebook.html"],
     };
-    assert(!doc.querySelector(".reading-filter").hidden && cards.length === 15
-      && cards.every(card => !card.hidden) && status.textContent === "顯示 15 篇文章"
-      && buttons.length === 3 && buttons.map(button => button.textContent).join("|") === "全部|ASHRAE Journal|技術指引／白皮書",
-      "預設顯示所有文章");
+    const showsBoth = () => {
+      const visible = cards.filter(card => !card.hidden);
+      return visible.length === 9 && visible.every(card => expected[card.dataset.publication]?.includes(card.getAttribute("href")))
+        && buttons.every(button => button.getAttribute("aria-pressed") === "false")
+        && status.textContent === "顯示 9 篇文章";
+    };
+    assert(!doc.querySelector(".reading-filter").hidden && showsBoth()
+      && buttons.map(button => button.textContent).join("|") === "ASHRAE Journal|技術指引／白皮書",
+      "預設僅顯示 ASHRAE Journal 與技術指引／白皮書");
     for (const [category, paths] of Object.entries(expected)) {
       const button = buttons.find(item => item.dataset.filter === category);
       button.click();
@@ -44,9 +49,8 @@
         && status.textContent === (paths.length ? `顯示 ${paths.length} 篇文章` : "此分類目前沒有文章。"),
       `${category}: 按鈕與數量狀態正確`);
     }
-    buttons.find(button => button.dataset.filter === "all").click();
-    assert(cards.every(card => !card.hidden) && status.textContent === "顯示 15 篇文章",
-      "重複切換後可恢復全部");
+    buttons.find(button => button.getAttribute("aria-pressed") === "true").click();
+    assert(showsBoth(), "再次點選已選分類後只顯示兩類文章");
     for (const width of [320, 375, 768, 1440]) {
       frame.style.width = `${width}px`;
       await new Promise(resolve => setTimeout(resolve, 50));
